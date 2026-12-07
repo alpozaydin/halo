@@ -49,6 +49,14 @@ class EvaluateTest(unittest.TestCase):
         self.assertAlmostEqual(result["diff"], 0.5)
         self.assertGreater(result["diff_low"], 0.0)
 
+    def test_gate_does_not_credit_ties_or_empty_rhythm_answers(self):
+        empty = [dict(_pred(r, True), statements=dict.fromkeys(STATEMENTS), statement_probs=dict.fromkeys(STATEMENTS))
+                 for r in self.rows]
+        self.assertEqual(summarize(build_table(self.rows, empty, "image"))["gate"]["rhythm_acc"], 0.0)
+        all_yes = [dict(_pred(r, True), statements=dict.fromkeys(STATEMENTS, True),
+                        statement_probs=dict.fromkeys(STATEMENTS)) for r in self.rows]
+        self.assertEqual(summarize(build_table(self.rows, all_yes, "image"))["gate"]["rhythm_acc"], 0.0)
+
     def test_missing_prediction_raises(self):
         with self.assertRaises(KeyError):
             build_table(self.rows, [_pred(r, True) for r in self.rows[1:]], "image")

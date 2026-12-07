@@ -26,7 +26,10 @@ DESCRIPTIONS = {
 }
 REASONING_EFFORT = "low"
 
-_LINE = re.compile(r"^\s*([A-Z]+)\s*:\s*(yes|no)\b", re.IGNORECASE | re.MULTILINE)
+# One statement line, tolerating the list markers and bold a base model may add: "- **MI**: no".
+STATEMENT_LINE = re.compile(
+    r"^\s*(?:[-*\u2022]|\d+\.)?\s*\*{0,2}([A-Z]+)\*{0,2}\s*:\s*\*{0,2}(yes|no)\b", re.IGNORECASE | re.MULTILINE
+)
 _HEART_RATE = re.compile(r"heart rate\s*:\s*(\d+(?:\.\d+)?)\s*bpm", re.IGNORECASE)
 _BOXED = re.compile(r"\\boxed\{([^{}]*)\}")
 
@@ -73,7 +76,7 @@ def parse_answer(text: str) -> ParsedRead:
     """Parse a model answer. The last line for each statement counts, since any reasoning comes before the final
     read; an unknown label voids the boxed set."""
     statements: dict[str, bool | None] = dict.fromkeys(STATEMENTS)
-    for name, value in _LINE.findall(text):
+    for name, value in STATEMENT_LINE.findall(text):
         key = name.upper()
         if key in statements:
             statements[key] = value.lower() == "yes"

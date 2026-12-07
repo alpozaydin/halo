@@ -35,6 +35,14 @@ def read_jsonl(path: Path) -> list[dict]:
     return [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
 
 
+def _statement_score(pred: dict, name: str) -> float:
+    """P(yes) if read from log-probabilities, else the 0/1 decision, else 0.5 for a statement the answer left out."""
+    if pred["statement_probs"].get(name) is not None:
+        return pred["statement_probs"][name]
+    decision = pred["statements"].get(name)
+    return 0.5 if decision is None else float(decision)
+
+
 def build_table(rows: list[dict], preds: list[dict], condition: str) -> dict:
     """Align predictions for ``condition`` with the reference rows, keyed by (ecg_id, variant); every row must have one."""
     by_key = {(p["ecg_id"], p["variant"]): p for p in preds if p["condition"] == condition}
@@ -45,15 +53,12 @@ def build_table(rows: list[dict], preds: list[dict], condition: str) -> dict:
     names = RHYTHMS + SUPERCLASSES
     truth = np.array([[n in set(r["rhythms"]) | set(r["superclasses"]) for n in names] for r in rows], dtype=int)
     decision = np.array([[bool(p["statements"].get(n)) for n in names] for p in aligned], dtype=int)
-    score = np.array(
-        [[p["statement_probs"].get(n) if p["statement_probs"].get(n) is not None else float(bool(p["statements"].get(n)))
-          for n in names] for p in aligned],
-        dtype=float,
-    )
+    score = np.array([[_statement_score(p, n) for n in names] for p in aligned], dtype=float)
     return {
         "names": names,
         "truth": truth,
         "decision": decision,
+        "decision_known": np.array([[p["statements"].get(n) is not None for n in names] for p in aligned]),
         "score": score,
         "complete": np.array([all(p["statements"].get(n) is not None for n in names) and p["boxed"] is not None
                               for p in aligned]),
@@ -82,8 +87,13 @@ def resolve_gate(table: dict) -> dict:
     cols = _columns(table, RHYTHMS)
     rhythm_truth = table["truth"][:, cols]
     single_rhythm = np.flatnonzero(rhythm_truth.sum(axis=1) == 1)
-    picked = table["score"][np.ix_(single_rhythm, cols)].argmax(axis=1)
-    rhythm_acc = float(np.mean(picked == rhythm_truth[single_rhythm].argmax(axis=1))) if len(single_rhythm) else np.nan
+    scores = table["score"][np.ix_(single_rhythm, cols)]
+    answered = table["decision_known"][np.ix_(single_rhythm, cols)].all(axis=1)
+    unique_top = (scores == scores.max(axis=1, keepdims=True)).sum(axis=1) == 1
+    # A row counts as right only if every rhythm line was answered and one statement scores strictly highest;
+    # argmax alone would hand ties and empty answers to SR, the first and most common class.
+    right = answered & unique_top & (scores.argmax(axis=1) == rhythm_truth[single_rhythm].argmax(axis=1))
+    rhythm_acc = float(np.mean(right)) if len(single_rhythm) else np.nan
     return {"superclass_acc": float(super_acc), "n_superclass": len(single_super),
             "rhythm_acc": rhythm_acc, "n_rhythm": int(len(single_rhythm))}
 

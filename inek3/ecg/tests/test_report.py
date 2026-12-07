@@ -73,12 +73,40 @@ class StatementProbabilityTest(unittest.TestCase):
         self.assertEqual(probs["SR"], 1.0)
 
 
+    def test_value_token_merged_with_the_colon_is_found(self):
+        text = "\n".join(f"{n}: no" for n in STATEMENTS) + "\n\\boxed{}"
+        tokens = []
+        for line in text.split("\n"):
+            if ":" in line:
+                name, value = line.split(": ", 1)
+                tokens += [{"token": name, "logprob": 0.0}, {"token": ": ", "logprob": 0.0},
+                           {"token": value, "logprob": 0.0, "top_logprobs": [{"token": "no", "logprob": math.log(0.7)},
+                                                                              {"token": "yes", "logprob": math.log(0.3)}]}]
+            else:
+                tokens.append({"token": line, "logprob": 0.0})
+            tokens.append({"token": "\n", "logprob": 0.0})
+        probs = resolve_statement_probs(tokens[:-1], text)
+        self.assertAlmostEqual(probs["HYP"], 0.3)
+
+    def test_empty_answer_gives_no_probabilities(self):
+        self.assertTrue(all(v is None for v in resolve_statement_probs([{"token": "x", "logprob": 0.0}], "").values()))
+
+
+class MarkdownAnswerTest(unittest.TestCase):
+    def test_bulleted_bold_lines_parse(self):
+        parsed = parse_answer("- **SR**: yes\n* AFIB: **no**\n1. MI: no")
+        self.assertTrue(parsed.statements["SR"])
+        self.assertFalse(parsed.statements["AFIB"])
+        self.assertFalse(parsed.statements["MI"])
+
+
 class ShuffleTest(unittest.TestCase):
-    def test_every_row_gets_another_patients_image(self):
-        rows = [{"patient_id": p} for p in (1, 1, 2, 3, 4, 5)]
+    def test_every_row_gets_another_patients_image_of_the_same_variant(self):
+        rows = [{"patient_id": p, "variant": v} for p in (1, 1, 2, 3, 4, 5) for v in ("clean", "photo")]
         mapping = build_shuffle(rows, seed=3)
         self.assertEqual(sorted(mapping.values()), list(range(len(rows))))
         self.assertTrue(all(rows[i]["patient_id"] != rows[j]["patient_id"] for i, j in mapping.items()))
+        self.assertTrue(all(rows[i]["variant"] == rows[j]["variant"] for i, j in mapping.items()))
 
 
 if __name__ == "__main__":

@@ -11,6 +11,7 @@ Run from the repo root:
 The build image clones ecg-image-kit (BSD-3) at a pinned commit, so nothing large is uploaded from the laptop.
 """
 
+import json
 import logging
 import shlex
 import subprocess
@@ -28,7 +29,7 @@ VLLM_IMAGE = "public.ecr.aws/whitecircle/halo:vllm-0.32.0"
 GLIMMER = "meta-models/Muse-Glimmer-30B"
 GLIMMER_REVISION = "1297fd7dfeac4598948a5d15886968435c81c2b7"
 TEMPLATE = "jinja-templates/muse-glimmer/muse-glimmer-reasoning-effort.jinja"
-SERVER_START_TIMEOUT_S = 1800
+SERVER_START_TIMEOUT_S = 900
 # Inside the container Modal imports this file from /root, where parents[2] does not exist.
 REPO_ROOT = Path(__file__).resolve().parents[2] if modal.is_local() else Path("/repo")
 KIT_REPO = "https://github.com/alphanumericslab/ecg-image-kit.git"
@@ -45,7 +46,7 @@ volume = modal.Volume.from_name("halo-runs", create_if_missing=True, version=2)
 
 build_image = (
     modal.Image.debian_slim(python_version="3.11")
-    .apt_install("unzip", "curl", "git")
+    .apt_install("unzip", "curl", "git", "libgl1", "libglib2.0-0")  # imgaug pulls the non-headless OpenCV
     .pip_install(
         "imageio==2.27.0", "imgaug==0.4.0", "imutils==0.5.4", "matplotlib==3.11.2", "numpy==1.26.4",
         "opencv-python-headless==4.6.0.66", "pandas==2.2.2", "pillow==10.3.0", "pyyaml==6.0.4", "qrcode==7.4.2",
@@ -70,7 +71,6 @@ train_image = (
             "PYTORCH_CUDA_ALLOC_CONF": "expandable_segments:True",
             "HF_HOME": "/mnt/halo/hf",
             "HF_DATASETS_CACHE": "/mnt/halo/hf/datasets",
-            "TMPDIR": "/mnt/halo/tmp",
             "HALO_DATA_ROOT": "/mnt/halo",
         }
     )
@@ -84,7 +84,7 @@ serve_image = (
     # Upstream vLLM ships python3 only, and Modal needs `python`. PYTHONPATH stays the image's own (it holds Halo's
     # vLLM patches); `python -m` from /repo finds our package.
     .run_commands('command -v python >/dev/null 2>&1 || ln -s "$(command -v python3)" /usr/local/bin/python')
-    .env({"HF_HOME": "/mnt/halo/hf", "TMPDIR": "/mnt/halo/tmp"})
+    .env({"HF_HOME": "/mnt/halo/hf"})  # TMPDIR stays local: vLLM keeps IPC sockets there
     .add_local_file(REPO_ROOT / TEMPLATE, remote_path=f"/repo/{TEMPLATE}")
     .add_local_dir(REPO_ROOT / "inek3", remote_path="/repo/inek3", ignore=["**/__pycache__"])
 )
@@ -110,21 +110,23 @@ def fetch() -> None:
     logger.info(sorted(p.name for p in PTBXL_DIR.iterdir()))
 
 
-@app.function(image=build_image, volumes={str(MOUNT): volume}, cpu=BUILD_CPUS, memory=32768, timeout=6 * 3600)
+@app.function(image=build_image, volumes={str(MOUNT): volume}, cpu=BUILD_CPUS, memory=65536, timeout=6 * 3600)
 def build(name: str, split: str, extra: str = "") -> None:
     """Run ``inek3.ecg.build_dataset`` into /mnt/halo/ecg/<name>; ``extra`` holds its other flags."""
     cmd = [
         "python", "-m", "inek3.ecg.build_dataset", "--ptbxl", str(PTBXL_DIR), "--kit", "/kit",
         "--out", str(MOUNT / "ecg" / name), "--split", split, "--workers", str(BUILD_CPUS), *shlex.split(extra),
     ]
-    subprocess.run(cmd, cwd="/repo", check=True)
-    volume.commit()
+    try:
+        subprocess.run(cmd, cwd="/repo", check=True)
+    finally:
+        volume.commit()  # keep the images already rendered if the build dies
 
 
 @app.function(image=train_image, gpu="B200", volumes={str(MOUNT): volume}, timeout=8 * 3600)
 def train(config: str, overrides: str = "") -> None:
     """Run Halo's SFT script on ``config`` (a repo-relative YAML) with optional ``--key=value`` overrides."""
-    for sub in ("hf", "hf/datasets", "tmp", "checkpoints"):
+    for sub in ("hf", "hf/datasets", "checkpoints"):
         (MOUNT / sub).mkdir(parents=True, exist_ok=True)
     subprocess.run(["nvidia-smi", "--query-gpu=name,memory.total", "--format=csv"], check=False)
     try:
@@ -160,29 +162,33 @@ def _wait_for_server(server: subprocess.Popen) -> None:
 
 
 @app.function(image=serve_image, gpu="B200", volumes={str(MOUNT): volume}, timeout=3 * 3600)
-def predict(rows: str, out_dir: str, adapter: str = "", conditions: str = "image", limit: int = 0) -> None:
-    """Serve the base model, plus ``adapter`` as model "tuned", and run inek3.ecg.predict on ``rows`` for each."""
+def predict(rows: str, out_dir: str, adapter: str = "", models: str = "", extra: str = "") -> None:
+    """Serve the base model, plus ``adapter`` as model "tuned", and run inek3.ecg.predict on ``rows`` for each model
+    in ``models`` (default: base, and tuned when an adapter is given); ``extra`` holds predict's other flags."""
     cmd = [
         "vllm", "serve", GLIMMER, "--revision", GLIMMER_REVISION, "--served-model-name", "base",
         "--chat-template", f"/repo/{TEMPLATE}", "--max-model-len", "8192", "--limit-mm-per-prompt", '{"image": 1}',
-        "--port", "8000",
+        # Without both parsers the " to=user" recipient header and any reasoning leak into the answer text.
+        "--reasoning-parser", "muse_glimmer", "--tool-call-parser", "muse_glimmer", "--port", "8000",
     ]
     if adapter:
-        cmd += ["--enable-lora", "--max-lora-rank", "64", "--lora-modules", f"tuned={adapter}"]
+        rank = json.loads((Path(adapter) / "adapter_config.json").read_text())["r"]
+        cmd += ["--enable-lora", "--max-lora-rank", str(rank), "--lora-modules", f"tuned={adapter}"]
+    names = models.split(",") if models else (["base", "tuned"] if adapter else ["base"])
+    Path(out_dir).mkdir(parents=True, exist_ok=True)
     server = subprocess.Popen(cmd)
     try:
         _wait_for_server(server)
-        for model in ["base", "tuned"] if adapter else ["base"]:
+        for model in names:
             subprocess.run(
                 [
                     "python", "-m", "inek3.ecg.predict", "--rows", rows, "--out", f"{out_dir}/{model}.jsonl",
-                    "--base-url", "http://localhost:8000/v1", "--model", model, "--conditions", conditions,
-                    "--limit", str(limit), "--workers", "32",
+                    "--base-url", "http://localhost:8000/v1", "--model", model, "--workers", "32", *shlex.split(extra),
                 ],
                 cwd="/repo",
                 check=True,
             )
-            volume.commit()
     finally:
+        volume.commit()  # keep every answer written so far; predict resumes from them
         server.terminate()
         server.wait(timeout=120)

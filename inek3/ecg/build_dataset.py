@@ -34,14 +34,14 @@ def _read_ecg_ids(path: Path) -> set[int]:
 
 def select_records(records: list[EcgRecord], args: argparse.Namespace) -> list[EcgRecord]:
     """The split's records with a diagnostic superclass, filtered by the id lists, then sampled down to ``--limit``."""
-    keep = set() if args.only_ecg_ids is None else _read_ecg_ids(args.only_ecg_ids)
+    keep = None if args.only_ecg_ids is None else _read_ecg_ids(args.only_ecg_ids)
     drop = set() if args.exclude_ecg_ids is None else _read_ecg_ids(args.exclude_ecg_ids)
     chosen = [
         r
         for r in records
         if r.fold in SPLIT_FOLDS[args.split]
         and r.superclasses
-        and (not keep or r.ecg_id in keep)
+        and (keep is None or r.ecg_id in keep)
         and r.ecg_id not in drop
         and (r.heart_rate is not None or args.heart_rates is None)
     ]
@@ -52,7 +52,11 @@ def select_records(records: list[EcgRecord], args: argparse.Namespace) -> list[E
 
 def build_jobs(records: list[EcgRecord], args: argparse.Namespace) -> list[RenderJob]:
     """One job per record and variant, or with ``--photo-share`` one job per record whose variant is drawn."""
-    image_dir = (args.out / "images" / args.split).resolve()
+    # The size is part of the path: a rebuild at another size must not reuse images, and the changed paths also give
+    # Halo's dataset map cache a new key.
+    # absolute(), not resolve(): on Modal the mount point is a symlink into the volume's internal path, and rows
+    # must name the mount path that every container shares.
+    image_dir = (args.out / "images" / args.split / args.size).absolute()
     rng = random.Random(args.seed)
     jobs = []
     for record in records:
@@ -63,7 +67,7 @@ def build_jobs(records: list[EcgRecord], args: argparse.Namespace) -> list[Rende
         for variant in variants:
             jobs.append(
                 RenderJob(
-                    record=(args.ptbxl / record.record).resolve(),
+                    record=(args.ptbxl / record.record).absolute(),
                     variant=variant,
                     seed=args.seed * 1_000_000 + record.ecg_id,
                     dest=image_dir / variant / f"{record.ecg_id}.jpg",

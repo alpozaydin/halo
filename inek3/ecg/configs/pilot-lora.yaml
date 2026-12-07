@@ -41,11 +41,11 @@ packing: false
 # --- Output ---
 output_dir: /mnt/halo/checkpoints/ecg-pilot-lora
 eval_strategy: steps
-eval_steps: 25
+eval_steps: 50
 save_strategy: steps
 save_steps: 50
 save_total_limit: 2
-save_only_model: true
+save_only_model: false               # an adapter's optimizer state is small; keeps a crashed run resumable
 
 # --- Logging ---
 logging_steps: 1
