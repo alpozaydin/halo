@@ -70,16 +70,17 @@ class ParsedRead:
 
 
 def parse_answer(text: str) -> ParsedRead:
-    """Parse a model answer. The first line for each statement counts; an unknown label voids the boxed set."""
+    """Parse a model answer. The last line for each statement counts, since any reasoning comes before the final
+    read; an unknown label voids the boxed set."""
     statements: dict[str, bool | None] = dict.fromkeys(STATEMENTS)
     for name, value in _LINE.findall(text):
         key = name.upper()
-        if key in statements and statements[key] is None:
+        if key in statements:
             statements[key] = value.lower() == "yes"
-    rate = _HEART_RATE.search(text)
+    rates = _HEART_RATE.findall(text)
     boxes = _BOXED.findall(text)
     boxed = None
     if boxes:
         labels = {part.strip().upper() for part in boxes[-1].split(",") if part.strip()}
         boxed = frozenset(labels) if labels <= set(SUPERCLASSES) else None
-    return ParsedRead(statements=statements, heart_rate=float(rate.group(1)) if rate else None, boxed=boxed)
+    return ParsedRead(statements=statements, heart_rate=float(rates[-1]) if rates else None, boxed=boxed)

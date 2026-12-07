@@ -6,13 +6,16 @@ Run from the repo root:
     modal run inek3/modal/ecg_pipeline.py::build --name pilot --split train --extra '--limit 2000 --photo-share 0.5'
     modal run inek3/modal/ecg_pipeline.py::build --name pilot --split val --extra '--limit 500 --variants clean,photo'
     modal run inek3/modal/ecg_pipeline.py::train --config inek3/ecg/configs/pilot-lora.yaml
-The ecg-image-kit checkout is read from $ECG_IMAGE_KIT, by default ../ref/ecg-image-kit-src next to this repo.
+    modal run inek3/modal/ecg_pipeline.py::export_adapter --adapter-dir <run dir> --output-dir <engine adapter dir>
+    modal run inek3/modal/ecg_pipeline.py::predict --rows <split jsonl> --out-dir <dir> --adapter <engine adapter dir>
+The build image clones ecg-image-kit (BSD-3) at a pinned commit, so nothing large is uploaded from the laptop.
 """
 
 import logging
-import os
 import shlex
 import subprocess
+import time
+import urllib.request
 from pathlib import Path
 
 import modal
@@ -21,9 +24,15 @@ logger = logging.getLogger(__name__)
 logging.basicConfig(level=logging.INFO, format="%(message)s")
 
 HALO_IMAGE = "public.ecr.aws/whitecircle/halo:blackwell-1.3.0"
+VLLM_IMAGE = "public.ecr.aws/whitecircle/halo:vllm-0.32.0"
+GLIMMER = "meta-models/Muse-Glimmer-30B"
+GLIMMER_REVISION = "1297fd7dfeac4598948a5d15886968435c81c2b7"
+TEMPLATE = "jinja-templates/muse-glimmer/muse-glimmer-reasoning-effort.jinja"
+SERVER_START_TIMEOUT_S = 1800
 # Inside the container Modal imports this file from /root, where parents[2] does not exist.
 REPO_ROOT = Path(__file__).resolve().parents[2] if modal.is_local() else Path("/repo")
-KIT_DIR = Path(os.environ.get("ECG_IMAGE_KIT", REPO_ROOT.parent / "ref" / "ecg-image-kit-src"))
+KIT_REPO = "https://github.com/alphanumericslab/ecg-image-kit.git"
+KIT_COMMIT = "27b90f56896c9fc78b05a83ca14844ea2637aa0b"
 MOUNT = Path("/mnt/halo")
 PTBXL_URL = "https://physionet.org/static/published-projects/ptb-xl/ptb-xl-a-large-publicly-available-electrocardiography-dataset-1.0.3.zip"
 PTBXL_PLUS_URL = "https://physionet.org/files/ptb-xl-plus/1.0.1/features/"
@@ -36,14 +45,17 @@ volume = modal.Volume.from_name("halo-runs", create_if_missing=True, version=2)
 
 build_image = (
     modal.Image.debian_slim(python_version="3.11")
-    .apt_install("unzip", "curl")
+    .apt_install("unzip", "curl", "git")
     .pip_install(
         "imageio==2.27.0", "imgaug==0.4.0", "imutils==0.5.4", "matplotlib==3.11.2", "numpy==1.26.4",
         "opencv-python-headless==4.6.0.66", "pandas==2.2.2", "pillow==10.3.0", "pyyaml==6.0.4", "qrcode==7.4.2",
         "requests==2.34.2", "scikit-image==0.21.0", "scipy==1.17.1", "shapely==2.2.0", "wfdb==4.1.2",
     )
     .env({"PYTHONPATH": "/repo"})
-    .add_local_dir(KIT_DIR, remote_path="/kit", ignore=["**/__pycache__", "sample-data"])
+    .run_commands(
+        f"git clone --quiet {KIT_REPO} /kit && git -C /kit checkout --quiet {KIT_COMMIT}"
+        " && rm -rf /kit/.git /kit/codes/ecg-image-generator/SampleData"
+    )
     .add_local_dir(REPO_ROOT / "inek3", remote_path="/repo/inek3", ignore=["**/__pycache__"])
 )
 
@@ -63,6 +75,18 @@ train_image = (
         }
     )
     .add_local_dir(REPO_ROOT, remote_path="/repo", ignore=[".git", "tests", "agent-docs", "human-docs", "**/__pycache__"])
+)
+
+
+serve_image = (
+    modal.Image.from_registry(VLLM_IMAGE)
+    .entrypoint([])
+    # Upstream vLLM ships python3 only, and Modal needs `python`. PYTHONPATH stays the image's own (it holds Halo's
+    # vLLM patches); `python -m` from /repo finds our package.
+    .run_commands('command -v python >/dev/null 2>&1 || ln -s "$(command -v python3)" /usr/local/bin/python')
+    .env({"HF_HOME": "/mnt/halo/hf", "TMPDIR": "/mnt/halo/tmp"})
+    .add_local_file(REPO_ROOT / TEMPLATE, remote_path=f"/repo/{TEMPLATE}")
+    .add_local_dir(REPO_ROOT / "inek3", remote_path="/repo/inek3", ignore=["**/__pycache__"])
 )
 
 
@@ -107,3 +131,58 @@ def train(config: str, overrides: str = "") -> None:
         subprocess.run(["python", "scripts/training/sft.py", config, *shlex.split(overrides)], cwd="/repo", check=True)
     finally:
         volume.commit()
+
+
+@app.function(image=train_image, volumes={str(MOUNT): volume}, cpu=4, memory=16384, timeout=3600)
+def export_adapter(adapter_dir: str, output_dir: str) -> None:
+    """Write a trained LoRA adapter in the layout vLLM loads by path (Halo's export_engine_adapter.py)."""
+    cmd = [
+        "python", "scripts/after_training/export_engine_adapter.py", "--adapter_dir", adapter_dir,
+        "--output_dir", output_dir, "--base_revision", GLIMMER_REVISION,
+    ]
+    subprocess.run(cmd, cwd="/repo", check=True)
+    volume.commit()
+
+
+def _wait_for_server(server: subprocess.Popen) -> None:
+    deadline = time.monotonic() + SERVER_START_TIMEOUT_S
+    while time.monotonic() < deadline:
+        if server.poll() is not None:
+            raise RuntimeError(f"vLLM exited with code {server.returncode} before it was ready")
+        try:
+            with urllib.request.urlopen("http://localhost:8000/health", timeout=5) as resp:
+                if resp.status == 200:
+                    return
+        except OSError:
+            pass
+        time.sleep(10)
+    raise TimeoutError(f"vLLM was not ready after {SERVER_START_TIMEOUT_S} s")
+
+
+@app.function(image=serve_image, gpu="B200", volumes={str(MOUNT): volume}, timeout=3 * 3600)
+def predict(rows: str, out_dir: str, adapter: str = "", conditions: str = "image", limit: int = 0) -> None:
+    """Serve the base model, plus ``adapter`` as model "tuned", and run inek3.ecg.predict on ``rows`` for each."""
+    cmd = [
+        "vllm", "serve", GLIMMER, "--revision", GLIMMER_REVISION, "--served-model-name", "base",
+        "--chat-template", f"/repo/{TEMPLATE}", "--max-model-len", "8192", "--limit-mm-per-prompt", '{"image": 1}',
+        "--port", "8000",
+    ]
+    if adapter:
+        cmd += ["--enable-lora", "--max-lora-rank", "64", "--lora-modules", f"tuned={adapter}"]
+    server = subprocess.Popen(cmd)
+    try:
+        _wait_for_server(server)
+        for model in ["base", "tuned"] if adapter else ["base"]:
+            subprocess.run(
+                [
+                    "python", "-m", "inek3.ecg.predict", "--rows", rows, "--out", f"{out_dir}/{model}.jsonl",
+                    "--base-url", "http://localhost:8000/v1", "--model", model, "--conditions", conditions,
+                    "--limit", str(limit), "--workers", "32",
+                ],
+                cwd="/repo",
+                check=True,
+            )
+            volume.commit()
+    finally:
+        server.terminate()
+        server.wait(timeout=120)

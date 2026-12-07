@@ -50,9 +50,9 @@ class AnswerRoundTripTest(unittest.TestCase):
         self.assertIsNone(parsed.statements["MI"])
         self.assertFalse(parsed.complete)
 
-    def test_first_line_per_statement_counts_and_last_box_counts(self):
+    def test_last_line_per_statement_and_last_box_count(self):
         parsed = parse_answer("MI: yes\nMI: no\n\\boxed{MI}\nfinal \\boxed{STTC}")
-        self.assertTrue(parsed.statements["MI"])
+        self.assertFalse(parsed.statements["MI"])
         self.assertEqual(parsed.boxed, frozenset({"STTC"}))
 
 

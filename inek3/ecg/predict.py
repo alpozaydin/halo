@@ -86,7 +86,7 @@ def resolve_statement_probs(tokens: list[dict], content: str) -> dict[str, float
         starts.append(offset)
         offset += len(t["token"])
     for name in STATEMENTS:
-        anchor = text.find(f"{name}:", answer_start)
+        anchor = text.rfind(f"{name}:", answer_start)  # the final read, as parse_answer takes it
         if anchor < 0:
             continue
         after = anchor + len(name) + 1
