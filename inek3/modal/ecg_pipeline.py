@@ -1,0 +1,109 @@
+"""ECG pipeline on Modal: fetch PTB-XL, build dataset splits on CPU, train on one B200.
+
+Everything lives on the Volume "halo-runs" at /mnt/halo, so image paths written by ``build`` stay valid in ``train``.
+Run from the repo root:
+    modal run inek3/modal/ecg_pipeline.py::fetch
+    modal run inek3/modal/ecg_pipeline.py::build --name pilot --split train --extra '--limit 2000 --photo-share 0.5'
+    modal run inek3/modal/ecg_pipeline.py::build --name pilot --split val --extra '--limit 500 --variants clean,photo'
+    modal run inek3/modal/ecg_pipeline.py::train --config inek3/ecg/configs/pilot-lora.yaml
+The ecg-image-kit checkout is read from $ECG_IMAGE_KIT, by default ../ref/ecg-image-kit-src next to this repo.
+"""
+
+import logging
+import os
+import shlex
+import subprocess
+from pathlib import Path
+
+import modal
+
+logger = logging.getLogger(__name__)
+logging.basicConfig(level=logging.INFO, format="%(message)s")
+
+HALO_IMAGE = "public.ecr.aws/whitecircle/halo:blackwell-1.3.0"
+# Inside the container Modal imports this file from /root, where parents[2] does not exist.
+REPO_ROOT = Path(__file__).resolve().parents[2] if modal.is_local() else Path("/repo")
+KIT_DIR = Path(os.environ.get("ECG_IMAGE_KIT", REPO_ROOT.parent / "ref" / "ecg-image-kit-src"))
+MOUNT = Path("/mnt/halo")
+PTBXL_URL = "https://physionet.org/static/published-projects/ptb-xl/ptb-xl-a-large-publicly-available-electrocardiography-dataset-1.0.3.zip"
+PTBXL_PLUS_URL = "https://physionet.org/files/ptb-xl-plus/1.0.1/features/"
+PTBXL_PLUS_FILES = ("12sl_features.csv", "feature_description.csv")
+PTBXL_DIR = MOUNT / "ecg" / "raw" / "ptb-xl-1.0.3"
+BUILD_CPUS = 32
+
+app = modal.App("inek3-ecg")
+volume = modal.Volume.from_name("halo-runs", create_if_missing=True, version=2)
+
+build_image = (
+    modal.Image.debian_slim(python_version="3.11")
+    .apt_install("unzip", "curl")
+    .pip_install(
+        "imageio==2.27.0", "imgaug==0.4.0", "imutils==0.5.4", "matplotlib==3.11.2", "numpy==1.26.4",
+        "opencv-python-headless==4.6.0.66", "pandas==2.2.2", "pillow==10.3.0", "pyyaml==6.0.4", "qrcode==7.4.2",
+        "requests==2.34.2", "scikit-image==0.21.0", "scipy==1.17.1", "shapely==2.2.0", "wfdb==4.1.2",
+    )
+    .env({"PYTHONPATH": "/repo"})
+    .add_local_dir(KIT_DIR, remote_path="/kit", ignore=["**/__pycache__", "sample-data"])
+    .add_local_dir(REPO_ROOT / "inek3", remote_path="/repo/inek3", ignore=["**/__pycache__"])
+)
+
+train_image = (
+    modal.Image.from_registry(HALO_IMAGE)
+    .entrypoint([])
+    .env(
+        {
+            "PYTHONPATH": "/repo",
+            "HALO_IN_CONTAINER": "1",
+            "CUDA_DEVICE_MAX_CONNECTIONS": "1",
+            "PYTORCH_CUDA_ALLOC_CONF": "expandable_segments:True",
+            "HF_HOME": "/mnt/halo/hf",
+            "HF_DATASETS_CACHE": "/mnt/halo/hf/datasets",
+            "TMPDIR": "/mnt/halo/tmp",
+            "HALO_DATA_ROOT": "/mnt/halo",
+        }
+    )
+    .add_local_dir(REPO_ROOT, remote_path="/repo", ignore=[".git", "tests", "agent-docs", "human-docs", "**/__pycache__"])
+)
+
+
+@app.function(image=build_image, volumes={str(MOUNT): volume}, timeout=2 * 3600)
+def fetch() -> None:
+    """Download PTB-XL 1.0.3 (1.84 GB zip) and the PTB-XL+ 12SL feature table once; both are CC BY 4.0."""
+    raw = MOUNT / "ecg" / "raw"
+    raw.mkdir(parents=True, exist_ok=True)
+    if not (PTBXL_DIR / "ptbxl_database.csv").exists():
+        zip_path = raw / "ptb-xl-1.0.3.zip"
+        subprocess.run(["curl", "-fL", "--retry", "5", "-o", str(zip_path), PTBXL_URL], check=True)
+        subprocess.run(["unzip", "-q", "-o", str(zip_path), "-d", str(raw)], check=True)
+        next(p for p in raw.iterdir() if p.is_dir() and p.name.startswith("ptb-xl-a-large")).rename(PTBXL_DIR)
+        zip_path.unlink()
+    for name in PTBXL_PLUS_FILES:
+        dest = raw / "ptb-xl-plus" / name
+        if not dest.exists():
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            subprocess.run(["curl", "-fL", "--retry", "5", "-o", str(dest), PTBXL_PLUS_URL + name], check=True)
+    volume.commit()
+    logger.info(sorted(p.name for p in PTBXL_DIR.iterdir()))
+
+
+@app.function(image=build_image, volumes={str(MOUNT): volume}, cpu=BUILD_CPUS, memory=32768, timeout=6 * 3600)
+def build(name: str, split: str, extra: str = "") -> None:
+    """Run ``inek3.ecg.build_dataset`` into /mnt/halo/ecg/<name>; ``extra`` holds its other flags."""
+    cmd = [
+        "python", "-m", "inek3.ecg.build_dataset", "--ptbxl", str(PTBXL_DIR), "--kit", "/kit",
+        "--out", str(MOUNT / "ecg" / name), "--split", split, "--workers", str(BUILD_CPUS), *shlex.split(extra),
+    ]
+    subprocess.run(cmd, cwd="/repo", check=True)
+    volume.commit()
+
+
+@app.function(image=train_image, gpu="B200", volumes={str(MOUNT): volume}, timeout=8 * 3600)
+def train(config: str, overrides: str = "") -> None:
+    """Run Halo's SFT script on ``config`` (a repo-relative YAML) with optional ``--key=value`` overrides."""
+    for sub in ("hf", "hf/datasets", "tmp", "checkpoints"):
+        (MOUNT / sub).mkdir(parents=True, exist_ok=True)
+    subprocess.run(["nvidia-smi", "--query-gpu=name,memory.total", "--format=csv"], check=False)
+    try:
+        subprocess.run(["python", "scripts/training/sft.py", config, *shlex.split(overrides)], cwd="/repo", check=True)
+    finally:
+        volume.commit()

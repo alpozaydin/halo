@@ -1,0 +1,85 @@
+"""The structured ECG read: the question we ask, the reference answer we train on, and the parser for model answers.
+
+An answer has one yes/no line per statement (rhythm statements first, then the diagnostic superclasses), an optional
+heart-rate line, and the superclass set in ``\\boxed{}``. One generation therefore yields a decision and a probability
+for every statement, read from the yes/no token at each line.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+
+from inek3.ecg.labels import RHYTHMS, SUPERCLASSES, EcgRecord
+
+STATEMENTS = RHYTHMS + SUPERCLASSES
+DESCRIPTIONS = {
+    "SR": "sinus rhythm",
+    "AFIB": "atrial fibrillation",
+    "STACH": "sinus tachycardia",
+    "SBRAD": "sinus bradycardia",
+    "NORM": "normal ECG",
+    "MI": "myocardial infarction",
+    "STTC": "ST/T change",
+    "CD": "conduction disturbance",
+    "HYP": "hypertrophy",
+}
+REASONING_EFFORT = "low"
+
+_LINE = re.compile(r"^\s*([A-Z]+)\s*:\s*(yes|no)\b", re.IGNORECASE | re.MULTILINE)
+_HEART_RATE = re.compile(r"heart rate\s*:\s*(\d+(?:\.\d+)?)\s*bpm", re.IGNORECASE)
+_BOXED = re.compile(r"\\boxed\{([^{}]*)\}")
+
+
+def build_question(with_heart_rate: bool) -> str:
+    """The user instruction that goes after the image."""
+    lines = "\n".join(f"{name} ({DESCRIPTIONS[name]})" for name in STATEMENTS)
+    rate = "the heart rate as 'Heart rate: <n> bpm', then " if with_heart_rate else ""
+    return (
+        "Read this 12-lead ECG. Answer each statement below with yes or no, one per line as '<NAME>: yes' or "
+        f"'<NAME>: no', in this order. Then give {rate}the diagnostic superclasses present, in the order listed, "
+        "as \\boxed{...}.\n" + lines
+    )
+
+
+def build_answer(record: EcgRecord, with_heart_rate: bool) -> str:
+    """The reference answer for ``record``: every statement, the rounded heart rate if asked, and the boxed set."""
+    if not record.superclasses:
+        raise ValueError(f"ECG {record.ecg_id} has no diagnostic superclass; such records are excluded")
+    present = record.rhythms | record.superclasses
+    lines = [f"{name}: {'yes' if name in present else 'no'}" for name in STATEMENTS]
+    if with_heart_rate:
+        if record.heart_rate is None:
+            raise ValueError(f"ECG {record.ecg_id} has no reference heart rate")
+        lines.append(f"Heart rate: {round(record.heart_rate)} bpm")
+    lines.append("\\boxed{" + ", ".join(c for c in SUPERCLASSES if c in record.superclasses) + "}")
+    return "\n".join(lines)
+
+
+@dataclass(frozen=True)
+class ParsedRead:
+    """A model answer read back: per-statement decisions (``None`` where missing), heart rate and boxed set."""
+
+    statements: dict[str, bool | None] = field(default_factory=dict)
+    heart_rate: float | None = None
+    boxed: frozenset[str] | None = None
+
+    @property
+    def complete(self) -> bool:
+        return self.boxed is not None and all(v is not None for v in self.statements.values())
+
+
+def parse_answer(text: str) -> ParsedRead:
+    """Parse a model answer. The first line for each statement counts; an unknown label voids the boxed set."""
+    statements: dict[str, bool | None] = dict.fromkeys(STATEMENTS)
+    for name, value in _LINE.findall(text):
+        key = name.upper()
+        if key in statements and statements[key] is None:
+            statements[key] = value.lower() == "yes"
+    rate = _HEART_RATE.search(text)
+    boxes = _BOXED.findall(text)
+    boxed = None
+    if boxes:
+        labels = {part.strip().upper() for part in boxes[-1].split(",") if part.strip()}
+        boxed = frozenset(labels) if labels <= set(SUPERCLASSES) else None
+    return ParsedRead(statements=statements, heart_rate=float(rate.group(1)) if rate else None, boxed=boxed)

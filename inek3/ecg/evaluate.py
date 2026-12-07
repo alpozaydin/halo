@@ -1,0 +1,165 @@
+"""Score saved ECG reads against the reference labels, and compare two models on the same ECGs.
+
+Statement scores are P(yes) where the answer carried log-probabilities, else the 0/1 decision (AUROC then falls back
+to a single-threshold ROC). Confidence intervals resample patients. ``gate`` repeats the Dec 7 probe's single-label
+accuracy so the pilot can be checked against decision D7.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import logging
+from pathlib import Path
+
+import numpy as np
+
+from inek3.ecg.labels import RHYTHMS, SUPERCLASSES
+from inek3.ecg.metrics import (
+    binary_rates,
+    cluster_bootstrap,
+    jaccard,
+    macro_auroc,
+    macro_f1,
+    mae_with_coverage,
+    paired_cluster_bootstrap,
+    per_class_auroc,
+)
+
+logger = logging.getLogger(__name__)
+
+N_BOOT = 2000
+
+
+def read_jsonl(path: Path) -> list[dict]:
+    return [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
+
+
+def build_table(rows: list[dict], preds: list[dict], condition: str) -> dict:
+    """Align predictions for ``condition`` with the reference rows, keyed by (ecg_id, variant); every row must have one."""
+    by_key = {(p["ecg_id"], p["variant"]): p for p in preds if p["condition"] == condition}
+    missing = [(r["ecg_id"], r["variant"]) for r in rows if (r["ecg_id"], r["variant"]) not in by_key]
+    if missing:
+        raise KeyError(f"{len(missing)} rows have no '{condition}' prediction, e.g. {missing[0]}; run predict first")
+    aligned = [by_key[(r["ecg_id"], r["variant"])] for r in rows]
+    names = RHYTHMS + SUPERCLASSES
+    truth = np.array([[n in set(r["rhythms"]) | set(r["superclasses"]) for n in names] for r in rows], dtype=int)
+    decision = np.array([[bool(p["statements"].get(n)) for n in names] for p in aligned], dtype=int)
+    score = np.array(
+        [[p["statement_probs"].get(n) if p["statement_probs"].get(n) is not None else float(bool(p["statements"].get(n)))
+          for n in names] for p in aligned],
+        dtype=float,
+    )
+    return {
+        "names": names,
+        "truth": truth,
+        "decision": decision,
+        "score": score,
+        "complete": np.array([all(p["statements"].get(n) is not None for n in names) and p["boxed"] is not None
+                              for p in aligned]),
+        "boxed": [None if p["boxed"] is None else set(p["boxed"]) for p in aligned],
+        "true_sets": [set(r["superclasses"]) for r in rows],
+        "hr_true": np.array([np.nan if r["heart_rate"] is None else r["heart_rate"] for r in rows], dtype=float),
+        "hr_pred": np.array([np.nan if p["heart_rate"] is None else p["heart_rate"] for p in aligned], dtype=float),
+        "groups": np.array([r["patient_id"] for r in rows]),
+        "rows": rows,
+    }
+
+
+def _columns(table: dict, names: tuple[str, ...]) -> list[int]:
+    return [table["names"].index(n) for n in names]
+
+
+def _macro_auroc_on(table: dict, names: tuple[str, ...]):
+    cols = _columns(table, names)
+    return lambda idx: macro_auroc(table["truth"][np.ix_(idx, cols)], table["score"][np.ix_(idx, cols)])
+
+
+def resolve_gate(table: dict) -> dict:
+    """The Dec 7 probe's metrics: accuracy on single-superclass ECGs (boxed set) and single-rhythm ECGs (argmax)."""
+    single_super = [i for i, s in enumerate(table["true_sets"]) if len(s) == 1]
+    super_acc = np.mean([table["boxed"][i] == table["true_sets"][i] for i in single_super]) if single_super else np.nan
+    cols = _columns(table, RHYTHMS)
+    rhythm_truth = table["truth"][:, cols]
+    single_rhythm = np.flatnonzero(rhythm_truth.sum(axis=1) == 1)
+    picked = table["score"][np.ix_(single_rhythm, cols)].argmax(axis=1)
+    rhythm_acc = float(np.mean(picked == rhythm_truth[single_rhythm].argmax(axis=1))) if len(single_rhythm) else np.nan
+    return {"superclass_acc": float(super_acc), "n_superclass": len(single_super),
+            "rhythm_acc": rhythm_acc, "n_rhythm": int(len(single_rhythm))}
+
+
+def summarize(table: dict) -> dict:
+    """Every endpoint of one model under one condition, with patient-bootstrap CIs on the macro scores."""
+    groups = table["groups"]
+    out = {"n": len(groups), "complete_rate": float(table["complete"].mean())}
+    for task, names in (("superclass", SUPERCLASSES), ("rhythm", RHYTHMS)):
+        cols = _columns(table, names)
+        truth, score, decision = (table[k][:, cols] for k in ("truth", "score", "decision"))
+        out[task] = {
+            "macro_auroc": cluster_bootstrap(_macro_auroc_on(table, names), groups, n_boot=N_BOOT),
+            "macro_f1": float(macro_f1(truth, decision)),
+            "per_class": {
+                n: {"auroc": a, "prevalence": float(truth[:, j].mean()), **binary_rates(truth[:, j], decision[:, j])}
+                for j, (n, a) in enumerate(zip(names, per_class_auroc(truth, score), strict=True))
+            },
+        }
+    boxed = table["boxed"]
+    out["superclass"]["jaccard"] = float(np.mean([0.0 if b is None else jaccard(t, b)
+                                                  for t, b in zip(table["true_sets"], boxed, strict=True)]))
+    out["superclass"]["exact_set"] = float(np.mean([b == t for t, b in zip(table["true_sets"], boxed, strict=True)]))
+    super_cols = _columns(table, SUPERCLASSES)
+    line_sets = [{SUPERCLASSES[j] for j in np.flatnonzero(row)} for row in table["decision"][:, super_cols]]
+    out["superclass"]["lines_vs_box_disagree"] = float(np.mean([b is not None and b != s
+                                                                for b, s in zip(boxed, line_sets, strict=True)]))
+    if not np.all(np.isnan(table["hr_true"])):
+        out["heart_rate"] = mae_with_coverage(table["hr_true"], table["hr_pred"])
+    out["gate"] = resolve_gate(table)
+    return out
+
+
+def compare(base: dict, tuned: dict) -> dict:
+    """Paired patient-bootstrap difference (tuned minus base) of each task's macro-AUROC on the same ECGs."""
+    if [r["ecg_id"] for r in base["rows"]] != [r["ecg_id"] for r in tuned["rows"]]:
+        raise ValueError("the two tables cover different ECGs; build both from the same rows file")
+    return {
+        task: paired_cluster_bootstrap(_macro_auroc_on(base, names), _macro_auroc_on(tuned, names), base["groups"],
+                                       n_boot=N_BOOT)
+        for task, names in (("superclass", SUPERCLASSES), ("rhythm", RHYTHMS))
+    }
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--rows", type=Path, required=True, help="the split JSONL the predictions were made on")
+    ap.add_argument("--preds", type=Path, required=True, help="predictions of the model to score")
+    ap.add_argument("--base-preds", type=Path, help="predictions of the base model, for the paired comparison")
+    ap.add_argument("--conditions", default="image")
+    ap.add_argument("--variant", default="clean", help="score only rows of this image variant")
+    ap.add_argument("--exclude-ecg-ids", type=Path, help="drop these ECGs (JSONL with ecg_id), e.g. the probed ones")
+    ap.add_argument("--out", type=Path, required=True, help="JSON report")
+    args = ap.parse_args()
+    logging.basicConfig(level=logging.INFO, format="%(message)s")
+
+    rows = [r for r in read_jsonl(args.rows) if r["variant"] == args.variant]
+    if args.exclude_ecg_ids:
+        drop = {r["ecg_id"] for r in read_jsonl(args.exclude_ecg_ids)}
+        rows = [r for r in rows if r["ecg_id"] not in drop]
+    preds = read_jsonl(args.preds)
+    report = {"rows": str(args.rows), "variant": args.variant, "n_ecgs": len(rows), "conditions": {}}
+    for condition in args.conditions.split(","):
+        table = build_table(rows, preds, condition)
+        entry = {"model": summarize(table)}
+        if args.base_preds:
+            entry["vs_base"] = compare(build_table(rows, read_jsonl(args.base_preds), condition), table)
+        report["conditions"][condition] = entry
+        model = entry["model"]
+        logger.info(f"{condition}: superclass macro-AUROC {model['superclass']['macro_auroc']['estimate']:.3f} "
+              f"[{model['superclass']['macro_auroc']['low']:.3f}, {model['superclass']['macro_auroc']['high']:.3f}], "
+              f"rhythm {model['rhythm']['macro_auroc']['estimate']:.3f}, gate {model['gate']}")
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    args.out.write_text(json.dumps(report, indent=2, default=float))
+    logger.info(f"wrote {args.out}")
+
+
+if __name__ == "__main__":
+    main()
