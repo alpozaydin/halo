@@ -14,6 +14,7 @@ The build image clones ecg-image-kit (BSD-3) at a pinned commit, so nothing larg
 """
 
 import logging
+import os
 import shlex
 import subprocess
 import time
@@ -128,13 +129,17 @@ def build(name: str, split: str, extra: str = "") -> None:
 
 
 @app.function(image=train_image, gpu="B200", volumes={str(MOUNT): volume}, timeout=8 * 3600)
-def train(config: str, overrides: str = "") -> None:
-    """Run Halo's SFT script on ``config`` (a repo-relative YAML) with optional ``--key=value`` overrides."""
+def train(config: str, overrides: str = "", env: str = "") -> None:
+    """Run Halo's SFT script on ``config`` (a repo-relative YAML) with optional ``--key=value`` overrides and
+    ``KEY=VALUE`` environment variables, comma separated (e.g. ``HALO_MASK_TURN_START_ROUTE=76976``)."""
+    extra_env = dict(kv.split("=", 1) for kv in env.split(",") if kv.strip())
+    print(f"[train] extra env: {extra_env}", flush=True)
     for sub in ("hf", "hf/datasets", "checkpoints"):
         (MOUNT / sub).mkdir(parents=True, exist_ok=True)
     subprocess.run(["nvidia-smi", "--query-gpu=name,memory.total", "--format=csv"], check=False)
     try:
-        subprocess.run(["python", "scripts/training/sft.py", config, *shlex.split(overrides)], cwd="/repo", check=True)
+        subprocess.run(["python", "scripts/training/sft.py", config, *shlex.split(overrides)], cwd="/repo", check=True,
+                       env={**os.environ, **extra_env})
     finally:
         volume.commit()
 

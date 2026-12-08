@@ -2,6 +2,7 @@
 into the model's own turn, its run through a turn written in segments, the named span policies, the labels built over
 them, and the refusal of a setup that would train nothing."""
 
+import os
 import warnings
 from collections.abc import Callable, Sequence
 from typing import Any, NamedTuple
@@ -406,7 +407,51 @@ def mask_batch_to_completion_spans(
     for token_id in extra_ignore_token_ids:
         batch["labels"][batch["labels"] == token_id] = LABEL_IGNORE_INDEX
 
+    mask_turn_start_route(batch["input_ids"], batch["labels"])
     return batch
+
+
+# <|eot|> <|start|> assistant " to" on Muse Glimmer's tokenizer (rev 1297fd7); the route token follows it.
+_TURN_START_PREFIX = (200008, 200022, 140680, 328)
+# <|image_start|> <|image_end|> <|image|> <|patch|> (r2-serving/glimmer_serving.py TOKEN_IDS): only rows holding an
+# image are masked, so text-only self-replay rows keep teaching every route, =user at turn start included.
+_IMAGE_TOKEN_IDS = frozenset({200080, 200081, 200090, 200092})
+# <|begin_of_text|>: the template opens every rendered conversation with it (muse-glimmer jinja:111), so a sequence
+# holding two is several rows packed together, where "holds an image" no longer describes each row.
+_ROW_OPENER = 200000
+_ROUTE_MASK_LOGGED = 0
+
+
+def mask_turn_start_route(input_ids: torch.Tensor, labels: torch.Tensor) -> None:
+    """In place: ignore the label of each route token listed in HALO_MASK_TURN_START_ROUTE (e.g. "76976", Glimmer's
+    "=user") where it opens an assistant turn right after another role's turn, in rows that hold an image token.
+    Off when the variable is unset. Requires one conversation per sequence (packing: false, no padding-free): in a
+    packed sequence one ECG row's image would also mask the text rows packed with it, so a sequence holding more than
+    one <|begin_of_text|> raises instead of masking."""
+    global _ROUTE_MASK_LOGGED
+    spec = os.environ.get("HALO_MASK_TURN_START_ROUTE", "").strip()
+    if not spec:
+        return
+    routes = {int(x) for x in spec.split(",") if x.strip()}
+    k = len(_TURN_START_PREFIX)
+    for r in range(input_ids.shape[0]):
+        row = input_ids[r].tolist()
+        # Runs of <|begin_of_text|>, so a processor that adds its own BOS before the rendered one is not "packed".
+        if sum(1 for i, t in enumerate(row) if t == _ROW_OPENER and (i == 0 or row[i - 1] != _ROW_OPENER)) > 1:
+            raise ValueError(
+                "HALO_MASK_TURN_START_ROUTE needs one conversation per sequence (packing: false, no padding-free); "
+                "this sequence packs several, so image rows cannot be told from the text rows packed with them."
+            )
+        if _IMAGE_TOKEN_IDS.isdisjoint(row):
+            continue
+        masked = 0
+        for i in range(k, len(row)):
+            if row[i] in routes and tuple(row[i - k : i]) == _TURN_START_PREFIX:
+                labels[r, i] = LABEL_IGNORE_INDEX
+                masked += 1
+        if _ROUTE_MASK_LOGGED < 5:  # proof in the training log that the mask is on and finds the route token
+            _ROUTE_MASK_LOGGED += 1
+            print(f"[route-mask] image row: {masked} turn-opening route label(s) ignored", flush=True)
 
 
 def build_training_labels(
