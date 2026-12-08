@@ -83,9 +83,20 @@ SOURCES: dict[str, Source] = {s.name: s for s in [
            ("func-calling-singleturn.json",), "apache-2.0",
            "1,893 single-turn rows; the <tools> list of the system turn becomes OpenAI `tools`, the system turn "
            "itself is dropped, the human turn is the user message"),
+    # r3 (agent F's request 6): multiple-choice prompts in the harness MCQ format (data.mcq_text), so replay also
+    # trains "think, then 'Answer: X'" (the pilot bled the ECG multi-label format into MMLU-Pro: 4/60 rows "A, G").
+    # Revisions read from the HF API on 2026-12-08. LICENCES NEED A TEAM CALL before use: ARC is CC-BY-SA-4.0
+    # (share-alike), OpenBookQA's card names none; SciQ (CC-BY-NC-3.0, non-commercial) is left out on purpose.
+    Source("mcq_arc", "allenai/ai2_arc", "210d026faf9955653af8916fad021475a3f00453",
+           ("ARC-Challenge/train-00000-of-00001.parquet",), "cc-by-sa-4.0",
+           "ARC-Challenge train (1,119 rows on the card); question + choices{text,label} + answerKey"),
+    Source("mcq_obqa", "allenai/openbookqa", "388097ea7776314e93a529163e0fea805b8a6454",
+           ("main/train-00000-of-00001.parquet",), "none on HF card",
+           "OpenBookQA main train (4,957 rows on the card); question_stem + choices{text,label} + answerKey"),
 ]}
 
 DEFAULT_MIX = {"gsm8k": 0.15, "math": 0.20, "ifeval_like": 0.20, "chat": 0.30, "tool": 0.15}
+# r3: the default mix is unchanged (agent F owns the v2 mix); add e.g. mcq_arc=0.05,mcq_obqa=0.05 with --mix.
 DEFAULT_EFFORTS = {"high": 0.7, "low": 0.3}
 LEAK_MARKERS = ("<|start|>", "to=self", "<|eom|>", "<|message|>")
 TOOL_NAME_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")  # no '.': the template splits names on '.' into namespaces
@@ -208,8 +219,36 @@ def load_tool(src, offline, limit=None):
                      check_text=human, meta={"category": r.get("category")})
 
 
+def mcq_prompt(src_name: str, rid: str, question: str, choices: dict) -> Prompt | None:
+    """One MCQ row -> a Prompt in exactly the eval's format (geneval.data.mcq_text: "Answer: X" on the last line).
+    Options are kept in the source order; rows whose labels are not A.. in order are re-lettered by position."""
+    from .data import mcq_text
+
+    texts = list((choices or {}).get("text") or [])
+    q = (question or "").strip()
+    if len(texts) < 2 or not q:
+        return None
+    return Prompt(src_name, rid, [{"role": "user", "content": mcq_text(q, [str(t) for t in texts])}], check_text=q,
+                  meta={"n_options": len(texts)})
+
+
+def load_mcq_arc(src, offline, limit=None):
+    for rid, r in _parquet_rows(src, offline):
+        p = mcq_prompt(src.name, str(r.get("id") or rid), r.get("question"), r.get("choices"))
+        if p:
+            yield p
+
+
+def load_mcq_obqa(src, offline, limit=None):
+    for rid, r in _parquet_rows(src, offline):
+        p = mcq_prompt(src.name, str(r.get("id") or rid), r.get("question_stem"), r.get("choices"))
+        if p:
+            yield p
+
+
 LOADERS: dict[str, Callable] = {"gsm8k": load_gsm8k, "math": load_math, "ifeval_like": load_ifeval_like,
-                                "chat": load_chat, "tool": load_tool}
+                                "chat": load_chat, "tool": load_tool, "mcq_arc": load_mcq_arc,
+                                "mcq_obqa": load_mcq_obqa}
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -260,6 +299,38 @@ def eval_ngram_index(benches: Iterable[str] = EVAL_BENCHES) -> tuple[set, dict]:
     return index, {"eval_items": counts, "ngrams": len(index), "boilerplate_ngrams_ignored": len(df) - len(index)}
 
 
+# r3 (agent F's request 6): an exact match of the normalised question stem against MMLU and MMLU-Pro, on top of the
+# 13-gram guard. Short MCQ stems (ARC/OBQA questions are often < 13 words) can never produce a 13-gram hit.
+STEM_BENCHES = ("mmlu", "mmlu_pro")
+
+
+def norm_stem(text: str) -> str:
+    return " ".join(_words(text))
+
+
+def mcq_stem(item_text: str) -> str:
+    """The question of an eval MCQ prompt (data.mcq_text: header, blank line, question, blank line, options)."""
+    head, sep, rest = item_text.partition("\n\n")
+    if not sep:
+        return item_text
+    cut = rest.rfind("\n\nA) ")
+    return rest[:cut] if cut >= 0 else rest
+
+
+def eval_stem_index(benches: Iterable[str] = STEM_BENCHES, items_by_bench: dict | None = None) -> set[str]:
+    from .config import BENCHES
+    from .data import load_items
+
+    out: set[str] = set()
+    for b in benches:
+        items = (items_by_bench or {}).get(b)
+        if items is None:
+            items = load_items(BENCHES[b], "full", n=10 ** 9)
+        out.update(norm_stem(mcq_stem(_item_text(it))) for it in items)
+    out.discard("")
+    return out
+
+
 # ---------------------------------------------------------------------------------------------------------------
 # Selection
 # ---------------------------------------------------------------------------------------------------------------
@@ -288,7 +359,7 @@ def quotas(n: int, shares: dict[str, float]) -> dict[str, int]:
 
 
 def select_prompts(source: str, n: int, seed: int, index: set | None, offline: bool, stats: dict,
-                   oversample: float = 1.3) -> list[Prompt]:
+                   oversample: float = 1.3, stems: set | None = None) -> list[Prompt]:
     """``ceil(n * oversample)`` prompts in seeded hash order, skipping contaminated ones (the spare covers rows the
     output filters drop). UltraChat is streamed, so only the first 5x the need is read and hashed."""
     src = SOURCES[source]
@@ -309,6 +380,10 @@ def select_prompts(source: str, n: int, seed: int, index: set | None, offline: b
     for p in pool:
         if len(out) >= want:
             break
+        if stems and norm_stem(p.check_text) in stems:  # r3: exact stem match (MMLU / MMLU-Pro)
+            contaminated.append(p.id)
+            stats["stem_matches"] = stats.get("stem_matches", 0) + 1
+            continue
         if index is not None:
             hits = ngrams(p.check_text) & index
             if shared_norm:
@@ -345,7 +420,7 @@ def estimate_prompt_tokens(p: Prompt) -> int:
 
 
 def build_row(p: Prompt, level: str, resp: dict, model: str) -> dict:
-    if p.tools:
+    if p.tools and resp.get("tool_calls"):
         calls = [{"id": "call_" + _h(p.id, i, c["name"])[:16], "type": "function",
                   "function": {"name": c["name"], "arguments": c["arguments"]}}
                  for i, c in enumerate(resp.get("tool_calls") or [])]
@@ -368,8 +443,16 @@ def build_row(p: Prompt, level: str, resp: dict, model: str) -> dict:
     }
 
 
-def reject_reason(p: Prompt, resp: dict, max_length: int, margin: int = 64) -> str | None:
-    """The first filter a reply fails, or None. Order: error, truncation, over-length, empty, leak, tool shape."""
+def keeps_nocall(p: Prompt, share: float, seed: int = 0) -> bool:
+    """r3: whether a tool prompt that base answered in prose (no call) is kept: a fixed, seeded share of prompts."""
+    return share > 0 and int(_h("nocall", p.source, p.id, seed)[:8], 16) / 0xFFFFFFFF < share
+
+
+def reject_reason(p: Prompt, resp: dict, max_length: int, margin: int = 64, keep_nocall_share: float = 0.0,
+                  seed: int = 0) -> str | None:
+    """The first filter a reply fails, or None. Order: error, truncation, over-length, empty, leak, tool shape.
+    r3: with keep_nocall_share > 0 that share of tool prompts answered in prose is kept (agent F: always-call rows
+    teach "always call"; base itself answers some tool prompts without a call)."""
     fr = resp.get("finish_reason")
     if fr == "error":
         return "error"
@@ -384,6 +467,8 @@ def reject_reason(p: Prompt, resp: dict, max_length: int, margin: int = 64) -> s
     if p.tools:
         calls = resp.get("tool_calls") or []
         if not calls:
+            if content.strip() and keeps_nocall(p, keep_nocall_share, seed):
+                return None
             return "tool_no_call"  # a prose answer to a tool prompt: kept out (the tool rows teach the call shape)
         if any(not isinstance(c.get("arguments"), dict) for c in calls):
             return "tool_args_not_json"
@@ -435,13 +520,18 @@ async def generate(args) -> dict:
     }
     t_idx = time.time()
     index, idx_info = (None, {"skipped": True}) if args.no_contamination_check else eval_ngram_index()
+    stems = None
+    if not args.no_contamination_check and any(k.startswith("mcq_") for k in parse_shares(args.mix)):
+        stems = eval_stem_index()
+        idx_info["mcq_stems"] = len(stems)
     manifest["contamination_index"] = {**idx_info, "seconds": round(time.time() - t_idx, 1)}
 
     selected: dict[str, list[Prompt]] = {}
     manifest["selection"] = {}
     for s, k in q.items():
         st: dict = {}
-        selected[s] = select_prompts(s, k, args.seed, index, args.offline, st, args.oversample) if k else []
+        selected[s] = select_prompts(s, k, args.seed, index, args.offline, st, args.oversample,
+                                     stems=stems if s.startswith("mcq_") else None) if k else []
         manifest["selection"][s] = st
     level_of = {}
     for s, ps in selected.items():
@@ -491,7 +581,8 @@ async def generate(args) -> dict:
                 tokens["requests"] += 1
                 rl = _reasoning_len(resp)
                 rlen[key]["all"].append(rl)
-                why = reject_reason(p, resp, args.max_length, args.margin)
+                why = reject_reason(p, resp, args.max_length, args.margin,
+                                    getattr(args, "keep_nocall_share", 0.0), args.seed)
                 if why is None and cell_kept[key] >= cell_quota.get(key, 0):
                     why = "spare_unused"
                 if why is None:
@@ -581,6 +672,8 @@ def main(argv=None):
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--offline", action="store_true", help="use only locally cached source files")
     ap.add_argument("--no-contamination-check", action="store_true")
+    ap.add_argument("--keep-nocall-share", type=float, default=0.0,
+                    help="r3: share of tool prompts answered without a call that are kept (default 0 = r2)")
     args = ap.parse_args(argv)
     asyncio.run(generate(args))
 

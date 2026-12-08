@@ -24,10 +24,14 @@ from .stats import CATEGORY_MARGIN_PT, DEFAULT_MARGIN_PT, pair_rows, summarize, 
 
 
 def load_tag(root: Path, tag: str) -> list[dict]:
+    """All rows of a results folder, with the r3 runaway rule applied (scorers.apply_runaway_rule): a row that hit
+    the length cap or timed out scores 0 even if an r2 run wrote it with the scorer's value."""
+    from .scorers import apply_runaway_rule
+
     rows = []
     for p in sorted((root / tag).glob("*.jsonl")):
         with p.open() as f:
-            rows.extend(json.loads(line) for line in f if line.strip())
+            rows.extend(apply_runaway_rule(json.loads(line)) for line in f if line.strip())
     return rows
 
 
@@ -60,6 +64,7 @@ def diagnostics(rows: list[dict], bench: str) -> dict:
         "mean_reasoning_chars": float(np.mean([r.get("reasoning_chars", 0) for r in rs])),
         "mean_answer_chars": float(np.mean([r.get("content_chars", 0) for r in rs])),
         "truncated": rate("truncated"),
+        "runaway": rate("runaway"),
         "empty": rate("empty_content"),
         "parse_fail": rate("parse_fail"),
         "channel_leak": rate("leak"),

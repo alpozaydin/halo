@@ -28,13 +28,20 @@ from typing import Any
 
 
 def _load_gs():
-    candidates = [os.environ.get("GLIMMER_SERVING_DIR"),
-                  str(Path(__file__).resolve().parents[2] / "r2-serving")]
-    for c in candidates:
-        if c and (Path(c) / "glimmer_serving.py").exists() and c not in sys.path:
-            sys.path.insert(0, c)
-            break
-    return importlib.import_module("glimmer_serving")
+    # r3: $GLIMMER_SERVING_DIR, else the nearest ancestor's r2-serving/ (geneval/_paths.py), else an importable
+    # glimmer_serving (the Modal image copies it next to geneval). r2 looked only at parents[2]/r2-serving.
+    from ._paths import serving_dir
+
+    d = serving_dir(Path(__file__).resolve().parent)
+    if d is not None and str(d) not in sys.path:
+        sys.path.insert(0, str(d))
+    try:
+        return importlib.import_module("glimmer_serving")
+    except ModuleNotFoundError as e:
+        raise ModuleNotFoundError(
+            "glimmer_serving not found: set GLIMMER_SERVING_DIR to the folder holding glimmer_serving.py "
+            f"(searched $GLIMMER_SERVING_DIR={os.environ.get('GLIMMER_SERVING_DIR')!r} and ancestors' r2-serving/)"
+        ) from e
 
 
 gs = _load_gs()

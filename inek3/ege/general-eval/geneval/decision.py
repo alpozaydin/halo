@@ -26,6 +26,11 @@ THE RULE (per jury category: instruction, knowledge, math, tool; vision is repor
   category; otherwise that category's LoRA verdict is UNCALIBRATED (add seeds or items before trusting it).
   Behaviour flags (any leg): truncation rate +2 pt or more, empty-answer rate +1 pt or more, channel leak > 0.5%,
   BFCL calls per item changed by more than 10% relative. Flags never pass or fail alone; they go in the writeup.
+  r3 additions (reporting only; no verdict, margin, threshold or ship-call change): any LoRA runaway row (length cap,
+  client timeout, or > scorers.RUNAWAY_TOKENS tokens) is flagged and listed by bench/id/seed, and any item dropped
+  from a pairing (a seed missing on either side, e.g. LoRA BFCL 57 of 60 rows in the 2026-12-08 probe) is flagged.
+  The r3 scorer bugfix (length/timeout rows score 0, geneval/scorers/__init__.py) feeds the verdicts through the
+  scores themselves, identically for base and LoRA.
 
 SHIP CALL
   BLOCK     any LARGE DROP on any leg, or a CLEAR DROP on the primary leg.
@@ -49,7 +54,7 @@ import numpy as np
 
 from .compare import diagnostics, load_tag, split_errors
 from .config import BENCHES, CATEGORIES, JURY_CATEGORIES, benches_for, subset_size
-from .stats import CATEGORY_MARGIN_PT, DEFAULT_MARGIN_PT, pair_rows, summarize_category
+from .stats import CATEGORY_MARGIN_PT, DEFAULT_MARGIN_PT, pair_rows, summarize_category  # noqa: F401
 
 RULE_FIXED_ON = "2026-12-08"
 FLAG_TRUNC_PT, FLAG_EMPTY_PT, FLAG_LEAK, FLAG_CALLS_REL = 2.0, 1.0, 0.005, 0.10
@@ -98,7 +103,23 @@ def behaviour_flags(rows_a: list[dict], rows_b: list[dict]) -> list[str]:
             rel = abs(db["calls_per_item"] - da["calls_per_item"]) / da["calls_per_item"]
             if rel > FLAG_CALLS_REL:
                 flags.append(f"bfcl: calls per item {da['calls_per_item']:.2f} -> {db['calls_per_item']:.2f}")
+        # r3 (reporting only): runaways and items lost from the pairing
+        ra = sum(1 for r in A if r["bench"] == b and r.get("runaway"))
+        rb = sum(1 for r in B if r["bench"] == b and r.get("runaway"))
+        if rb:
+            flags.append(f"{b}: runaway rows base {ra}, LoRA {rb} (scored 0 if cut; see runaways)")
+        dropped = pair_rows(A, B, b).dropped
+        if dropped:
+            flags.append(f"{b}: {dropped} item(s) dropped from the pairing (a seed missing on one side)")
     return flags
+
+
+def runaway_rows(rows: list[dict]) -> list[dict]:
+    """r3: the rows to audit by hand (bench, id, seed, finish, tokens, latency, raw score)."""
+    return [{"bench": r["bench"], "id": r["id"], "seed": r["seed"], "model": r.get("model"),
+             "finish_reason": r.get("finish_reason"), "completion_tokens": r.get("completion_tokens"),
+             "latency_s": r.get("latency_s"), "score": r.get("score"), "score_raw": r.get("score_raw")}
+            for r in rows if r.get("runaway")]
 
 
 def decide(results: Path, efforts: list[str], primary: str, require_noise: bool = False) -> dict:
@@ -122,7 +143,8 @@ def decide(results: Path, efforts: list[str], primary: str, require_noise: bool 
                                     "sd_item_diff": n.get("sd_item_diff")}
                 if not ok and s["verdict"] in ("NO DROP", "SMALL DROP", "INCONCLUSIVE"):
                     s["verdict"] = "UNCALIBRATED"
-        legs[e] = {"categories": cats, "flags": behaviour_flags(a, b)}
+        legs[e] = {"categories": cats, "flags": behaviour_flags(a, b),
+                   "runaways": {"base": runaway_rows(a), "lora": runaway_rows(b)}}
     reasons, call = [], "OK"
     for e, leg in legs.items():
         if "missing" in leg:
@@ -165,6 +187,14 @@ def to_markdown(d: dict) -> str:
             L.append(f"| {cat}{star} | {s['n']} | {s['delta']:+.1f} | [{s['ci95'][0]:+.1f}, {s['ci95'][1]:+.1f}] | "
                      f"{s['lower95_1s']:+.1f} | -{s['margin']:.1f} | {nf_txt} | **{s['verdict']}** |")
         L += ["", "Behaviour flags: " + ("; ".join(leg["flags"]) if leg["flags"] else "none"), ""]
+        rw = leg.get("runaways") or {}
+        for side in ("base", "lora"):
+            for r in rw.get(side, []):
+                L.append(f"- runaway ({side}) {r['bench']} {r['id']} seed {r['seed']}: {r['finish_reason']}, "
+                         f"{r['completion_tokens']} tokens, {r['latency_s']} s, score {r['score']} "
+                         f"(raw {r['score_raw']})")
+        if any(rw.get(s) for s in ("base", "lora")):
+            L.append("")
     return "\n".join(L) + "\n"
 
 

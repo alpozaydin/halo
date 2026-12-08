@@ -6,8 +6,14 @@ localhost and runs geneval against it, then compare and the pre-registered decis
     modal run modal_geneval.py::main --lora <hf-user>/<adapter> --tier full --efforts default,low --noise-floor
     modal volume get halo-runs /geneval/<run-id> ./geneval-results          # copy the results down
 
-NOT RUN ON MODAL. r2-geneval wrote it and tested everything except the Modal and GPU parts locally (see
-tests/test_modal_runner.py); the first real run should be `--tier quick --limit 20` (a probe, about 15 min of B200).
+r3 (agent R, 2026-12-08, local copy research/deep/r3/rerun/geneval-v3; not pushed, not run on Modal): Alp's launch
+fixes checked (python symlink, --break-system-packages and the CPU `smoke` function taken; the floating image tag NOT
+taken, see HALO_VLLM_IMAGE); paths found from any copy (geneval/_paths.py); new options --limit-seed, --scales,
+--force-prefix, --runaway-cap, --raw-on-runaway; heartbeat.json written with every periodic commit. Tests:
+tests/test_modal_runner.py and tests/test_r3.py.
+Launch so a closed laptop or an agent's shell timeout cannot matter: `modal run --detach ...` (as Alp did). For the
+cause of the 2026-12-08 cancellation, see research/deep/r3-rerun.md.
+The r2 probe advice stands: first run `--tier quick --limit 20` (stratified since r3).
 
 What one container does (``geneval_job``):
  1. starts ``vllm serve`` with the line r2-serving's contract defines (``geneval.serving.geneval_serve_argv`` ->
@@ -51,7 +57,15 @@ except ImportError:  # pragma: no cover - exercised by the tests' import
 HERE = Path(__file__).resolve().parent
 
 # ---- what goes where in the container ---------------------------------------------------------------------------
+# r3, Alp's launch fix 1 checked and NOT taken: Alp switched to the floating tag ":vllm-0.32.0" ("the tag our ECG
+# predict ran on", inek3/modal/ecg_pipeline.py:29). Both tags resolved to the same manifest on 2026-12-08 (public ECR,
+# anonymous HEAD: sha256:d52223b873a9e58f281591b1fb1f149d8fd5a75da2ed44ddb6cf18c729f930db), so the probe ran the same
+# bits. But ":vllm-0.32.0" tracks the latest Halo release (human-docs/installation.md:70-71; a ":vllm-0.32.0-1.2.0"
+# tag exists, so it has moved before) and the jury rerun must be reproducible: keep the release pin (CONTRACT item 1,
+# human-docs/modal.md:321). HALO_VLLM_DIGEST is what both tags meant on 2026-12-08; launch with GENEVAL_IMAGE_DIGEST=1
+# (or =sha256:...) in the environment to pull tag@digest (unverified on Modal: from_registry with a digest reference).
 HALO_VLLM_IMAGE = "public.ecr.aws/whitecircle/halo:vllm-0.32.0-1.3.0"  # CONTRACT item 1; human-docs/modal.md:321
+HALO_VLLM_DIGEST = "sha256:d52223b873a9e58f281591b1fb1f149d8fd5a75da2ed44ddb6cf18c729f930db"
 TEMPLATE_REL = "jinja-templates/muse-glimmer/muse-glimmer-reasoning-effort.jinja"  # glimmer_serving.HALO_TEMPLATE
 MOUNT = "/mnt/halo"  # the team's Volume "halo-runs" (inek3/modal/glimmer_smoke.py:53); Glimmer's 60 GB cache lives here
 HF_HOME = f"{MOUNT}/hf"  # same cache path as glimmer_smoke.py:41, so weights downloaded by the smoke run are reused
@@ -75,6 +89,21 @@ HARNESS_PINS = (
     "math-verify[antlr4_13_2]==0.9.0", "httpx==0.29.0", "pyarrow==25.0.1",
 )
 
+PYTHON_SYMLINK_CMD = 'command -v python >/dev/null 2>&1 || ln -s "$(command -v python3)" /usr/local/bin/python'
+PIP_FLAGS = "--break-system-packages"
+
+
+def image_ref(digest: str = "") -> str:
+    """The image to pull: the release tag, or tag@digest when a digest is given (GENEVAL_IMAGE_DIGEST=1 means
+    HALO_VLLM_DIGEST)."""
+    if not digest:
+        return HALO_VLLM_IMAGE
+    d = HALO_VLLM_DIGEST if digest == "1" else digest
+    if not d.startswith("sha256:") or len(d) != 71:
+        raise ValueError(f"bad image digest {d!r}")
+    return f"{HALO_VLLM_IMAGE}@{d}"
+
+
 # ---- effort legs --------------------------------------------------------------------------------------------------
 LEVELS = ("low", "medium", "high", "xhigh")
 
@@ -88,34 +117,112 @@ def leg_args(effort: str) -> list[str]:
     raise ValueError(f"unknown effort leg {effort!r}; use default or one of {LEVELS}")
 
 
+FORCE_MODES = ("none", "self", "user", "user_direct", "route")  # geneval.forced.MODES (kept here: no import chain)
+
+
+def leg_suffix(effort: str, force_prefix: str = "none") -> str:
+    """Results-folder suffix of a leg: "_default", or "_default_fself" for a forced-prefix run, so forced rows can
+    never mix with the chat rows that geneval.decision judges."""
+    return f"_{effort}" + ("" if force_prefix in ("", "none") else f"_f{force_prefix}")
+
+
 def harness_commands(server_url: str, out_dir: str, efforts: list[str], tier: str, *, seeds: int = 3,
                      noise_floor: bool = False, benches: list[str] | None = None, limit: int | None = None,
-                     concurrency: int = 256, python: str = sys.executable) -> list[tuple[str, list[str]]]:
-    """The (stage name, argv) list the container runs, in order. Pure, so tests can check it."""
+                     concurrency: int = 256, python: str = sys.executable, limit_seed: int = 0,
+                     extra_models: list[str] | None = None, force_prefix: str = "none", runaway_cap: int = 0,
+                     raw_on_runaway: bool = False, ids_from: str = "") -> list[tuple[str, list[str]]]:
+    """The (stage name, argv) list the container runs, in order. Pure, so tests can check it.
+    r3: --limit-seed reaches every run (base, LoRA, noise floor: same items); extra_models (served names of scaled
+    or other adapters) run beside base,lora and get a compare stage each; a forced-prefix run writes to its own
+    tags, compares base vs lora on them (not for route) and runs no decision (the rule judges the chat path only)."""
+    if force_prefix not in FORCE_MODES:
+        raise ValueError(f"force_prefix {force_prefix!r} not in {FORCE_MODES}")
     common = ["--tier", tier, "--server", server_url, "--out", out_dir, "--concurrency", str(concurrency)]
     for b in benches or []:
         common += ["--bench", b]
-    if limit:
-        common += ["--limit", str(limit)]
+    if ids_from:
+        common += ["--ids-from", ids_from]
+    elif limit:
+        common += ["--limit", str(limit), "--limit-seed", str(limit_seed)]
+    if force_prefix != "none":
+        common += ["--force-prefix", force_prefix]
+    if runaway_cap:
+        common += ["--runaway-cap", str(runaway_cap)]
+    if raw_on_runaway:
+        common += ["--raw-on-runaway"]
+    models = ["base", "lora", *(extra_models or [])]
     mod = [python, "-m"]
     cmds: list[tuple[str, list[str]]] = []
     for e in efforts:
-        leg = leg_args(e)
-        cmds.append((f"run base,lora {e}", mod + ["geneval.run", "--model", "base,lora", "--seeds", str(seeds),
-                                                  *leg, "--tag-suffix", f"_{e}", *common]))
+        leg, sfx = leg_args(e), leg_suffix(e, force_prefix)
+        cmds.append((f"run {','.join(models)} {e}", mod + ["geneval.run", "--model", ",".join(models),
+                                                           "--seeds", str(seeds), *leg, "--tag-suffix", sfx,
+                                                           *common]))
         if noise_floor:  # base again with seeds 3..5: the base-vs-base noise floor at the same leg
             cmds.append((f"run noise floor {e}", mod + ["geneval.run", "--model", "base", "--seeds", str(seeds),
-                                                       "--seed-offset", str(seeds), "--tag", f"base_s3_{e}",
+                                                       "--seed-offset", str(seeds), "--tag", f"base_s3{sfx}",
                                                        *leg, *common]))
+    if force_prefix == "route":
+        return cmds  # probabilities only: nothing to compare or decide
     for e in efforts:
-        cmds.append((f"compare {e}", mod + ["geneval.compare", "--results", out_dir, "--a", f"base_{e}",
-                                            "--b", f"lora_{e}"]))
+        sfx = leg_suffix(e, force_prefix)
+        for m in ["lora", *(extra_models or [])]:
+            cmds.append((f"compare {e}" if m == "lora" else f"compare {m} {e}", mod + ["geneval.compare", "--results", out_dir, "--a", f"base{sfx}",
+                                                    "--b", f"{m}{sfx}"]))
         if noise_floor:
             cmds.append((f"compare noise floor {e}", mod + ["geneval.compare", "--results", out_dir,
-                                                            "--a", f"base_{e}", "--b", f"base_s3_{e}"]))
-    cmds.append(("decision", mod + ["geneval.decision", "--results", out_dir, "--efforts", ",".join(efforts)]
-                 + (["--noise"] if noise_floor else [])))
+                                                            "--a", f"base{sfx}", "--b", f"base_s3{sfx}"]))
+    if force_prefix == "none":
+        cmds.append(("decision", mod + ["geneval.decision", "--results", out_dir, "--efforts", ",".join(efforts)]
+                     + (["--noise"] if noise_floor else [])))
     return cmds
+
+
+# ---- several adapters on one server (r3, agent F's request 3) ------------------------------------------------------
+def scaled_names(scales: list[float]) -> list[tuple[str, str]]:
+    """(served name, folder name) per scale: 0.5 -> ("ecg-lora-s050", "s050")."""
+    out = []
+    for x in scales:
+        if not 0 < x <= 1.5:
+            raise ValueError(f"scale {x} outside (0, 1.5]")
+        tag = f"s{round(x * 100):03d}"
+        out.append((f"{SERVED[1]}-{tag}", tag))
+    return out
+
+
+def with_extra_loras(argv: list[str], extra: list[tuple[str, str]]) -> list[str]:
+    """Add (name, path) adapters to a serve line that already serves one LoRA: more `name=path` values after the one
+    --lora-modules flag, and --max-loras raised to the number of adapters (all may share one batch)."""
+    if not extra:
+        return list(argv)
+    argv = list(argv)
+    i = argv.index("--lora-modules")
+    j = i + 1
+    while j < len(argv) and not argv[j].startswith("--"):
+        j += 1
+    argv[j:j] = [f"{n}={p}" for n, p in extra]
+    k = argv.index("--max-loras")
+    argv[k + 1] = str(1 + len(extra) + (j - i - 2))
+    return argv
+
+
+def progress_snapshot(out_dir: str, stage: str = "", now=time.time) -> dict:
+    """r3: what the periodic Volume commit also writes (heartbeat.json): rows per results file, the newest row's
+    completion time and the stage. A run that is stopped from outside leaves this behind (the 2026-12-08 probe left
+    rows only, so when and where it stopped had to be inferred)."""
+    rows, newest = {}, 0.0
+    for f in sorted(Path(out_dir).glob("*/*.jsonl")):
+        n = 0
+        with f.open() as fh:
+            for line in fh:
+                n += 1
+                try:
+                    newest = max(newest, float(json.loads(line).get("t_done") or 0))
+                except (json.JSONDecodeError, ValueError, TypeError):
+                    pass
+        rows[f"{f.parent.name}/{f.name}"] = n
+    return {"time_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now())), "stage": stage, "rows": rows,
+            "newest_row_t_done": newest or None}
 
 
 # ---- server lifecycle ---------------------------------------------------------------------------------------------
@@ -163,7 +270,21 @@ def harness_env(base: dict | None = None) -> dict:
     return env
 
 
-def guard_run_dir(out_dir: str, lora: str, reuse_base_from: str | None = None) -> list[str]:
+SELECTION_KEYS = ("tier", "limit", "limit_seed", "ids_from", "runaway_cap", "force_prefix", "selection")
+
+
+def selection_config(tier: str, limit: int | None, limit_seed: int = 0, runaway_cap: int = 0,
+                     force_prefix: str = "none", ids_from: str = "") -> dict:
+    """r3: what decides WHICH rows a results folder holds and how they were capped. Base rows may only be reused
+    between folders whose selection_config is equal (r2's --limit picked other items; a cap changes base scores)."""
+    if ids_from:
+        limit, limit_seed = None, 0
+    return {"tier": tier, "limit": limit or None, "limit_seed": limit_seed if limit else None,
+            "ids_from": ids_from or None,
+            "runaway_cap": runaway_cap or None, "force_prefix": force_prefix, "selection": "r3"}
+
+
+def guard_run_dir(out_dir: str, lora: str, reuse_base_from: str | None = None, config: dict | None = None) -> list[str]:
     """One results folder per adapter. geneval.run skips rows already written, so relaunching a run-id with a
     DIFFERENT adapter would silently keep the old adapter's lora_* rows: refuse that. ``reuse_base_from`` (a sibling
     results folder) copies its base_* folders (base and noise floor) so a new candidate pays only for its LoRA side;
@@ -176,6 +297,12 @@ def guard_run_dir(out_dir: str, lora: str, reuse_base_from: str | None = None) -
         sources = [d for d in sorted(src.glob("base_*")) if d.is_dir()] if src.is_dir() else []
         if not sources:
             raise FileNotFoundError(f"--reuse-base-from: {reuse_base_from} is missing or holds no base_* folders")
+        if config is not None:  # r3: never pair base rows chosen or capped differently
+            f = src / "run_config.json"
+            theirs = json.loads(f.read_text()) if f.exists() else {"selection": "r2"}
+            diff = {k: (theirs.get(k), config.get(k)) for k in SELECTION_KEYS if theirs.get(k) != config.get(k)}
+            if diff:
+                raise RuntimeError(f"--reuse-base-from {reuse_base_from}: selection differs {diff}; run base again")
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     marker = out / "adapter.txt"
@@ -183,6 +310,11 @@ def guard_run_dir(out_dir: str, lora: str, reuse_base_from: str | None = None) -
         raise RuntimeError(f"{out_dir} holds results for adapter {marker.read_text().strip()!r}, not {lora!r}; "
                            "use a new --run-id")
     marker.write_text(lora + "\n")
+    if config is not None:
+        cf = out / "run_config.json"
+        if cf.exists() and json.loads(cf.read_text()) != config:
+            raise RuntimeError(f"{out_dir} was run with {cf.read_text()}, not {config}; use a new --run-id")
+        cf.write_text(json.dumps(config, indent=1))
     copied = []
     for d in sources:
         if not (out / d.name).exists():
@@ -194,16 +326,18 @@ def guard_run_dir(out_dir: str, lora: str, reuse_base_from: str | None = None) -
 def run_all(server_url: str, out_dir: str, efforts: list[str], tier: str, *, seeds: int = 3,
             noise_floor: bool = False, benches: list[str] | None = None, limit: int | None = None,
             concurrency: int = 256, python: str = sys.executable, env: dict | None = None, cwd: str | None = None,
-            on_stage=None, require_decision: bool = True) -> dict:
+            on_stage=None, require_decision: bool = True, on_start=None, **opts) -> dict:
     """Everything after the server is up: run, compare, decision. Writes <out_dir>/runner.json with per-stage wall
     times and return codes. A failing run stage stops the job (raise); geneval.run resumes on relaunch.
     If geneval.decision is missing (ImportError/No module), ``require_decision=False`` records it and carries on."""
     Path(out_dir).mkdir(parents=True, exist_ok=True)
     log = {"server_url": server_url, "efforts": efforts, "tier": tier, "seeds": seeds, "noise_floor": noise_floor,
-           "benches": benches, "limit": limit, "stages": []}
+           "benches": benches, "limit": limit, **opts, "stages": []}
     for name, argv in harness_commands(server_url, out_dir, efforts, tier, seeds=seeds, noise_floor=noise_floor,
-                                       benches=benches, limit=limit, concurrency=concurrency, python=python):
+                                       benches=benches, limit=limit, concurrency=concurrency, python=python, **opts):
         print(f"[runner] {name}: {shlex.join(argv)}", flush=True)
+        if on_start:
+            on_start(name)
         t0 = time.time()
         p = subprocess.run(argv, env=env, cwd=cwd, capture_output=(name == "decision"), text=True)
         stage = {"stage": name, "argv": argv, "rc": p.returncode, "wall_s": round(time.time() - t0, 1)}
@@ -308,8 +442,15 @@ if modal is not None:
     # Inside the container this file sits at /root, where HERE.parents[2] does not exist (same guard as
     # inek3/modal/ecg_pipeline.py:25); the mounts were resolved on the launching machine.
     if _LOCAL:
-        _HALO_LOCAL = Path(os.environ.get("HALO_DIR", HERE.parents[2] / "team-repos" / "halo-private"))
-        _GS_LOCAL = Path(os.environ.get("GLIMMER_SERVING_DIR", HERE.parent / "r2-serving")) / "glimmer_serving.py"
+        # r3: resolved by geneval/_paths.py ($HALO_DIR / $GLIMMER_SERVING_DIR first, then the nearest ancestor),
+        # so the runner launches from any copy (r2 hard-coded parents[2]; Alp set both variables by hand).
+        sys.path.insert(0, str(HERE))
+        from geneval._paths import halo_dir as _hd, serving_dir as _sd
+
+        _h, _s = _hd(HERE), _sd(HERE)
+        if _h is None or _s is None:
+            raise FileNotFoundError(f"set HALO_DIR (found {_h}) and GLIMMER_SERVING_DIR (found {_s}) before modal run")
+        _HALO_LOCAL, _GS_LOCAL = _h, _s / "glimmer_serving.py"
     else:
         _HALO_LOCAL, _GS_LOCAL = Path(HALO_DIR), Path(APP_DIR) / "glimmer_serving.py"
 
@@ -317,11 +458,15 @@ if modal is not None:
     volume = modal.Volume.from_name("halo-runs", create_if_missing=True, version=2)
 
     image = (
-        modal.Image.from_registry(HALO_VLLM_IMAGE)
+        modal.Image.from_registry(image_ref(os.environ.get("GENEVAL_IMAGE_DIGEST", "")))
         .entrypoint([])  # drop the NGC entrypoint script (modal.md:356-358)
+        # r3, Alp's launch fixes 2-3 (runner-launch-fixes.patch), taken: the image has python3 but no `python`, and
+        # its system pip refuses to install without --break-system-packages (PEP 668). The symlink only acts when
+        # `python` is missing. The flag is required on the system install (Modal client) and harmless on --target.
+        .run_commands(PYTHON_SYMLINK_CMD)
         # Modal's own client inside the image, or Modal's startup fails on grpclib (modal.md:323-339).
-        .run_commands(f"python3 -m pip install --no-cache-dir 'modal=={modal.__version__}'")
-        .run_commands(f"python3 -m pip install --no-cache-dir --target {HARNESS_SITE} "
+        .run_commands(f"python3 -m pip install --no-cache-dir {PIP_FLAGS} 'modal=={modal.__version__}'")
+        .run_commands(f"python3 -m pip install --no-cache-dir {PIP_FLAGS} --target {HARNESS_SITE} "
                       + " ".join(shlex.quote(p) for p in HARNESS_PINS))
         # No PYTHONPATH here: the image's own must stay, so Halo's vLLM patches load (modal.md:337-339).
         .env({"VLLM_SERVER_DEV_MODE": "0", "HF_HOME": HF_HOME, "HF_DATASETS_CACHE": f"{HF_HOME}/datasets",
@@ -333,9 +478,14 @@ if modal is not None:
         .add_local_file(_HALO_LOCAL / TEMPLATE_REL, f"{HALO_DIR}/{TEMPLATE_REL}")
     )
 
+    _STAGE = {"name": "startup", "out_dir": ""}
+
     def _committer(stop: threading.Event, every_s: int = 600):
         while not stop.wait(every_s):
             try:
+                if _STAGE["out_dir"]:  # r3: leave a timeline behind (see progress_snapshot)
+                    Path(_STAGE["out_dir"], "heartbeat.json").write_text(
+                        json.dumps(progress_snapshot(_STAGE["out_dir"], _STAGE["name"]), indent=1))
                 volume.commit()
             except Exception as e:  # a failed periodic commit must not kill the run; the final one is checked
                 print(f"[runner] periodic commit failed: {e!r}", flush=True)
@@ -343,7 +493,9 @@ if modal is not None:
     @app.function(image=image, gpu="B200", volumes={MOUNT: volume}, timeout=24 * 3600, cpu=8, memory=65536)
     def geneval_job(lora: str, run_id: str, tier: str = "quick", efforts: str = "default,low",
                     noise_floor: bool = False, benches: str = "", limit: int = 0, seeds: int = 3,
-                    max_num_seqs: int = 256, extra_vllm_args: str = "", reuse_base_from: str = "") -> dict:
+                    max_num_seqs: int = 256, extra_vllm_args: str = "", reuse_base_from: str = "",
+                    limit_seed: int = 0, scales: str = "", force_prefix: str = "none", runaway_cap: int = 0,
+                    raw_on_runaway: bool = False, ids_from: str = "") -> dict:
         sys.path.insert(0, APP_DIR)
         from geneval.serving import geneval_serve_argv  # stdlib-only import chain (glimmer_serving)
 
@@ -352,12 +504,30 @@ if modal is not None:
         if lora.startswith("/") and not Path(lora, "adapter_config.json").exists():
             raise FileNotFoundError(f"no adapter_config.json under {lora} on the Volume")
         out_dir = f"{RESULTS_ROOT}/{run_id}"
-        copied = guard_run_dir(out_dir, lora, f"{RESULTS_ROOT}/{reuse_base_from}" if reuse_base_from else None)
+        copied = guard_run_dir(out_dir, lora, f"{RESULTS_ROOT}/{reuse_base_from}" if reuse_base_from else None,
+                               config=selection_config(tier, limit or None, limit_seed, runaway_cap, force_prefix,
+                                                       ids_from))
         if copied:
             print(f"[runner] reused base results from {reuse_base_from}: {copied}", flush=True)
         argv = geneval_serve_argv(HALO_DIR, lora, port=PORT, max_num_seqs=max_num_seqs,
                                   extra=["--host", "127.0.0.1", *shlex.split(extra_vllm_args)])
+        # r3: scaled copies of the adapter served beside it (geneval.scale_adapter; lora_alpha x s)
+        extra = []
+        if scales:
+            from geneval.scale_adapter import scale_adapter
+
+            src = Path(lora) if lora.startswith("/") else None
+            if src is None:
+                raise ValueError("--scales needs the adapter on the Volume (an absolute /mnt/halo path)")
+            for (name, tag), x in zip(scaled_names([float(v) for v in scales.split(",")]), scales.split(",")):
+                dst = Path(out_dir, "adapters", tag)
+                if not dst.exists():
+                    dst.parent.mkdir(parents=True, exist_ok=True)
+                    scale_adapter(src, dst, float(x))
+                extra.append((name, str(dst)))
+            argv = with_extra_loras(argv, extra)
         Path(out_dir, "serve_argv.json").write_text(json.dumps(argv, indent=1))
+        _STAGE["out_dir"] = out_dir
         subprocess.run(["nvidia-smi", "--query-gpu=name,memory.total", "--format=csv"], check=False)
         print("[runner] " + shlex.join(argv), flush=True)
         t0 = time.time()
@@ -366,11 +536,14 @@ if modal is not None:
         threading.Thread(target=_committer, args=(stop,), daemon=True).start()
         try:
             waited = wait_for_server(SERVER_URL, proc)
-            served = check_models(SERVER_URL)
+            served = check_models(SERVER_URL, required=(*SERVED, *(n for n, _ in extra)))
             print(f"[runner] vLLM up after {waited:.0f} s, serving {served}", flush=True)
             log = run_all(SERVER_URL, out_dir, efforts.split(","), tier, seeds=seeds, noise_floor=noise_floor,
                           benches=[b for b in benches.split(",") if b], limit=limit or None,
-                          python="python3", env=harness_env(), on_stage=lambda s: volume.commit())
+                          python="python3", env=harness_env(), on_stage=lambda s: volume.commit(),
+                          on_start=lambda n: _STAGE.update(name=n), limit_seed=limit_seed,
+                          extra_models=[n for n, _ in extra], force_prefix=force_prefix, runaway_cap=runaway_cap,
+                          raw_on_runaway=raw_on_runaway, ids_from=ids_from)
             log["startup_s"] = round(waited, 1)
             log["total_s"] = round(time.time() - t0, 1)
             Path(out_dir, "runner.json").write_text(json.dumps(log, indent=2))
@@ -430,9 +603,14 @@ if modal is not None:
     @app.local_entrypoint()
     def main(lora: str, tier: str = "quick", efforts: str = "default,low", noise_floor: bool = False,
              benches: str = "", run_id: str = "", gpu: str = "B200", limit: int = 0, seeds: int = 3,
-             max_num_seqs: int = 256, hf_secret: str = "", extra_vllm_args: str = "", reuse_base_from: str = ""):
+             max_num_seqs: int = 256, hf_secret: str = "", extra_vllm_args: str = "", reuse_base_from: str = "",
+             limit_seed: int = 0, scales: str = "", force_prefix: str = "none", runaway_cap: int = 0,
+             raw_on_runaway: bool = False, ids_from: str = ""):
         for e in efforts.split(","):
             leg_args(e)  # fail before any GPU starts
+        harness_commands("x", "x", efforts.split(","), tier, force_prefix=force_prefix)  # validates force_prefix
+        if scales:
+            scaled_names([float(v) for v in scales.split(",")])
         run_id = run_id or time.strftime("%Y%m%d-%H%M%S") + f"-{tier}"
         print(format_estimate(estimate(tier, efforts.split(","), seeds=seeds, noise_floor=noise_floor,
                                        benches=[b for b in benches.split(",") if b] or None)))
@@ -440,11 +618,29 @@ if modal is not None:
         if hf_secret:  # optional: Glimmer is not gated (agent-docs/models/muse-glimmer.md:3); a private adapter is
             opts["secrets"] = [modal.Secret.from_name(hf_secret, required_keys=["HF_TOKEN"])]
         log = geneval_job.with_options(**opts).remote(lora, run_id, tier, efforts, noise_floor, benches, limit, seeds,
-                                                      max_num_seqs, extra_vllm_args, reuse_base_from)
+                                                      max_num_seqs, extra_vllm_args, reuse_base_from, limit_seed,
+                                                      scales, force_prefix, runaway_cap, raw_on_runaway,
+                                                      ids_from)
         print(json.dumps({k: v for k, v in log.items() if k != "stages"}, indent=1))
         for s in log["stages"]:
             print(f"  {s['stage']}: rc {s['rc']}, {s['wall_s']} s")
         print(f"modal volume get halo-runs /geneval/{run_id} ./geneval-{run_id}")
+
+
+if modal is not None:
+    @app.function(image=image, cpu=2, memory=8192, timeout=900)
+    def smoke() -> None:
+        """r3, Alp's launch fix 4 (taken as is): a CPU-only check of the image before any GPU run: python, the
+        Modal client, the harness packages, the template, vLLM. `modal run modal_geneval.py::smoke` (cents)."""
+        script = (
+            "set -x; which python python3 vllm; python --version; "
+            "python3 -c 'import modal, grpclib; print(\"modal\", modal.__version__)'; "
+            f"PYTHONPATH={HARNESS_SITE}:{APP_DIR} GLIMMER_SERVING_DIR={APP_DIR} python3 -c "
+            "'import datasets, httpx, pyarrow, math_verify, nltk, langdetect; import geneval.serving, geneval.run, "
+            "geneval.decision, geneval.compare, geneval.forced; print(\"harness ok\")'; "
+            f"ls {HALO_DIR}/jinja-templates/muse-glimmer/; python3 -c 'import vllm; print(\"vllm\", vllm.__version__)'"
+        )
+        subprocess.run(["bash", "-c", script], check=False)
 
 
 def _cli(argv=None):

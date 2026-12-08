@@ -54,7 +54,7 @@ def pair_rows(rows_a: list[dict], rows_b: list[dict], bench: str) -> Paired:
     def by_item(rows):
         d = defaultdict(dict)
         for r in rows:
-            if r["bench"] == bench:
+            if r["bench"] == bench and r.get("score") is not None:  # r3: route-probe rows carry no score
                 d[r["id"]][r["seed"]] = float(r["score"])
         return d
 

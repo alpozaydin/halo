@@ -20,13 +20,22 @@ import random
 import time
 from pathlib import Path
 
-from .client import VLLMClient, build_request
+from .client import VLLMClient, build_request, request_seed
 from .config import (BENCHES, DEFAULT_REASONING_EFFORT, DEFAULT_SAMPLING, EFFORTS, SAMPLING, SERVED_NAMES,
                      benches_for)
-from .data import load_items
+from .data import limit_items, load_items, strata_counts
 from .scorers import score
 
 KEEP_CONTENT_CHARS = 4000  # enough to audit a failure; full reasoning is not kept unless --keep-reasoning
+
+
+def ids_in(folder: str, bench: str) -> set[str]:
+    """Item ids present in <folder>/<bench>.jsonl (a results tag folder, e.g. the 2026-12-08 probe's base_default)."""
+    path = Path(folder) / f"{bench}.jsonl"
+    if not path.exists():
+        return set()
+    with path.open() as f:
+        return {json.loads(line)["id"] for line in f if line.strip()}
 
 
 def _existing(path: Path) -> set[tuple[str, int]]:
@@ -55,6 +64,7 @@ def _row(bench, item, seed, model_name, resp, sc, keep_reasoning):
         "content": (resp.get("content") or "")[:KEEP_CONTENT_CHARS],
         "meta": item.meta,
     }
+    row["cap_sent"] = resp.get("cap_sent")
     for k, v in sc.items():
         if k != "score" and k not in row:
             row[k] = v if k != "parsed" else (v if isinstance(v, (str, int, float, type(None))) else json.dumps(v))
@@ -62,6 +72,18 @@ def _row(bench, item, seed, model_name, resp, sc, keep_reasoning):
         row["error"] = resp["error"]
     if keep_reasoning:
         row["reasoning"] = resp.get("reasoning")
+    # r3 fields: completion time (so a cancelled run leaves a timeline), forced-prefix extras, runaway evidence
+    row["t_done"] = round(time.time(), 1)
+    for k in ("forced_prompt_tokens", "recipients", "p_self", "p_user", "p_tool", "p_other", "top5"):
+        if k in resp:
+            row[k] = resp[k]
+    if row.get("runaway"):
+        if resp.get("raw_ids"):
+            row["raw_ids"] = resp["raw_ids"]
+        if resp.get("raw_text"):
+            row["raw_head"], row["raw_tail"] = resp["raw_text"][:2000], resp["raw_text"][-2000:]
+        if not keep_reasoning and resp.get("reasoning"):
+            row["reasoning_tail"] = resp["reasoning"][-2000:]
     return row
 
 
@@ -71,11 +93,22 @@ class MockClient:
 
     def __init__(self, mode: str):
         self.mode = mode
+        self.bodies: list[dict] = []
 
     async def complete(self, body):
         from .mock import mock_response
 
+        self.bodies.append({k: v for k, v in body.items() if k != "_item"})
         return mock_response(body["_item"], self.mode, body["seed"])
+
+    async def forced(self, model, item, mode, *, effort, seed, sampling, max_tokens, max_model_len):
+        from .mock import mock_response
+
+        out = mock_response(item, self.mode, seed)
+        out.update(recipients=["self", "user"] if mode == "self" else ["user"], forced_prompt_tokens=100)
+        if mode == "route":
+            out.update(content="", p_self=0.9, p_user=0.1, p_tool=0.0, p_other=0.0)
+        return out
 
     async def models(self):
         return ["mock"]
@@ -88,7 +121,7 @@ async def _run(args) -> None:
                                                               + args.tag_suffix for m in models]
     seeds = list(range(args.seed_offset, args.seed_offset + args.seeds))
     client = MockClient(args.mock) if args.mock else VLLMClient(args.server, os.environ.get("VLLM_API_KEY", "EMPTY"),
-                                                                 args.concurrency)
+                                                                 args.concurrency, raw_on_runaway=args.raw_on_runaway)
     served = await client.models()
     names = {m: (m if args.mock else SERVED_NAMES.get(m, m)) for m in models}
     if not args.mock:
@@ -99,12 +132,18 @@ async def _run(args) -> None:
     t_start = time.time()
     totals = {t: {"completion_tokens": 0, "prompt_tokens": 0, "requests": 0} for t in tags}
     timing = {}
+    limit_selection: dict[str, dict] = {}
     for bench in benches:
         t0 = time.time()
         items = load_items(bench, args.tier)
         t_loaded = time.time()
-        if args.limit:
-            items = items[: args.limit]
+        if args.ids_from:  # r3: exactly the items of an earlier results folder (pairs new rows with old ones)
+            keep = ids_in(args.ids_from, bench.name)
+            items = [it for it in items if it.id in keep]
+            limit_selection[bench.name] = {"ids_from": len(items), "wanted": len(keep)}
+        elif args.limit:  # r3: stratified and model/seed-independent (data.limit_items); r2 took items[:limit]
+            items = limit_items(items, args.limit, bench.name, args.limit_seed)
+            limit_selection[bench.name] = strata_counts(items, bench.name)
         jobs = []
         for model, tag in zip(models, tags):
             path = out_root / tag / f"{bench.name}.jsonl"
@@ -120,12 +159,20 @@ async def _run(args) -> None:
 
         async def one(model, tag, path, it, s):
             cap = None if args.max_tokens == -1 else (args.max_tokens or bench.max_tokens)
-            body = build_request(names[model], it, s, cap, args.sampling, args.effort)
-            if args.mock:
-                body["_item"] = it
-            resp = await client.complete(body)
+            if cap is None and args.runaway_cap:  # r3: bound the jury-default leg's unbounded requests (opt-in)
+                cap = args.runaway_cap
+            if args.force_prefix != "none":  # r3: forced channel / routing probe (geneval.forced)
+                resp = await client.forced(names[model], it, args.force_prefix, effort=args.effort,
+                                           seed=request_seed(bench.name, it.id, s), sampling=args.sampling,
+                                           max_tokens=cap, max_model_len=args.max_model_len)
+            else:
+                body = build_request(names[model], it, s, cap, args.sampling, args.effort)
+                if args.mock:
+                    body["_item"] = it
+                resp = await client.complete(body)
+            resp = {**resp, "cap_sent": cap}
             ts = time.perf_counter()
-            sc = score(bench, it, resp)
+            sc = score(bench, it, resp) if args.force_prefix != "route" else {"score": None}
             score_s[0] += time.perf_counter() - ts
             return tag, path, _row(bench, it, s, names[model], resp, sc, args.keep_reasoning), resp
 
@@ -152,7 +199,9 @@ async def _run(args) -> None:
             "server": None if args.mock else args.server, "served_models": served, "tier": args.tier,
             "benches": [b.name for b in benches], "revisions": {b.name: b.revision for b in benches},
             "seeds": seeds, "sampling": SAMPLING[args.sampling], "reasoning_effort": args.effort,
-            "max_tokens_override": args.max_tokens, "mock": args.mock, "limit": args.limit, "timing": timing,
+            "force_prefix": args.force_prefix, "runaway_cap": args.runaway_cap,
+            "max_tokens_override": args.max_tokens, "mock": args.mock, "limit": args.limit, "limit_seed": args.limit_seed, "ids_from": args.ids_from,
+            "limit_selection": limit_selection, "timing": timing,
             "wall_s": round(time.time() - t_start, 1), "totals_this_invocation": totals[tag],
             "python": platform.python_version(), "time_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         }
@@ -182,8 +231,24 @@ def main(argv=None):
                     help="send what a Glimmer-unaware client sends: no reasoning_effort, no sampling fields, no "
                          "max_tokens (CONTRACT v3 item 5: = T 1.0, top_p 0.95, top_k 64, effort high, unbounded)")
     ap.add_argument("--concurrency", type=int, default=256)
-    ap.add_argument("--limit", type=int, default=None, help="first N items of each subset (debugging)")
+    ap.add_argument("--limit", type=int, default=None,
+                    help="N items of each subset, spread over its strata (MMLU subject, MMLU-Pro category, BFCL "
+                         "category, MATH subject x level); the same items for every model and seed")
+    ap.add_argument("--ids-from", default=None,
+                    help="r3: run exactly the item ids found in this results folder (per bench); overrides --limit. "
+                         "E.g. the 2026-12-08 probe's base_default, so new rows pair with its rows")
+    ap.add_argument("--limit-seed", type=int, default=0,
+                    help="which stratified slice --limit takes (selection only; not the sampling seed)")
     ap.add_argument("--keep-reasoning", action="store_true")
+    # r3 options (agent F's discriminating run; runaway handling). All default to the r2 behaviour.
+    ap.add_argument("--force-prefix", default="none", choices=["none", "self", "user", "user_direct", "route"],
+                    help="pin the assistant channel (geneval.forced): self / user / user_direct, or route = "
+                         "P(=self/=user/tool) of the first channel token; text benches only")
+    ap.add_argument("--max-model-len", type=int, default=65536, help="server context, for forced-mode max_tokens")
+    ap.add_argument("--runaway-cap", type=int, default=0,
+                    help="send this max_tokens when a leg would send none (jury default); 0 = r2 behaviour")
+    ap.add_argument("--raw-on-runaway", action="store_true",
+                    help="ask vLLM for token ids (return_token_ids) and keep head/tail ids of runaway rows")
     ap.add_argument("--mock", choices=["perfect", "degrade", "empty"], default=None,
                     help="no server: synthesize answers from gold (pipeline test)")
     args = ap.parse_args(argv)

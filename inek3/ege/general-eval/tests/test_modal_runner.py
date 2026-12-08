@@ -21,7 +21,9 @@ HERE = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(HERE))
 import modal_geneval as mg  # noqa: E402
 
-R2S = HERE.parent / "r2-serving"
+from geneval._paths import serving_dir  # noqa: E402
+
+R2S = serving_dir(HERE)  # r3: was HERE.parent / "r2-serving" (breaks in any other copy)
 
 
 def _free_port():

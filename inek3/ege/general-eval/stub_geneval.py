@@ -32,7 +32,8 @@ from http.server import ThreadingHTTPServer
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE.parent / "r2-serving"))
+sys.path.insert(0, str(HERE)); from geneval._paths import serving_dir  # noqa: E402
+sys.path.insert(0, str(serving_dir(HERE)))  # r3: any copy depth
 import glimmer_serving as gs  # noqa: E402
 import stub_server  # noqa: E402
 

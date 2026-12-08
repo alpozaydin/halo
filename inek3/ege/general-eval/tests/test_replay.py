@@ -24,11 +24,17 @@ import pytest
 
 from geneval import replay as R
 
-ROOT = Path(__file__).resolve().parents[4]  # /Users/egemert/Developer/halo-competition
-HALO = ROOT / "team-repos" / "halo-private"
+from geneval._paths import serving_dir  # noqa: E402
+
+# r3: was parents[4] (skipped silently in any other copy). Resolved from any layout; None -> the tests skip.
+from geneval._paths import halo_dir  # noqa: E402
+
+_H = halo_dir(Path(__file__).parent)
+_S = serving_dir(Path(__file__).parent)
+HALO = _H if _H is not None else Path("/nonexistent-halo")
 TEMPLATE = HALO / "jinja-templates" / "muse-glimmer" / "muse-glimmer-reasoning-effort.jinja"
-STUB_DIR = ROOT / "research" / "deep" / "r2-serving"
-need_halo = pytest.mark.skipif(not TEMPLATE.exists(), reason="team-repos/halo-private not present")
+STUB_DIR = _S if _S is not None else Path("/nonexistent-r2-serving")
+need_halo = pytest.mark.skipif(not TEMPLATE.exists(), reason="Halo fork (template) not found")
 
 
 def _cached(source: str) -> bool:

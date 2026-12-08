@@ -73,6 +73,72 @@ def select_subset(items: list[Item], n: int, stratum: Callable[[Item], str] | No
     return [it for s in keys for it in groups[s][: quota[s]]]
 
 
+# r3: stratified --limit. r2's run.py took items[:limit] of a list that select_subset groups by stratum in sorted
+# order, so --limit 20 gave 20 MMLU-Pro "biology" items, 20 BFCL "simple" items and the first MMLU subject only
+# (Neon review; 2026-12-08 probe). limit_items spreads the N items over the strata instead.
+#   primary stratum  one item per stratum in turn (round robin); strata ordered by sha256(limit_seed|bench|stratum),
+#                    so a small N samples different strata, not the alphabetically first ones
+#   secondary key    inside a stratum, items cycle over the secondary values (MATH-500: level inside subject)
+#   inside a cell    sha256(limit_seed|bench|id) order
+# The choice depends on the item list, the bench and limit_seed only: never on the model, the sampling seed or
+# --seed-offset, so base, LoRA and the noise-floor run score the same items (pair_rows pairs by id).
+LIMIT_STRATA: dict[str, tuple[str, ...]] = {
+    "mmlu": ("subject",),
+    "mmlu_pro": ("category",),
+    "bfcl": ("category",),
+    "math500": ("subject", "level"),
+    "mmmu_val": ("subject",),
+    "mmmu_pro": ("subject",),
+    "global_mmlu_tr": ("subject_category",),
+}
+
+
+def _skey(limit_seed: int, bench: str, x: str) -> str:
+    return hashlib.sha256(f"{limit_seed}|{bench}|{x}".encode()).hexdigest()
+
+
+def _round_robin(groups: list[list[Item]]) -> list[Item]:
+    out, i = [], 0
+    while any(i < len(g) for g in groups):
+        out.extend(g[i] for g in groups if i < len(g))
+        i += 1
+    return out
+
+
+def limit_items(items: list[Item], n: int | None, bench: str, limit_seed: int = 0,
+                keys: tuple[str, ...] | None = None) -> list[Item]:
+    """The first n items of a stratified, deterministic order (see LIMIT_STRATA above). n None/0 keeps all."""
+    if not n or n >= len(items):
+        return list(items)
+    keys = LIMIT_STRATA.get(bench, ()) if keys is None else keys
+    by_id = lambda it: _skey(limit_seed, bench, it.id)  # noqa: E731
+    if not keys:
+        return sorted(items, key=by_id)[:n]
+    val = lambda it, k: str(it.meta.get(k, ""))  # noqa: E731
+    primary: dict[str, list[Item]] = {}
+    for it in items:
+        primary.setdefault(val(it, keys[0]), []).append(it)
+    ordered_strata = []
+    for s in sorted(primary, key=lambda s: _skey(limit_seed, bench, "stratum:" + s)):
+        cell = sorted(primary[s], key=by_id)
+        if len(keys) > 1:
+            sub: dict[str, list[Item]] = {}
+            for it in cell:
+                sub.setdefault("|".join(val(it, k) for k in keys[1:]), []).append(it)
+            cell = _round_robin([sub[v] for v in sorted(sub, key=lambda v: _skey(limit_seed, bench, "sub:" + v))])
+        ordered_strata.append(cell)
+    return _round_robin(ordered_strata)[:n]
+
+
+def strata_counts(items: list[Item], bench: str) -> dict[str, int]:
+    keys = LIMIT_STRATA.get(bench, ())
+    out: dict[str, int] = {}
+    for it in items:
+        k = "|".join(str(it.meta.get(x, "")) for x in keys) if keys else "all"
+        out[k] = out.get(k, 0) + 1
+    return dict(sorted(out.items()))
+
+
 # ---------------------------------------------------------------------------------------------------------------
 # Prompt helpers
 # ---------------------------------------------------------------------------------------------------------------
@@ -379,11 +445,28 @@ def _parquet_files(bench: Bench) -> list[str]:
     """The pinned parquet files of a bench (paths containing extra['parquet']), downloaded once into the HF cache."""
     from huggingface_hub import HfApi, hf_hub_download
 
-    files = sorted(f for f in HfApi().list_repo_files(bench.hf_id, repo_type="dataset", revision=bench.revision)
-                   if bench.extra["parquet"] in f and f.endswith(".parquet"))
+    try:
+        listing = HfApi().list_repo_files(bench.hf_id, repo_type="dataset", revision=bench.revision)
+    except Exception as e:  # r3: offline (HF_HUB_OFFLINE=1) or Hub down -> the pinned snapshot already in HF_HOME
+        listing = _cached_files(bench, e)
+    files = sorted(f for f in listing if bench.extra["parquet"] in f and f.endswith(".parquet"))
     if not files:
         raise FileNotFoundError(f"{bench.name}: no parquet file matching {bench.extra['parquet']!r}")
     return [hf_hub_download(bench.hf_id, f, repo_type="dataset", revision=bench.revision) for f in files]
+
+
+def _cached_files(bench: Bench, why: Exception) -> list[str]:
+    """Repo-relative paths of the files of the pinned revision that are in the local HF cache (no network)."""
+    from pathlib import Path
+
+    from huggingface_hub import snapshot_download
+
+    try:
+        root = Path(snapshot_download(bench.hf_id, repo_type="dataset", revision=bench.revision,
+                                      local_files_only=True, allow_patterns=[f"*{bench.extra['parquet']}*"]))
+    except Exception as e2:
+        raise RuntimeError(f"{bench.name}: Hub listing failed ({why!r}) and no cached snapshot ({e2!r})") from e2
+    return [str(p.relative_to(root)) for p in root.rglob("*.parquet")]
 
 
 def load_parquet_items(bench: Bench, tier: str, n: int | None = None) -> list[Item]:
