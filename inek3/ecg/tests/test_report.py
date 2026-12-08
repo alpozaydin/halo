@@ -72,7 +72,6 @@ class StatementProbabilityTest(unittest.TestCase):
         probs = resolve_statement_probs(_tokens(text, {}), answer)
         self.assertEqual(probs["SR"], 1.0)
 
-
     def test_value_token_merged_with_the_colon_is_found(self):
         text = "\n".join(f"{n}: no" for n in STATEMENTS) + "\n\\boxed{}"
         tokens = []
@@ -87,6 +86,12 @@ class StatementProbabilityTest(unittest.TestCase):
             tokens.append({"token": "\n", "logprob": 0.0})
         probs = resolve_statement_probs(tokens[:-1], text)
         self.assertAlmostEqual(probs["HYP"], 0.3)
+
+    def test_first_line_after_the_channel_header_is_found(self):
+        answer = "\n".join(f"{n}: yes" for n in STATEMENTS) + "\n\\boxed{NORM}"
+        text = "We need to read it.<|end|><|start|>assistant to=user<|message|>" + answer
+        tokens = _tokens(text, {})
+        self.assertEqual(resolve_statement_probs(tokens, answer)["SR"], 1.0)
 
     def test_empty_answer_gives_no_probabilities(self):
         self.assertTrue(all(v is None for v in resolve_statement_probs([{"token": "x", "logprob": 0.0}], "").values()))

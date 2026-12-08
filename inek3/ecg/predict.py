@@ -113,9 +113,11 @@ def resolve_statement_probs(tokens: list[dict], content: str) -> dict[str, float
         offset += len(t["token"])
         ends.append(offset)
     last_value_pos = {}
-    for match in STATEMENT_LINE.finditer(text, answer_start):
+    # Match on a slice: the answer's first line follows the channel header on the same line of the token text, and
+    # the pattern's ``^`` does not match at a ``pos`` argument.
+    for match in STATEMENT_LINE.finditer(text[answer_start:]):
         if match.group(1).upper() in probs:
-            last_value_pos[match.group(1).upper()] = match.start(2)
+            last_value_pos[match.group(1).upper()] = answer_start + match.start(2)
     for name, pos in last_value_pos.items():
         idx = next(i for i, end in enumerate(ends) if end > pos)
         mass = {"yes": 0.0, "no": 0.0}

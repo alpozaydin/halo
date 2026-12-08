@@ -2,7 +2,8 @@
 
 Statement scores are P(yes) where the answer carried log-probabilities, else the 0/1 decision (AUROC then falls back
 to a single-threshold ROC). Confidence intervals resample patients. ``gate`` repeats the Dec 7 probe's single-label
-accuracy so the pilot can be checked against decision D7.
+accuracy so the pilot can be checked against decision D7; the probe was class-balanced, so balanced accuracy (mean
+per-class recall) is its comparable figure on a split with natural prevalence.
 """
 
 from __future__ import annotations
@@ -80,10 +81,21 @@ def _macro_auroc_on(table: dict, names: tuple[str, ...]):
     return lambda idx: macro_auroc(table["truth"][np.ix_(idx, cols)], table["score"][np.ix_(idx, cols)])
 
 
+def _balanced(right: np.ndarray, labels: list[str]) -> float:
+    """Mean over the classes present of the share of their rows that are right."""
+    if not len(labels):
+        return np.nan
+    labels = np.asarray(labels)
+    return float(np.mean([right[labels == c].mean() for c in np.unique(labels)]))
+
+
 def resolve_gate(table: dict) -> dict:
-    """The Dec 7 probe's metrics: accuracy on single-superclass ECGs (boxed set) and single-rhythm ECGs (argmax)."""
+    """The Dec 7 probe's metrics: accuracy on single-superclass ECGs (boxed set) and single-rhythm ECGs (argmax),
+    raw and balanced."""
     single_super = [i for i, s in enumerate(table["true_sets"]) if len(s) == 1]
-    super_acc = np.mean([table["boxed"][i] == table["true_sets"][i] for i in single_super]) if single_super else np.nan
+    super_right = np.array([table["boxed"][i] == table["true_sets"][i] for i in single_super], dtype=bool)
+    super_labels = [next(iter(table["true_sets"][i])) for i in single_super]
+    super_acc = float(super_right.mean()) if single_super else np.nan
     cols = _columns(table, RHYTHMS)
     rhythm_truth = table["truth"][:, cols]
     single_rhythm = np.flatnonzero(rhythm_truth.sum(axis=1) == 1)
@@ -94,8 +106,10 @@ def resolve_gate(table: dict) -> dict:
     # argmax alone would hand ties and empty answers to SR, the first and most common class.
     right = answered & unique_top & (scores.argmax(axis=1) == rhythm_truth[single_rhythm].argmax(axis=1))
     rhythm_acc = float(np.mean(right)) if len(single_rhythm) else np.nan
-    return {"superclass_acc": float(super_acc), "n_superclass": len(single_super),
-            "rhythm_acc": rhythm_acc, "n_rhythm": int(len(single_rhythm))}
+    rhythm_labels = [RHYTHMS[j] for j in rhythm_truth[single_rhythm].argmax(axis=1)]
+    return {"superclass_acc": super_acc, "superclass_balanced_acc": _balanced(super_right, super_labels),
+            "n_superclass": len(single_super), "rhythm_acc": rhythm_acc,
+            "rhythm_balanced_acc": _balanced(right, rhythm_labels), "n_rhythm": int(len(single_rhythm))}
 
 
 def summarize(table: dict) -> dict:

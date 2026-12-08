@@ -43,6 +43,13 @@ class EvaluateTest(unittest.TestCase):
         self.assertEqual(good["gate"]["superclass_acc"], 1.0)
         self.assertEqual(good["gate"]["n_rhythm"], 11)
         self.assertEqual(good["gate"]["rhythm_acc"], 1.0)
+        self.assertEqual(good["gate"]["superclass_balanced_acc"], 1.0)
+
+    def test_balanced_gate_does_not_reward_always_answering_the_common_class(self):
+        gate = summarize(self.flat)["gate"]
+        self.assertAlmostEqual(gate["superclass_acc"], 3 / 9)  # three of the nine single-superclass ECGs are NORM
+        self.assertAlmostEqual(gate["superclass_balanced_acc"], 1 / 5)
+        self.assertEqual(gate["rhythm_balanced_acc"], 0.0)
 
     def test_paired_difference_favours_the_perfect_reader(self):
         result = compare(self.flat, self.good)["superclass"]

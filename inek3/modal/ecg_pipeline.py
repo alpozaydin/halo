@@ -170,7 +170,7 @@ def _wait_for_server(server: subprocess.Popen) -> None:
 @app.function(image=serve_image, gpu="B200", volumes={str(MOUNT): volume}, timeout=3 * 3600)
 def predict(rows: str, out_dir: str, model: str = "base", model_path: str = "", extra: str = "") -> None:
     """Serve ``model_path`` (default: the base release) as ``model`` and run inek3.ecg.predict on ``rows`` into
-    ``<out_dir>/<model>.jsonl``; ``extra`` holds predict's other flags."""
+    ``<out_dir>/<model>.jsonl``; ``extra`` holds predict's other flags, with ``;`` between passes on one server."""
     source = ["--revision", GLIMMER_REVISION] if not model_path else []
     cmd = [
         "vllm", "serve", model_path or GLIMMER, *source, "--served-model-name", model,
@@ -182,14 +182,15 @@ def predict(rows: str, out_dir: str, model: str = "base", model_path: str = "", 
     server = subprocess.Popen(cmd)
     try:
         _wait_for_server(server)
-        subprocess.run(
-            [
-                "python", "-m", "inek3.ecg.predict", "--rows", rows, "--out", f"{out_dir}/{model}.jsonl",
-                "--base-url", "http://localhost:8000/v1", "--model", model, "--workers", "32", *shlex.split(extra),
-            ],
-            cwd="/repo",
-            check=True,
-        )
+        for flags in extra.split(";"):
+            subprocess.run(
+                [
+                    "python", "-m", "inek3.ecg.predict", "--rows", rows, "--out", f"{out_dir}/{model}.jsonl",
+                    "--base-url", "http://localhost:8000/v1", "--model", model, "--workers", "32", *shlex.split(flags),
+                ],
+                cwd="/repo",
+                check=True,
+            )
     finally:
         volume.commit()  # keep every answer written so far; predict resumes from them
         server.terminate()
