@@ -6,12 +6,13 @@ Run from the repo root:
     modal run inek3/modal/ecg_pipeline.py::build --name pilot --split train --extra '--limit 2000 --photo-share 0.5'
     modal run inek3/modal/ecg_pipeline.py::build --name pilot --split val --extra '--limit 500 --variants clean,photo'
     modal run inek3/modal/ecg_pipeline.py::train --config inek3/ecg/configs/pilot-lora.yaml
-    modal run inek3/modal/ecg_pipeline.py::export_adapter --adapter-dir <run dir> --output-dir <engine adapter dir>
-    modal run inek3/modal/ecg_pipeline.py::predict --rows <split jsonl> --out-dir <dir> --adapter <engine adapter dir>
+    modal run inek3/modal/ecg_pipeline.py::merge_adapter --adapter-dir <checkpoint dir> --output-dir <merged dir>
+    modal run inek3/modal/ecg_pipeline.py::predict --rows <split jsonl> --out-dir <dir> --model tuned --model-path <merged dir>
+Halo refuses a vLLM adapter export for this dense model (adapter decode measured over 5% slower than merged
+weights), so a trained adapter is merged on CPU and the merged checkpoint is served.
 The build image clones ecg-image-kit (BSD-3) at a pinned commit, so nothing large is uploaded from the laptop.
 """
 
-import json
 import logging
 import shlex
 import subprocess
@@ -84,6 +85,9 @@ serve_image = (
     # Upstream vLLM ships python3 only, and Modal needs `python`. PYTHONPATH stays the image's own (it holds Halo's
     # vLLM patches); `python -m` from /repo finds our package.
     .run_commands('command -v python >/dev/null 2>&1 || ln -s "$(command -v python3)" /usr/local/bin/python')
+    # Modal mounts only its own package at /pkg; without its dependencies (grpclib, synchronicity) every container
+    # dies at startup. Pinned to the local client's version; the install only adds packages, vLLM's stay as they are.
+    .run_commands(f"python -m pip install --no-cache-dir --break-system-packages modal=={modal.__version__}")
     .env({"HF_HOME": "/mnt/halo/hf"})  # TMPDIR stays local: vLLM keeps IPC sockets there
     .add_local_file(REPO_ROOT / TEMPLATE, remote_path=f"/repo/{TEMPLATE}")
     .add_local_dir(REPO_ROOT / "inek3", remote_path="/repo/inek3", ignore=["**/__pycache__"])
@@ -135,15 +139,17 @@ def train(config: str, overrides: str = "") -> None:
         volume.commit()
 
 
-@app.function(image=train_image, volumes={str(MOUNT): volume}, cpu=4, memory=16384, timeout=3600)
-def export_adapter(adapter_dir: str, output_dir: str) -> None:
-    """Write a trained LoRA adapter in the layout vLLM loads by path (Halo's export_engine_adapter.py)."""
+@app.function(image=train_image, volumes={str(MOUNT): volume}, cpu=8, memory=32768, timeout=2 * 3600)
+def merge_adapter(adapter_dir: str, output_dir: str) -> None:
+    """Fold a trained LoRA adapter into the base weights shard by shard (Halo's merge_peft_adapters.py --streaming)."""
     cmd = [
-        "python", "scripts/after_training/export_engine_adapter.py", "--adapter_dir", adapter_dir,
-        "--output_dir", output_dir, "--base_revision", GLIMMER_REVISION,
+        "python", "scripts/after_training/merge_peft_adapters.py", "--adapter_dir", adapter_dir,
+        "--output_dir", output_dir, "--base_revision", GLIMMER_REVISION, "--streaming",
     ]
-    subprocess.run(cmd, cwd="/repo", check=True)
-    volume.commit()
+    try:
+        subprocess.run(cmd, cwd="/repo", check=True)
+    finally:
+        volume.commit()
 
 
 def _wait_for_server(server: subprocess.Popen) -> None:
@@ -162,32 +168,28 @@ def _wait_for_server(server: subprocess.Popen) -> None:
 
 
 @app.function(image=serve_image, gpu="B200", volumes={str(MOUNT): volume}, timeout=3 * 3600)
-def predict(rows: str, out_dir: str, adapter: str = "", models: str = "", extra: str = "") -> None:
-    """Serve the base model, plus ``adapter`` as model "tuned", and run inek3.ecg.predict on ``rows`` for each model
-    in ``models`` (default: base, and tuned when an adapter is given); ``extra`` holds predict's other flags."""
+def predict(rows: str, out_dir: str, model: str = "base", model_path: str = "", extra: str = "") -> None:
+    """Serve ``model_path`` (default: the base release) as ``model`` and run inek3.ecg.predict on ``rows`` into
+    ``<out_dir>/<model>.jsonl``; ``extra`` holds predict's other flags."""
+    source = ["--revision", GLIMMER_REVISION] if not model_path else []
     cmd = [
-        "vllm", "serve", GLIMMER, "--revision", GLIMMER_REVISION, "--served-model-name", "base",
+        "vllm", "serve", model_path or GLIMMER, *source, "--served-model-name", model,
         "--chat-template", f"/repo/{TEMPLATE}", "--max-model-len", "8192", "--limit-mm-per-prompt", '{"image": 1}',
         # Without both parsers the " to=user" recipient header and any reasoning leak into the answer text.
         "--reasoning-parser", "muse_glimmer", "--tool-call-parser", "muse_glimmer", "--port", "8000",
     ]
-    if adapter:
-        rank = json.loads((Path(adapter) / "adapter_config.json").read_text())["r"]
-        cmd += ["--enable-lora", "--max-lora-rank", str(rank), "--lora-modules", f"tuned={adapter}"]
-    names = models.split(",") if models else (["base", "tuned"] if adapter else ["base"])
     Path(out_dir).mkdir(parents=True, exist_ok=True)
     server = subprocess.Popen(cmd)
     try:
         _wait_for_server(server)
-        for model in names:
-            subprocess.run(
-                [
-                    "python", "-m", "inek3.ecg.predict", "--rows", rows, "--out", f"{out_dir}/{model}.jsonl",
-                    "--base-url", "http://localhost:8000/v1", "--model", model, "--workers", "32", *shlex.split(extra),
-                ],
-                cwd="/repo",
-                check=True,
-            )
+        subprocess.run(
+            [
+                "python", "-m", "inek3.ecg.predict", "--rows", rows, "--out", f"{out_dir}/{model}.jsonl",
+                "--base-url", "http://localhost:8000/v1", "--model", model, "--workers", "32", *shlex.split(extra),
+            ],
+            cwd="/repo",
+            check=True,
+        )
     finally:
         volume.commit()  # keep every answer written so far; predict resumes from them
         server.terminate()
