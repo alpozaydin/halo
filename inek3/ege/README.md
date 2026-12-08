@@ -1,6 +1,6 @@
 # inek3/ege: Ege's deliverables and research (owner: @egemertbalcik)
 
-Branch `ege/research`, from `work@524a49a6`. Nothing in Alp's folders (`inek3/ecg/`, `inek3/modal/`) or in `competition/` is changed on this branch. Proposed changes to Alp's code are patch files.
+Branch `ege/research`, from `work@524a49a6`. Nothing in Alp's folders (`inek3/ecg/`, `inek3/modal/`) is changed on this branch. The only change outside `inek3/ege/` is Ege's acknowledgment line in `competition/SUBMISSION.md`. Proposed changes to Alp's code are patch files.
 
 **Status in one line:** everything here was built and tested on CPU, against stub servers, or in Linux containers. **Nothing has run on a GPU, on Modal or on a real vLLM yet.**
 

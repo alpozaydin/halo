@@ -19,7 +19,7 @@ Ranked by impact on the gate and the jury reruns.
 | A11 | General replay rows: Halo drops tool definitions without `tools_field: tools`; `max_length` 4608 truncates long high-effort replay rows. | **Open** (`pilot-lora.yaml:38`) | See `general-eval/README.md` G5/G6. |
 | A12 | Labels: 196 fold-10 records with no rhythm label train as "SR: no"; 261 "SR: yes" have 12SL HR < 60. | Not re-checked | Decide on masking or report as a limitation (`fresh-items/README.md`). |
 | A13 | Plan B `all-linear` LoRA: vLLM 0.32 ignores `--enable-tower-connector-lora` for Glimmer. | Plan note | Merge before serving (`research/serving.md`, audit #4). |
-| A14 | One acknowledgment line per participant in `competition/SUBMISSION.md`. | **Open**: only @alpozaydin | Each teammate adds their own line. |
+| A14 | One acknowledgment line per participant in `competition/SUBMISSION.md`. | **Partly done**: @alpozaydin and @egemertbalcik (this branch) | Umut and Ahmet add their own lines. |
 
 ## Decisions to take together
 1. Reserve fold-10 records for the jury's fresh items, so they are not the frozen eval's records. Also exclude the 6 demo-gallery records: 14170, 318, 14937, 892, 5915, 5826.
