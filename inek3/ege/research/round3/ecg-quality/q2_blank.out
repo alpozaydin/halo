@@ -1,0 +1,14 @@
+== base / blank: 500 rows, 1 distinct answers
+  x500: 'SR: no\nAFIB: no\nSTACH: no\nSBRAD: no\nNORM: no\nMI: no\nSTTC: no\nCD: no\nHYP: no\nHeart rate: 0 bpm\n\\boxed{}'
+     probs={'SR': 0.0, 'AFIB': 0.0, 'STACH': 0.0, 'SBRAD': 0.0, 'NORM': 0.0, 'MI': 0.0, 'STTC': 0.0, 'CD': 0.0, 'HYP': 0.0} hr=0.0 boxed=[] reasoning="Read this 12-lead ECG. Answer each statement below with yes or no, one per line as '<NAME>: yes' or '<NAME>: no', in this order. Then give the heart rate as 'Heart rate: <n> bpm', then the diagnostic superclasses present, in the order listed, as \\boxed{...}.\n\nThe image is blank white. No ECG visible"
+== base / text_only: 500 rows, 1 distinct answers
+  x500: 'SR: no\nAFIB: no\nSTACH: no\nSBRAD: no\nNORM: no\nMI: no\nSTTC: no\nCD: no\nHYP: no\nHeart rate: 0 bpm\n\\boxed{}'
+     probs={'SR': 0.0, 'AFIB': 0.0, 'STACH': 0.0, 'SBRAD': 0.0, 'NORM': 0.0, 'MI': 0.0, 'STTC': 0.0, 'CD': 0.0, 'HYP': 0.0} hr=0.0 boxed=[] reasoning="Read this 12-lead ECG. Answer each statement below with yes or no, one per line as '<NAME>: yes' or '<NAME>: no', in this order. Then give the heart rate as 'Heart rate: <n> bpm', then the diagnostic superclasses present, in the order listed, as \\boxed{...}.\n\nWe need ECG interpretation but no ECG pr"
+  base shuffled: answer identical to the source image's own answer in 198/500
+== tuned / blank: 500 rows, 1 distinct answers
+  x500: 'SR: yes\nAFIB: no\nSTACH: no\nSBRAD: no\nNORM: no\nMI: yes\nSTTC: no\nCD: no\nHYP: no\nHeart rate: 62 bpm\n\\boxed{MI}'
+     probs={'SR': 0.852, 'AFIB': 0.0, 'STACH': 0.0, 'SBRAD': 0.0, 'NORM': 0.269, 'MI': 0.531, 'STTC': 0.245, 'CD': 0.349, 'HYP': 0.068} hr=62.0 boxed=['MI'] reasoning=''
+== tuned / text_only: 500 rows, 1 distinct answers
+  x500: 'SR: yes\nAFIB: no\nSTACH: no\nSBRAD: no\nNORM: no\nMI: yes\nSTTC: no\nCD: no\nHYP: no\nHeart rate: 60 bpm\n\\boxed{MI}'
+     probs={'SR': 0.852, 'AFIB': 0.0, 'STACH': 0.0, 'SBRAD': 0.0, 'NORM': 0.165, 'MI': 0.562, 'STTC': 0.245, 'CD': 0.349, 'HYP': 0.06} hr=60.0 boxed=['MI'] reasoning=''
+  tuned shuffled: answer identical to the source image's own answer in 467/500

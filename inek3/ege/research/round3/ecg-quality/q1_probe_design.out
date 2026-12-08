@@ -1,0 +1,21 @@
+--- (b) independent, AFIB: 187 text tokens (1 <|patch|> placeholder)
+    tail: 'conduction disturbance)\nHYP (hypertrophy)<|eot|><|start|>assistant to=user<|message|>AFIB:'
+    last tokens: ['<|start|>', 'assistant', ' to', '=user', '<|message|>', 'AF', 'IB', ':']
+    ends with <|eot|>: False
+--- (b) independent, SR (identical to the inline read's first line): 186 text tokens (1 <|patch|> placeholder)
+    tail: ' (conduction disturbance)\nHYP (hypertrophy)<|eot|><|start|>assistant to=user<|message|>SR:'
+    last tokens: ['<|eot|>', '<|start|>', 'assistant', ' to', '=user', '<|message|>', 'SR', ':']
+    ends with <|eot|>: False
+--- (a) earlier lines, AFIB: 191 text tokens (1 <|patch|> placeholder)
+    tail: 'on disturbance)\nHYP (hypertrophy)<|eot|><|start|>assistant to=user<|message|>SR: yes\nAFIB:'
+    last tokens: ['<|message|>', 'SR', ':', ' yes', '\n', 'AF', 'IB', ':']
+    ends with <|eot|>: False
+--- (c) after own reasoning, AFIB: 205 text tokens (1 <|patch|> placeholder)
+    tail: 'gularly irregular rhythm without P waves.<|eom|><|start|>assistant to=user<|message|>AFIB:'
+    last tokens: ['<|start|>', 'assistant', ' to', '=user', '<|message|>', 'AF', 'IB', ':']
+    ends with <|eot|>: False
+
+trained answer tokens: [('SR', 19663), (':', 38), (' yes', 19690), ('\n', 198), ('AF', 14314), ('IB', 5302), (':', 38), (' no', 916), ('\n', 198), ('ST', 1048), ('ACH', 18840), (':', 38), (' no', 916), ('\n', 198), ('S', 63), ('BR', 15620), ('AD', 2321), (':', 38), (' no', 916), ('\n', 198), ('N', 58), ('ORM', 8473), (':', 38), (' yes', 19690), ('\n', 198), ('MI', 12974), (':', 38), (' no', 916), ('\n', 198), ('ST', 1048), ('TC', 6791), (':', 38), (' no', 916), ('\n', 198), ('CD', 7734), (':', 38), (' no', 916), ('\n', 198), ('H', 52), ('YP', 20102), (':', 38), (' no', 916)]
+yes/no ids in answer: [19690, 916, 916, 916, 19690, 916, 916, 916, 916]
+
+example body (b): {"model": "glimmer-base", "messages": [{"role": "user", "content": [{"type": "image_url", "image_url": {"url": "data:image/jpeg;base64,..."}}, {"type": "text", "text": "Read this 12-lead ECG. Answer each statement below with yes or no, one per line as '<NAME>: yes' or '<NAME>: no', in this order. Then give the heart rate as 'Heart rate: <n> bpm', then the diagnostic superclasses present, in the order listed, as \\boxed{...}.\nSR (sinus rhythm)\nAFIB (atrial fibrillation)\nSTACH (sinus tachycardia)\nSBRAD (sinus bradycardia)\nNORM (normal ECG)\nMI (myocardial infarction)\nSTTC (ST/T change)\nCD (conduction disturbance)\nHYP (hypertrophy)"}]}, {"role": "assistant", "content": "AFIB:"}], "add_g

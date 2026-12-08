@@ -1,0 +1,77 @@
+== prevalence (count, share) ==
+set                              SR         AFIB        STACH        SBRAD         NORM           MI         STTC           CD          HYP  no-rhythm
+pilot train (2,000)      1566 78.3%    153  7.6%     58  2.9%     58  2.9%    902 45.1%    532 26.6%    489 24.4%    439 21.9%    228 11.4%   165 n=2000
+folds 1-8 eligible      13392 78.4%   1160  6.8%    653  3.8%    508  3.0%   7596 44.5%   4379 25.6%   4186 24.5%   3907 22.9%   2119 12.4%  1371 n=17084
+fold 9 val (500)          395 79.0%     30  6.0%     18  3.6%     17  3.4%    222 44.4%    122 24.4%    127 25.4%    110 22.0%     64 12.8%    40 n=500
+fold 10 eligible         1673 77.5%    144  6.7%     82  3.8%     63  2.9%    963 44.6%    550 25.5%    521 24.1%    496 23.0%    262 12.1%   196 n=2158
+
+== base clean: per-class sensitivity / specificity at the model's own yes/no ==
+  SR    pos=395 sens=0.813 [0.77,0.85] spec=0.248 yes-rate=0.800
+  AFIB  pos= 30 sens=0.267 [0.14,0.44] spec=0.811 yes-rate=0.194
+  STACH pos= 18 sens=0.056 [0.01,0.26] spec=1.000 yes-rate=0.002
+  SBRAD pos= 17 sens=0.765 [0.53,0.90] spec=0.758 yes-rate=0.260
+  NORM  pos=222 sens=0.063 [0.04,0.10] spec=0.975 yes-rate=0.042
+  MI    pos=122 sens=0.098 [0.06,0.16] spec=0.931 yes-rate=0.076
+  STTC  pos=127 sens=0.803 [0.73,0.86] spec=0.113 yes-rate=0.866
+  CD    pos=110 sens=0.164 [0.11,0.24] spec=0.926 yes-rate=0.094
+  HYP   pos= 64 sens=0.875 [0.77,0.94] spec=0.424 yes-rate=0.614
+
+== base photo: per-class sensitivity / specificity at the model's own yes/no ==
+  SR    pos=395 sens=0.835 [0.80,0.87] spec=0.229 yes-rate=0.822
+  AFIB  pos= 30 sens=0.100 [0.03,0.26] spec=0.830 yes-rate=0.166
+  STACH pos= 18 sens=0.000 [0.00,0.18] spec=0.998 yes-rate=0.002
+  SBRAD pos= 17 sens=0.529 [0.31,0.74] spec=0.832 yes-rate=0.180
+  NORM  pos=222 sens=0.126 [0.09,0.18] spec=0.935 yes-rate=0.092
+  MI    pos=122 sens=0.156 [0.10,0.23] spec=0.897 yes-rate=0.116
+  STTC  pos=127 sens=0.795 [0.72,0.86] spec=0.121 yes-rate=0.858
+  CD    pos=110 sens=0.082 [0.04,0.15] spec=0.951 yes-rate=0.056
+  HYP   pos= 64 sens=0.688 [0.57,0.79] spec=0.562 yes-rate=0.470
+
+== tuned clean: per-class sensitivity / specificity at the model's own yes/no ==
+  SR    pos=395 sens=0.952 [0.93,0.97] spec=0.295 yes-rate=0.900
+  AFIB  pos= 30 sens=0.233 [0.12,0.41] spec=0.940 yes-rate=0.070
+  STACH pos= 18 sens=0.111 [0.03,0.33] spec=0.992 yes-rate=0.012
+  SBRAD pos= 17 sens=0.000 [0.00,0.18] spec=1.000 yes-rate=0.000
+  NORM  pos=222 sens=0.815 [0.76,0.86] spec=0.824 yes-rate=0.460
+  MI    pos=122 sens=0.459 [0.37,0.55] spec=0.878 yes-rate=0.204
+  STTC  pos=127 sens=0.441 [0.36,0.53] spec=0.842 yes-rate=0.230
+  CD    pos=110 sens=0.300 [0.22,0.39] spec=0.895 yes-rate=0.148
+  HYP   pos= 64 sens=0.000 [0.00,0.06] spec=1.000 yes-rate=0.000
+
+== tuned photo: per-class sensitivity / specificity at the model's own yes/no ==
+  SR    pos=395 sens=0.942 [0.91,0.96] spec=0.295 yes-rate=0.892
+  AFIB  pos= 30 sens=0.167 [0.07,0.34] spec=0.945 yes-rate=0.062
+  STACH pos= 18 sens=0.222 [0.09,0.45] spec=0.979 yes-rate=0.028
+  SBRAD pos= 17 sens=0.000 [0.00,0.18] spec=1.000 yes-rate=0.000
+  NORM  pos=222 sens=0.842 [0.79,0.88] spec=0.788 yes-rate=0.492
+  MI    pos=122 sens=0.451 [0.37,0.54] spec=0.886 yes-rate=0.196
+  STTC  pos=127 sens=0.512 [0.43,0.60] spec=0.831 yes-rate=0.256
+  CD    pos=110 sens=0.173 [0.11,0.25] spec=0.944 yes-rate=0.082
+  HYP   pos= 64 sens=0.000 [0.00,0.06] spec=1.000 yes-rate=0.000
+
+== gate D7 rhythm, tuned clean, n=460 single-rhythm ECGs ({'SR': 395, 'AFIB': 30, 'STACH': 18, 'SBRAD': 17}) ==
+  Alp's rule (argmax P(yes))                       balanced=0.347  AFIB=0.27 SBRAD=0.00 SR=0.95 STACH=0.17
+  POST HOC: AFIB line, then own HR >100 / <60      balanced=0.491  AFIB=0.23 SBRAD=0.71 SR=0.86 STACH=0.17
+  POST HOC: AFIB line, then own HR >=100 / <=60    balanced=0.530  AFIB=0.23 SBRAD=0.94 SR=0.78 STACH=0.17
+  POST HOC: logit-adjusted by pilot-train prior    balanced=0.338  AFIB=0.23 SBRAD=0.00 SR=0.95 STACH=0.17
+  POST HOC split-half (fit P(yes) multipliers on half, score other half; 5 patient splits x 2): mean=0.423 min=0.386 max=0.462
+  true STACH: (12SL HR, model HR): [(102, 99.0), (123, 108.0), (102, 97.0), (103, 99.0), (124, 115.0), (101, 97.0), (103, 99.0), (105, 97.0), (108, 99.0), (101, 107.0), (111, 108.0), (104, 99.0), (107, 93.0), (105, 99.0), (109, 93.0), (115, 107.0), (114, 131.0), (103, 115.0)]
+  true SBRAD: (12SL HR, model HR): [(45, 55.0), (43, 55.0), (43, 55.0), (47, 55.0), (48, 58.0), (58, 60.0), (58, 60.0), (47, 57.0), (58, 58.0), (47, 57.0), (45, 55.0), (45, 55.0), (45, 55.0), (83, 80.0), (56, 60.0), (59, 60.0), (49, 58.0)]
+
+== gate D7 rhythm, tuned photo, n=460 single-rhythm ECGs ({'SR': 395, 'AFIB': 30, 'STACH': 18, 'SBRAD': 17}) ==
+  Alp's rule (argmax P(yes))                       balanced=0.334  AFIB=0.17 SBRAD=0.00 SR=0.95 STACH=0.22
+  POST HOC: AFIB line, then own HR >100 / <60      balanced=0.477  AFIB=0.17 SBRAD=0.65 SR=0.87 STACH=0.22
+  POST HOC: AFIB line, then own HR >=100 / <=60    balanced=0.483  AFIB=0.17 SBRAD=0.76 SR=0.78 STACH=0.22
+  POST HOC: logit-adjusted by pilot-train prior    balanced=0.333  AFIB=0.17 SBRAD=0.00 SR=0.94 STACH=0.22
+  POST HOC split-half (fit P(yes) multipliers on half, score other half; 5 patient splits x 2): mean=0.473 min=0.412 max=0.526
+  true STACH: (12SL HR, model HR): [(102, 99.0), (123, 108.0), (102, 97.0), (103, 107.0), (124, 117.0), (101, 99.0), (103, 99.0), (105, 97.0), (108, 107.0), (101, 115.0), (111, 108.0), (104, 107.0), (107, 95.0), (105, 99.0), (109, 97.0), (115, 108.0), (114, 108.0), (103, 99.0)]
+  true SBRAD: (12SL HR, model HR): [(45, 55.0), (43, 55.0), (43, 55.0), (47, 55.0), (48, 58.0), (58, 58.0), (58, 62.0), (47, 58.0), (58, 60.0), (47, 60.0), (45, 55.0), (45, 55.0), (45, 55.0), (83, 87.0), (56, 62.0), (59, 62.0), (49, 58.0)]
+
+== gate D7 rhythm, base clean, n=460 single-rhythm ECGs ({'SR': 395, 'AFIB': 30, 'STACH': 18, 'SBRAD': 17}) ==
+  Alp's rule (argmax P(yes))                       balanced=0.384  AFIB=0.17 SBRAD=0.71 SR=0.66 STACH=0.00
+  POST HOC: AFIB line, then own HR >100 / <60      balanced=0.391  AFIB=0.27 SBRAD=0.65 SR=0.65 STACH=0.00
+  POST HOC: AFIB line, then own HR >=100 / <=60    balanced=0.414  AFIB=0.27 SBRAD=0.76 SR=0.57 STACH=0.06
+  POST HOC: logit-adjusted by pilot-train prior    balanced=0.407  AFIB=0.17 SBRAD=0.76 SR=0.64 STACH=0.06
+  POST HOC split-half (fit P(yes) multipliers on half, score other half; 5 patient splits x 2): mean=0.378 min=0.339 max=0.425
+  true STACH: (12SL HR, model HR): [(102, 75.0), (123, 75.0), (102, 75.0), (103, 75.0), (124, 100.0), (101, 75.0), (103, 75.0), (105, 75.0), (108, 75.0), (101, 75.0), (111, 75.0), (104, 75.0), (107, 80.0), (105, 75.0), (109, 75.0), (115, 75.0), (114, 100.0), (103, 75.0)]
+  true SBRAD: (12SL HR, model HR): [(45, 35.0), (43, 38.0), (43, 45.0), (47, 60.0), (48, 40.0), (58, 45.0), (58, 42.0), (47, 40.0), (58, 45.0), (47, 50.0), (45, 30.0), (45, 30.0), (45, 32.0), (83, 50.0), (56, 75.0), (59, 60.0), (49, 70.0)]

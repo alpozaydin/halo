@@ -1,0 +1,19 @@
+== reproduce Alp's macro-AUROC (score = P(yes), fallback decision) ==
+base  clean n=500 superAUROC=0.574 rhythmAUROC=0.611 | decision-only AUROC super=0.537 rhythm=0.589 | macroF1 super=0.232 rhythm=0.304 all9=0.264
+base  photo n=500 superAUROC=0.569 rhythmAUROC=0.612 | decision-only AUROC super=0.531 rhythm=0.544 | macroF1 super=0.242 rhythm=0.260 all9=0.250
+tuned clean n=500 superAUROC=0.784 rhythmAUROC=0.802 | decision-only AUROC super=0.645 rhythm=0.565 | macroF1 super=0.424 rhythm=0.318 all9=0.377
+tuned photo n=500 superAUROC=0.785 rhythmAUROC=0.804 | decision-only AUROC super=0.643 rhythm=0.569 | macroF1 super=0.412 rhythm=0.325 all9=0.373
+
+== saturation of inline P(yes), image condition, both variants ==
+base: 9000 probs (+0 None) from 1000 rows; in (0.02,0.98): 38 (0.4%); in (1e-3,1-1e-3): 71 (0.8%); rows with reasoning 1000
+tuned: 9000 probs (+0 None) from 1000 rows; in (0.02,0.98): 4649 (51.7%); in (1e-3,1-1e-3): 5684 (63.2%); rows with reasoning 0
+base ALL conditions: 22500 probs, in (0.02,0.98): 55 (0.2%)
+tuned ALL conditions: 22500 probs, in (0.02,0.98): 12985 (57.7%)
+
+== how many distinct score values per class (ties make AUROC a one-threshold ROC) ==
+base share saturated per class (clean): SR:100% AFIB:100% STACH:100% SBRAD:100% NORM:100% MI:100% STTC:99% CD:100% HYP:98%
+tuned share saturated per class (clean): SR:0% AFIB:90% STACH:97% SBRAD:98% NORM:9% MI:46% STTC:46% CD:0% HYP:46%
+
+== base reasoning length (clean image) ==
+base completion tokens median/p90/max: 636.5 755.0 986
+base finish reasons: {'stop': 500}

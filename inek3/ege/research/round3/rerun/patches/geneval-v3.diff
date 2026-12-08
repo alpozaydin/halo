@@ -1,0 +1,2181 @@
+diff -ruN -x __pycache__ -x e2e-stub-results -x .pytest_cache a/geneval/_paths.py b/geneval/_paths.py
+--- a/geneval/_paths.py	1970-01-01 02:00:00
++++ b/geneval/_paths.py	2026-12-08 21:36:45
+@@ -0,0 +1,57 @@
++"""Where the harness finds its two outside inputs, wherever this folder is copied (stdlib only).
++
++r3 fix: r2 hard-coded the layout research/deep/r2-geneval/ (``parents[2] / "r2-serving"``, ``parents[4]`` for the
++project root). A copy one level deeper (research/deep/r3/rerun/geneval-v3/) or the pushed copy on halo-private
++(inek3/ege/general-eval/) then failed to import glimmer_serving, or skipped the Halo-template tests silently. Alp hit
++the same class of problem on Modal and set HALO_DIR/GLIMMER_SERVING_DIR by hand (runner-launch-fixes.patch).
++
++Order: the environment variable first (GLIMMER_SERVING_DIR, HALO_DIR), then the nearest ancestor folder that holds
++the expected file. Nothing is guessed: a miss returns None and the caller says what it searched.
++"""
++
++from __future__ import annotations
++
++import os
++from pathlib import Path
++
++SERVING_FILE = "glimmer_serving.py"
++# research/deep layout: r2-serving/ is a sibling of r2-geneval/. Pushed layout (halo-private ege/research 6df7d7af):
++# inek3/ege/general-eval/ next to inek3/ege/research/serving-code/glimmer_serving.py.
++SERVING_RELS = ("r2-serving", "research/deep/r2-serving", "research/serving-code")
++# research/deep layout: ROOT/team-repos/halo-private. Pushed layout: the harness lives INSIDE the Halo fork, so the
++# repo root itself (an ancestor holding jinja-templates/) is the Halo dir.
++HALO_RELS = ("team-repos/halo-private", ".")
++TEMPLATE_REL = "jinja-templates/muse-glimmer/muse-glimmer-reasoning-effort.jinja"
++
++
++def find_up(start: Path, rels: tuple[str, ...], must_contain: str = "") -> Path | None:
++    """The first ``<ancestor>/<rel>`` (closest ancestor first) that exists and holds ``must_contain``."""
++    start = Path(start).resolve()
++    for anc in (start, *start.parents):
++        for rel in rels:
++            p = anc / rel
++            if p.exists() and (not must_contain or (p / must_contain).exists()):
++                return p
++    return None
++
++
++def serving_dir(start: Path | None = None, environ: dict | None = None) -> Path | None:
++    env = os.environ if environ is None else environ
++    if env.get("GLIMMER_SERVING_DIR"):
++        p = Path(env["GLIMMER_SERVING_DIR"])
++        return p if (p / SERVING_FILE).exists() else None
++    return find_up(start or Path(__file__).parent, SERVING_RELS, SERVING_FILE)
++
++
++def halo_dir(start: Path | None = None, environ: dict | None = None) -> Path | None:
++    env = os.environ if environ is None else environ
++    if env.get("HALO_DIR"):
++        p = Path(env["HALO_DIR"])
++        return p if (p / TEMPLATE_REL).exists() else None
++    return find_up(start or Path(__file__).parent, HALO_RELS, TEMPLATE_REL)
++
++
++def project_root(start: Path | None = None) -> Path | None:
++    """The folder that holds team-repos/ (the halo-competition root), if any."""
++    p = find_up(start or Path(__file__).parent, ("team-repos",))
++    return p.parent if p else None
+diff -ruN -x __pycache__ -x e2e-stub-results -x .pytest_cache a/geneval/client.py b/geneval/client.py
+--- a/geneval/client.py	2026-12-08 13:16:15
++++ b/geneval/client.py	2026-12-08 21:57:21
+@@ -21,6 +21,13 @@
+     return int(h[:8], 16) & 0x7FFFFFFF
+ 
+ 
++def _scorer_of(item) -> str:
++    from .config import BENCHES
++
++    b = BENCHES.get(item.bench)
++    return b.scorer if b else ""
++
++
+ def build_request(model: str, item, seed: int, max_tokens: int, sampling: str, effort: str) -> dict[str, Any]:
+     return general_request(model, item.messages, tools=item.tools, max_tokens=max_tokens,
+                            seed=request_seed(item.bench, item.id, seed), effort=effort, sampling=sampling)
+@@ -31,36 +38,111 @@
+             "prompt_tokens": None, "completion_tokens": None}
+ 
+ 
++def _timeout(msg: str, latency: float) -> dict[str, Any]:
++    """r3: a request the server did not finish within the client timeout. NOT an error row (split_errors would drop
++    the item from both sides and hide the runaway) and NOT retried (the retry resends the same seed and would loop
++    again): it is recorded as finish_reason "timeout", which the r3 runaway rule scores 0 for either model."""
++    return {"content": "", "reasoning": "", "tool_calls": [], "finish_reason": "timeout", "error": msg[:500],
++            "prompt_tokens": None, "completion_tokens": None, "latency_s": round(latency, 3)}
++
++
++RAW_KEEP_IDS = 2000  # token ids kept from each end of a runaway reply (return_token_ids)
++
++
++def raw_ids_excerpt(token_ids: list[int] | None) -> dict[str, Any] | None:
++    """Head and tail token ids of a runaway reply, enough to decode offline what the parser did not report."""
++    if not token_ids:
++        return None
++    if len(token_ids) <= 2 * RAW_KEEP_IDS:
++        return {"n": len(token_ids), "head": list(token_ids), "tail": []}
++    return {"n": len(token_ids), "head": list(token_ids[:RAW_KEEP_IDS]), "tail": list(token_ids[-RAW_KEEP_IDS:])}
++
++
+ class VLLMClient:
+-    def __init__(self, base_url: str, api_key: str = "EMPTY", concurrency: int = 256, timeout: float = 3600.0,
+-                 retries: int = 3):
++    # r3: timeout 3600 -> 7200 s. A 65,536-token runaway decodes at ~57 tok/s alone (probe row 3540: 1,141 s) but
++    # slower when 256 requests share the GPU; 3,600 s could cut a legitimate long answer under load.
++    def __init__(self, base_url: str, api_key: str = "EMPTY", concurrency: int = 256, timeout: float = 7200.0,
++                 retries: int = 3, raw_on_runaway: bool = False):
+         import httpx
+ 
+         self.base = base_url.rstrip("/")
++        self.root = self.base[: -len("/v1")] if self.base.endswith("/v1") else self.base  # /tokenize lives here
+         self.http = httpx.AsyncClient(timeout=timeout, headers={"Authorization": f"Bearer {api_key}"},
+                                       limits=httpx.Limits(max_connections=concurrency,
+                                                           max_keepalive_connections=concurrency))
+         self.sem = asyncio.Semaphore(concurrency)
+         self.retries = retries
++        self.raw_on_runaway = raw_on_runaway
++        self._tok_cache: dict[str, list[int]] = {}
+ 
++    async def _post(self, path: str, body: dict[str, Any], root: bool = False) -> tuple[dict | None, dict | None]:
++        """(reply JSON, None) or (None, error/timeout response). Retries network errors and 5xx, never timeouts."""
++        import httpx
++
++        last = "no attempt"
++        for attempt in range(self.retries + 1):
++            t0 = time.monotonic()
++            try:
++                r = await self.http.post(f"{self.root if root else self.base}{path}", json=body)
++                if r.status_code == 200:
++                    reply = r.json()
++                    reply["_latency_s"] = round(time.monotonic() - t0, 3)
++                    return reply, None
++                last = f"HTTP {r.status_code}: {r.text[:300]}"
++                if 400 <= r.status_code < 500:  # a bad request will not get better; record it as an error row
++                    break
++            except httpx.ReadTimeout as e:  # the server took the request and never finished it: a runaway
++                return None, _timeout(f"timeout: {e!r}", time.monotonic() - t0)
++            # connect/pool/write timeouts fall through to the generic retry below: the request never ran
++            except Exception as e:  # network: back off and retry
++                last = repr(e)
++            await asyncio.sleep(min(2 ** attempt, 30))
++        return None, _error(last)
++
+     async def complete(self, body: dict[str, Any]) -> dict[str, Any]:
+         async with self.sem:
+-            last = "no attempt"
+-            for attempt in range(self.retries + 1):
+-                t0 = time.monotonic()
+-                try:
+-                    r = await self.http.post(f"{self.base}/chat/completions", json=body)
+-                    if r.status_code == 200:
+-                        out = parse(r.json())
+-                        out["latency_s"] = round(time.monotonic() - t0, 3)
+-                        return out
+-                    last = f"HTTP {r.status_code}: {r.text[:300]}"
+-                    if 400 <= r.status_code < 500:  # a bad request will not get better; record it as an error row
+-                        break
+-                except Exception as e:  # network: back off and retry
+-                    last = repr(e)
+-                await asyncio.sleep(min(2 ** attempt, 30))
+-            return _error(last)
++            if self.raw_on_runaway:
++                body = {**body, "return_token_ids": True}  # vLLM 0.32 chat_completion/protocol.py:423
++            reply, err = await self._post("/chat/completions", body)
++            if err is not None:
++                return err
++            out = parse(reply)
++            out["latency_s"] = reply["_latency_s"]
++            if self.raw_on_runaway and (out.get("finish_reason") == "length" or
++                                        (out.get("completion_tokens") or 0) > 32768):
++                out["raw_ids"] = raw_ids_excerpt(((reply.get("choices") or [{}])[0]).get("token_ids"))
++            return out
++
++    async def forced(self, model: str, item, mode: str, *, effort: str, seed: int, sampling: str,
++                     max_tokens: int | None, max_model_len: int) -> dict[str, Any]:
++        """r3 forced channel / routing probe (geneval.forced): /tokenize the chat prompt, append the header ids,
++        POST /v1/completions. The rendered prompt does not depend on the model, so it is cached per (item, effort)."""
++        from . import forced as F
++
++        async with self.sem:
++            key = f"{item.bench}|{item.id}|{effort}"
++            if key not in self._tok_cache:
++                rep, err = await self._post("/tokenize", F.tokenize_body(model, item, effort), root=True)
++                if err is not None:
++                    return err
++                self._tok_cache[key] = rep["tokens"]
++            stub = F.DIRECT_STUB.get(_scorer_of(item), "") if mode == "user_direct" else ""
++            stub_ids: list[int] = []
++            if stub:
++                rep, err = await self._post("/tokenize", {"model": model, "prompt": stub, "add_special_tokens": False},
++                                            root=True)
++                if err is not None:
++                    return err
++                stub_ids = rep["tokens"]
++            body = F.completion_body(model, self._tok_cache[key], mode, seed=seed, sampling=sampling,
++                                     max_tokens=max_tokens, max_model_len=max_model_len, stub_ids=stub_ids)
++            reply, err = await self._post("/completions", body)
++            if err is not None:
++                return err
++            out = F.completion_to_response(mode, reply, stub)
++            out["latency_s"] = reply["_latency_s"]
++            out["forced_prompt_tokens"] = len(body["prompt"])
++            return out
+ 
+     async def models(self) -> list[str]:
+         r = await self.http.get(f"{self.base}/models")
+diff -ruN -x __pycache__ -x e2e-stub-results -x .pytest_cache a/geneval/compare.py b/geneval/compare.py
+--- a/geneval/compare.py	2026-12-08 02:32:24
++++ b/geneval/compare.py	2026-12-08 21:34:47
+@@ -24,10 +24,14 @@
+ 
+ 
+ def load_tag(root: Path, tag: str) -> list[dict]:
++    """All rows of a results folder, with the r3 runaway rule applied (scorers.apply_runaway_rule): a row that hit
++    the length cap or timed out scores 0 even if an r2 run wrote it with the scorer's value."""
++    from .scorers import apply_runaway_rule
++
+     rows = []
+     for p in sorted((root / tag).glob("*.jsonl")):
+         with p.open() as f:
+-            rows.extend(json.loads(line) for line in f if line.strip())
++            rows.extend(apply_runaway_rule(json.loads(line)) for line in f if line.strip())
+     return rows
+ 
+ 
+@@ -60,6 +64,7 @@
+         "mean_reasoning_chars": float(np.mean([r.get("reasoning_chars", 0) for r in rs])),
+         "mean_answer_chars": float(np.mean([r.get("content_chars", 0) for r in rs])),
+         "truncated": rate("truncated"),
++        "runaway": rate("runaway"),
+         "empty": rate("empty_content"),
+         "parse_fail": rate("parse_fail"),
+         "channel_leak": rate("leak"),
+diff -ruN -x __pycache__ -x e2e-stub-results -x .pytest_cache a/geneval/data.py b/geneval/data.py
+--- a/geneval/data.py	2026-12-08 13:18:53
++++ b/geneval/data.py	2026-12-08 21:38:25
+@@ -73,6 +73,72 @@
+     return [it for s in keys for it in groups[s][: quota[s]]]
+ 
+ 
++# r3: stratified --limit. r2's run.py took items[:limit] of a list that select_subset groups by stratum in sorted
++# order, so --limit 20 gave 20 MMLU-Pro "biology" items, 20 BFCL "simple" items and the first MMLU subject only
++# (Neon review; 2026-12-08 probe). limit_items spreads the N items over the strata instead.
++#   primary stratum  one item per stratum in turn (round robin); strata ordered by sha256(limit_seed|bench|stratum),
++#                    so a small N samples different strata, not the alphabetically first ones
++#   secondary key    inside a stratum, items cycle over the secondary values (MATH-500: level inside subject)
++#   inside a cell    sha256(limit_seed|bench|id) order
++# The choice depends on the item list, the bench and limit_seed only: never on the model, the sampling seed or
++# --seed-offset, so base, LoRA and the noise-floor run score the same items (pair_rows pairs by id).
++LIMIT_STRATA: dict[str, tuple[str, ...]] = {
++    "mmlu": ("subject",),
++    "mmlu_pro": ("category",),
++    "bfcl": ("category",),
++    "math500": ("subject", "level"),
++    "mmmu_val": ("subject",),
++    "mmmu_pro": ("subject",),
++    "global_mmlu_tr": ("subject_category",),
++}
++
++
++def _skey(limit_seed: int, bench: str, x: str) -> str:
++    return hashlib.sha256(f"{limit_seed}|{bench}|{x}".encode()).hexdigest()
++
++
++def _round_robin(groups: list[list[Item]]) -> list[Item]:
++    out, i = [], 0
++    while any(i < len(g) for g in groups):
++        out.extend(g[i] for g in groups if i < len(g))
++        i += 1
++    return out
++
++
++def limit_items(items: list[Item], n: int | None, bench: str, limit_seed: int = 0,
++                keys: tuple[str, ...] | None = None) -> list[Item]:
++    """The first n items of a stratified, deterministic order (see LIMIT_STRATA above). n None/0 keeps all."""
++    if not n or n >= len(items):
++        return list(items)
++    keys = LIMIT_STRATA.get(bench, ()) if keys is None else keys
++    by_id = lambda it: _skey(limit_seed, bench, it.id)  # noqa: E731
++    if not keys:
++        return sorted(items, key=by_id)[:n]
++    val = lambda it, k: str(it.meta.get(k, ""))  # noqa: E731
++    primary: dict[str, list[Item]] = {}
++    for it in items:
++        primary.setdefault(val(it, keys[0]), []).append(it)
++    ordered_strata = []
++    for s in sorted(primary, key=lambda s: _skey(limit_seed, bench, "stratum:" + s)):
++        cell = sorted(primary[s], key=by_id)
++        if len(keys) > 1:
++            sub: dict[str, list[Item]] = {}
++            for it in cell:
++                sub.setdefault("|".join(val(it, k) for k in keys[1:]), []).append(it)
++            cell = _round_robin([sub[v] for v in sorted(sub, key=lambda v: _skey(limit_seed, bench, "sub:" + v))])
++        ordered_strata.append(cell)
++    return _round_robin(ordered_strata)[:n]
++
++
++def strata_counts(items: list[Item], bench: str) -> dict[str, int]:
++    keys = LIMIT_STRATA.get(bench, ())
++    out: dict[str, int] = {}
++    for it in items:
++        k = "|".join(str(it.meta.get(x, "")) for x in keys) if keys else "all"
++        out[k] = out.get(k, 0) + 1
++    return dict(sorted(out.items()))
++
++
+ # ---------------------------------------------------------------------------------------------------------------
+ # Prompt helpers
+ # ---------------------------------------------------------------------------------------------------------------
+@@ -379,11 +445,28 @@
+     """The pinned parquet files of a bench (paths containing extra['parquet']), downloaded once into the HF cache."""
+     from huggingface_hub import HfApi, hf_hub_download
+ 
+-    files = sorted(f for f in HfApi().list_repo_files(bench.hf_id, repo_type="dataset", revision=bench.revision)
+-                   if bench.extra["parquet"] in f and f.endswith(".parquet"))
++    try:
++        listing = HfApi().list_repo_files(bench.hf_id, repo_type="dataset", revision=bench.revision)
++    except Exception as e:  # r3: offline (HF_HUB_OFFLINE=1) or Hub down -> the pinned snapshot already in HF_HOME
++        listing = _cached_files(bench, e)
++    files = sorted(f for f in listing if bench.extra["parquet"] in f and f.endswith(".parquet"))
+     if not files:
+         raise FileNotFoundError(f"{bench.name}: no parquet file matching {bench.extra['parquet']!r}")
+     return [hf_hub_download(bench.hf_id, f, repo_type="dataset", revision=bench.revision) for f in files]
++
++
++def _cached_files(bench: Bench, why: Exception) -> list[str]:
++    """Repo-relative paths of the files of the pinned revision that are in the local HF cache (no network)."""
++    from pathlib import Path
++
++    from huggingface_hub import snapshot_download
++
++    try:
++        root = Path(snapshot_download(bench.hf_id, repo_type="dataset", revision=bench.revision,
++                                      local_files_only=True, allow_patterns=[f"*{bench.extra['parquet']}*"]))
++    except Exception as e2:
++        raise RuntimeError(f"{bench.name}: Hub listing failed ({why!r}) and no cached snapshot ({e2!r})") from e2
++    return [str(p.relative_to(root)) for p in root.rglob("*.parquet")]
+ 
+ 
+ def load_parquet_items(bench: Bench, tier: str, n: int | None = None) -> list[Item]:
+diff -ruN -x __pycache__ -x e2e-stub-results -x .pytest_cache a/geneval/decision.py b/geneval/decision.py
+--- a/geneval/decision.py	2026-12-08 13:56:43
++++ b/geneval/decision.py	2026-12-08 21:35:02
+@@ -26,6 +26,11 @@
+   category; otherwise that category's LoRA verdict is UNCALIBRATED (add seeds or items before trusting it).
+   Behaviour flags (any leg): truncation rate +2 pt or more, empty-answer rate +1 pt or more, channel leak > 0.5%,
+   BFCL calls per item changed by more than 10% relative. Flags never pass or fail alone; they go in the writeup.
++  r3 additions (reporting only; no verdict, margin, threshold or ship-call change): any LoRA runaway row (length cap,
++  client timeout, or > scorers.RUNAWAY_TOKENS tokens) is flagged and listed by bench/id/seed, and any item dropped
++  from a pairing (a seed missing on either side, e.g. LoRA BFCL 57 of 60 rows in the 2026-12-08 probe) is flagged.
++  The r3 scorer bugfix (length/timeout rows score 0, geneval/scorers/__init__.py) feeds the verdicts through the
++  scores themselves, identically for base and LoRA.
+ 
+ SHIP CALL
+   BLOCK     any LARGE DROP on any leg, or a CLEAR DROP on the primary leg.
+@@ -49,7 +54,7 @@
+ 
+ from .compare import diagnostics, load_tag, split_errors
+ from .config import BENCHES, CATEGORIES, JURY_CATEGORIES, benches_for, subset_size
+-from .stats import CATEGORY_MARGIN_PT, DEFAULT_MARGIN_PT, pair_rows, summarize_category
++from .stats import CATEGORY_MARGIN_PT, DEFAULT_MARGIN_PT, pair_rows, summarize_category  # noqa: F401
+ 
+ RULE_FIXED_ON = "2026-12-08"
+ FLAG_TRUNC_PT, FLAG_EMPTY_PT, FLAG_LEAK, FLAG_CALLS_REL = 2.0, 1.0, 0.005, 0.10
+@@ -98,9 +103,25 @@
+             rel = abs(db["calls_per_item"] - da["calls_per_item"]) / da["calls_per_item"]
+             if rel > FLAG_CALLS_REL:
+                 flags.append(f"bfcl: calls per item {da['calls_per_item']:.2f} -> {db['calls_per_item']:.2f}")
++        # r3 (reporting only): runaways and items lost from the pairing
++        ra = sum(1 for r in A if r["bench"] == b and r.get("runaway"))
++        rb = sum(1 for r in B if r["bench"] == b and r.get("runaway"))
++        if rb:
++            flags.append(f"{b}: runaway rows base {ra}, LoRA {rb} (scored 0 if cut; see runaways)")
++        dropped = pair_rows(A, B, b).dropped
++        if dropped:
++            flags.append(f"{b}: {dropped} item(s) dropped from the pairing (a seed missing on one side)")
+     return flags
+ 
+ 
++def runaway_rows(rows: list[dict]) -> list[dict]:
++    """r3: the rows to audit by hand (bench, id, seed, finish, tokens, latency, raw score)."""
++    return [{"bench": r["bench"], "id": r["id"], "seed": r["seed"], "model": r.get("model"),
++             "finish_reason": r.get("finish_reason"), "completion_tokens": r.get("completion_tokens"),
++             "latency_s": r.get("latency_s"), "score": r.get("score"), "score_raw": r.get("score_raw")}
++            for r in rows if r.get("runaway")]
++
++
+ def decide(results: Path, efforts: list[str], primary: str, require_noise: bool = False) -> dict:
+     legs = {}
+     for e in efforts:
+@@ -122,7 +143,8 @@
+                                     "sd_item_diff": n.get("sd_item_diff")}
+                 if not ok and s["verdict"] in ("NO DROP", "SMALL DROP", "INCONCLUSIVE"):
+                     s["verdict"] = "UNCALIBRATED"
+-        legs[e] = {"categories": cats, "flags": behaviour_flags(a, b)}
++        legs[e] = {"categories": cats, "flags": behaviour_flags(a, b),
++                   "runaways": {"base": runaway_rows(a), "lora": runaway_rows(b)}}
+     reasons, call = [], "OK"
+     for e, leg in legs.items():
+         if "missing" in leg:
+@@ -165,6 +187,14 @@
+             L.append(f"| {cat}{star} | {s['n']} | {s['delta']:+.1f} | [{s['ci95'][0]:+.1f}, {s['ci95'][1]:+.1f}] | "
+                      f"{s['lower95_1s']:+.1f} | -{s['margin']:.1f} | {nf_txt} | **{s['verdict']}** |")
+         L += ["", "Behaviour flags: " + ("; ".join(leg["flags"]) if leg["flags"] else "none"), ""]
++        rw = leg.get("runaways") or {}
++        for side in ("base", "lora"):
++            for r in rw.get(side, []):
++                L.append(f"- runaway ({side}) {r['bench']} {r['id']} seed {r['seed']}: {r['finish_reason']}, "
++                         f"{r['completion_tokens']} tokens, {r['latency_s']} s, score {r['score']} "
++                         f"(raw {r['score_raw']})")
++        if any(rw.get(s) for s in ("base", "lora")):
++            L.append("")
+     return "\n".join(L) + "\n"
+ 
+ 
+diff -ruN -x __pycache__ -x e2e-stub-results -x .pytest_cache a/geneval/forced.py b/geneval/forced.py
+--- a/geneval/forced.py	1970-01-01 02:00:00
++++ b/geneval/forced.py	2026-12-08 22:07:02
+@@ -0,0 +1,183 @@
++"""Forced channel and routing probe (r3; requested by agent F, supervision/agent-notes/r3-forgetting.md "Request to
++agent R" items 1-2; F's reference: research/deep/r3/forgetting/forced_prefix.py).
++
++The chat endpoint lets the model pick its channel after the generation prompt "<|start|>assistant". These modes pin
++it, to separate "the adapter skips reasoning" from "the adapter lost the skill":
++
++  none         the normal chat path (geneval.client); the default
++  self         append " to=self<|message|>" -> the model must open a reasoning turn
++  user         append " to=user<|message|>" -> answer with no reasoning turn (it may still write working)
++  user_direct  "user" plus an answer stub ("\\boxed{" for math, "Answer: " for MCQ) -> no working at all
++  route        append " to", generate 1 token with top-20 logprobs -> P(=self), P(=user), P(= : a tool name follows)
++
++How a forced request is built (differences from F's draft are marked *):
++ 1.* The prompt ids come from the SAME server's /tokenize with the chat messages, tools and the reasoning effort as
++    chat_template_kwargs (vLLM 0.32 serve/tokenize/protocol.py: TokenizeChatRequest has messages, tools,
++    add_generation_prompt, chat_template_kwargs). So the forced prompt is the chat prompt token for token, rendered
++    by the template the server was started with; no offline renderer, no tokenizer download, no jinja drift.
++ 2. The header ids are appended and POSTed to /v1/completions as a token-id prompt, with skip_special_tokens false,
++    stop on <|end_of_text|>/<|eot|> (glimmer_serving.STOP_TOKEN_IDS; <|eom|> is not a stop), the same per-item seed.
++ 3.* max_tokens is ALWAYS sent: vLLM's CompletionRequest defaults max_tokens to 16 (completion/protocol.py:63), unlike
++    chat. With no cap requested (the jury-default leg) we send max_model_len - prompt, which is what chat does.
++ 4.* Sampling is always explicit (card values) on the "jury" preset: both endpoints take generation_config defaults
++    (completion/serving.py:80, chat_completion/serving.py:175), but stating them removes the doubt.
++ 5.* The route probe (review 17 B1, same fix as agent F's review 14 B2) reads DECODED pieces, not token ids: tool
++    names BPE-merge with "=" into one token ("=get" 61320, "=find" 112202, "=list" 104084, "=default" 183168), so
++    "=self" -> p_self, "=user" -> p_user and ANY other piece starting with "=" -> p_tool. The raw top 5 pieces are
++    kept per row. Route requests are greedy and unfiltered (T 0, top_p 1, top_k -1): the logprobs are the
++    measurement, and the chat variant needs the first token to be the argmax " to".
++Image items are refused (TokenizeChatRequest would need the image; the discriminating run is text-only).
++
++Unverified until a GPU smoke (3 items): that /tokenize ids + header equal what the chat path renders (check: the
++chat row's prompt_tokens == len(tokenize ids) on the same item), and LoRA names on /v1/completions.
++"""
++
++from __future__ import annotations
++
++import math
++import re
++from typing import Any
++
++from .serving import SAMPLING, effort_or_none, gs
++
++MODES = ("none", "self", "user", "user_direct", "route")
++# Token ids measured by agent F on the offline Glimmer tokenizer (research/deep/r3/forgetting/render_out.txt) and
++# re-checked here in tests/test_r3.py against ~/Developer/halo-competition-backup/r2-data/dl-r2-glimmer-tok.
++HEADER_TEXT = {"self": " to=self<|message|>", "user": " to=user<|message|>", "user_direct": " to=user<|message|>",
++               "route": " to"}
++HEADER_IDS = {"self": [328, 19669, 200023], "user": [328, 76976, 200023], "user_direct": [328, 76976, 200023],
++              "route": [328]}
++ROUTE_IDS = {"self": 19669, "user": 76976, "tool": 41}  # reference only; route_probs classifies decoded pieces
++GREEDY = {"temperature": 0.0, "top_p": 1.0, "top_k": -1}
++DIRECT_STUB = {"math_numeric": "\\boxed{", "math_symbolic": "\\boxed{", "mcq": "Answer: "}
++SEG = re.compile(r"<\|start\|>assistant to=([^<\s]+)<\|message\|>(.*?)(?=<\|eom\|>|<\|eot\|>|<\|end_of_text\|>|$)",
++                 re.S)
++CARD = {k: v for k, v in SAMPLING["recommended"].items()}
++
++
++def check_mode(mode: str) -> str:
++    if mode not in MODES:
++        raise ValueError(f"force-prefix mode {mode!r} not in {MODES}")
++    return mode
++
++
++def has_image(item) -> bool:
++    for m in item.messages:
++        c = m.get("content")
++        if isinstance(c, list) and any(isinstance(p, dict) and p.get("type") == "image_url" for p in c):
++            return True
++    return False
++
++
++def tokenize_body(model: str, item, effort: str | None) -> dict[str, Any]:
++    """The /tokenize request that renders exactly the chat prompt of ``item`` (generation prompt included)."""
++    if has_image(item):
++        raise ValueError(f"{item.bench}/{item.id}: forced modes are text-only")
++    body: dict[str, Any] = {"model": model, "messages": item.messages, "add_generation_prompt": True,
++                            "add_special_tokens": False}
++    if item.tools:
++        body["tools"] = item.tools
++    level = effort_or_none(effort)
++    if level:
++        body["chat_template_kwargs"] = {"reasoning_effort": level}
++    return body
++
++
++def completion_body(model: str, prompt_ids: list[int], mode: str, *, seed: int, sampling: str,
++                    max_tokens: int | None, max_model_len: int, stub_ids: list[int] | None = None) -> dict[str, Any]:
++    ids = list(prompt_ids) + HEADER_IDS[mode] + list(stub_ids or [])
++    samp = CARD if sampling == "jury" else SAMPLING[sampling]
++    body: dict[str, Any] = {"model": model, "prompt": ids, "seed": seed, "skip_special_tokens": False,
++                            "stop_token_ids": list(gs.STOP_TOKEN_IDS), **samp}
++    if mode == "route":
++        body.update(max_tokens=1, logprobs=20, **GREEDY)  # decoded pieces (no return_tokens_as_token_ids)
++    else:
++        room = max_model_len - len(ids)
++        body["max_tokens"] = max(1, min(max_tokens, room) if max_tokens else room)
++    return body
++
++
++def parse_continuation(mode: str, text: str, stub: str = "") -> dict[str, Any]:
++    """A raw continuation (special tokens kept) -> the dict geneval's scorers read (F's parser, unchanged logic)."""
++    from .scorers.bfcl import parse_atem
++
++    reasoning = ""
++    if mode == "self":
++        cut = text.find("<|eom|>")
++        reasoning, rest = (text, "") if cut < 0 else (text[:cut], text[cut + len("<|eom|>"):])
++        segments = SEG.findall(rest)
++    else:  # user, user_direct: the first segment is the to=user body we opened
++        body = re.split(r"<\|eom\|>|<\|eot\|>|<\|end_of_text\|>", text, maxsplit=1)[0]
++        segments = [("user", stub + body)] + SEG.findall(text[len(body):])
++    content = next((b for r, b in reversed(segments) if r == "user"), "")
++    calls = []
++    for recipient, body in segments:
++        if recipient not in ("user", "self") and "<atem:function_calls>" in body:
++            calls.extend(parse_atem(body))
++    return {"content": content.strip(), "reasoning": reasoning, "tool_calls": calls,
++            "recipients": [r for r, _ in segments]}
++
++
++def route_class(piece: str) -> str | None:
++    """Channel of the token after " to": "=self", "=user", or any other "=..." piece (a tool name, possibly
++    BPE-merged with "=")."""
++    if piece == "=self":
++        return "self"
++    if piece == "=user":
++        return "user"
++    if piece.startswith("="):
++        return "tool"
++    return None
++
++
++def route_probs(choice: dict) -> dict[str, Any]:
++    """P(=self), P(=user), P(tool) from the top-20 logprobs of the single generated token, keyed by decoded piece
++    (vLLM completions: {piece: logprob}). Also the raw top 5 [piece, prob], so a misclassification is visible."""
++    lp = choice.get("logprobs") or {}
++    top = (lp.get("top_logprobs") or [{}])[0] or {}
++    out: dict[str, Any] = {"p_self": 0.0, "p_user": 0.0, "p_tool": 0.0}
++    for piece, logprob in top.items():
++        c = route_class(piece)
++        if c:
++            out[f"p_{c}"] += math.exp(logprob)
++    out["p_other"] = max(0.0, 1.0 - out["p_self"] - out["p_user"] - out["p_tool"])
++    out["top5"] = [[piece, round(math.exp(v), 6)] for piece, v in sorted(top.items(), key=lambda kv: -kv[1])[:5]]
++    return out
++
++
++def completion_to_response(mode: str, reply: dict, stub: str = "") -> dict[str, Any]:
++    """A /v1/completions reply -> the response dict geneval.run records (same keys as geneval.serving.parse)."""
++    ch = (reply.get("choices") or [{}])[0]
++    usage = reply.get("usage") or {}
++    out: dict[str, Any] = {"finish_reason": ch.get("finish_reason"), "prompt_tokens": usage.get("prompt_tokens"),
++                           "completion_tokens": usage.get("completion_tokens"), "reasoning_tokens": None}
++    if mode == "route":
++        out.update(content="", reasoning="", tool_calls=[], **route_probs(ch))
++        return out
++    text = ch.get("text") or ""
++    out.update(parse_continuation(mode, text, stub))
++    out["raw_text"] = text
++    return out
++
++
++# ---- routing probe on the CHAT endpoint (ECG image prompts; agent F's request 2, second half) ------------------------
++# /tokenize cannot carry the image, so for an ECG request the probe rides on the normal chat body: 2 tokens with the
++# top-20 logprobs. Token 1 should be " to" (328); token 2 is the channel. If token 1 is not " to" the row says so and
++# carries no probabilities (they would be conditioned on something else).
++def chat_route_body(body: dict[str, Any]) -> dict[str, Any]:
++    out = {k: v for k, v in body.items() if k not in ("max_tokens", "max_completion_tokens")}
++    for k in ("min_p", "repetition_penalty"):
++        out.pop(k, None)
++    out.update(max_tokens=2, logprobs=True, top_logprobs=20, **GREEDY)
++    return out
++
++
++def chat_route_probs(reply: dict) -> dict[str, Any]:
++    content = (((reply.get("choices") or [{}])[0].get("logprobs") or {}).get("content")) or []
++    if len(content) < 2:
++        return {"route_ok": False, "first_token": None}
++    first = content[0].get("token", "")
++    if first != " to":
++        return {"route_ok": False, "first_token": first}
++    top = {t["token"]: t["logprob"] for t in content[1].get("top_logprobs") or []}
++    return {"route_ok": True, "first_token": first, **route_probs({"logprobs": {"top_logprobs": [top]}})}
+diff -ruN -x __pycache__ -x e2e-stub-results -x .pytest_cache a/geneval/replay.py b/geneval/replay.py
+--- a/geneval/replay.py	2026-12-08 13:34:09
++++ b/geneval/replay.py	2026-12-08 21:45:22
+@@ -83,9 +83,20 @@
+            ("func-calling-singleturn.json",), "apache-2.0",
+            "1,893 single-turn rows; the <tools> list of the system turn becomes OpenAI `tools`, the system turn "
+            "itself is dropped, the human turn is the user message"),
++    # r3 (agent F's request 6): multiple-choice prompts in the harness MCQ format (data.mcq_text), so replay also
++    # trains "think, then 'Answer: X'" (the pilot bled the ECG multi-label format into MMLU-Pro: 4/60 rows "A, G").
++    # Revisions read from the HF API on 2026-12-08. LICENCES NEED A TEAM CALL before use: ARC is CC-BY-SA-4.0
++    # (share-alike), OpenBookQA's card names none; SciQ (CC-BY-NC-3.0, non-commercial) is left out on purpose.
++    Source("mcq_arc", "allenai/ai2_arc", "210d026faf9955653af8916fad021475a3f00453",
++           ("ARC-Challenge/train-00000-of-00001.parquet",), "cc-by-sa-4.0",
++           "ARC-Challenge train (1,119 rows on the card); question + choices{text,label} + answerKey"),
++    Source("mcq_obqa", "allenai/openbookqa", "388097ea7776314e93a529163e0fea805b8a6454",
++           ("main/train-00000-of-00001.parquet",), "none on HF card",
++           "OpenBookQA main train (4,957 rows on the card); question_stem + choices{text,label} + answerKey"),
+ ]}
+ 
+ DEFAULT_MIX = {"gsm8k": 0.15, "math": 0.20, "ifeval_like": 0.20, "chat": 0.30, "tool": 0.15}
++# r3: the default mix is unchanged (agent F owns the v2 mix); add e.g. mcq_arc=0.05,mcq_obqa=0.05 with --mix.
+ DEFAULT_EFFORTS = {"high": 0.7, "low": 0.3}
+ LEAK_MARKERS = ("<|start|>", "to=self", "<|eom|>", "<|message|>")
+ TOOL_NAME_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")  # no '.': the template splits names on '.' into namespaces
+@@ -208,8 +219,36 @@
+                      check_text=human, meta={"category": r.get("category")})
+ 
+ 
++def mcq_prompt(src_name: str, rid: str, question: str, choices: dict) -> Prompt | None:
++    """One MCQ row -> a Prompt in exactly the eval's format (geneval.data.mcq_text: "Answer: X" on the last line).
++    Options are kept in the source order; rows whose labels are not A.. in order are re-lettered by position."""
++    from .data import mcq_text
++
++    texts = list((choices or {}).get("text") or [])
++    q = (question or "").strip()
++    if len(texts) < 2 or not q:
++        return None
++    return Prompt(src_name, rid, [{"role": "user", "content": mcq_text(q, [str(t) for t in texts])}], check_text=q,
++                  meta={"n_options": len(texts)})
++
++
++def load_mcq_arc(src, offline, limit=None):
++    for rid, r in _parquet_rows(src, offline):
++        p = mcq_prompt(src.name, str(r.get("id") or rid), r.get("question"), r.get("choices"))
++        if p:
++            yield p
++
++
++def load_mcq_obqa(src, offline, limit=None):
++    for rid, r in _parquet_rows(src, offline):
++        p = mcq_prompt(src.name, str(r.get("id") or rid), r.get("question_stem"), r.get("choices"))
++        if p:
++            yield p
++
++
+ LOADERS: dict[str, Callable] = {"gsm8k": load_gsm8k, "math": load_math, "ifeval_like": load_ifeval_like,
+-                                "chat": load_chat, "tool": load_tool}
++                                "chat": load_chat, "tool": load_tool, "mcq_arc": load_mcq_arc,
++                                "mcq_obqa": load_mcq_obqa}
+ 
+ 
+ # ---------------------------------------------------------------------------------------------------------------
+@@ -260,6 +299,38 @@
+     return index, {"eval_items": counts, "ngrams": len(index), "boilerplate_ngrams_ignored": len(df) - len(index)}
+ 
+ 
++# r3 (agent F's request 6): an exact match of the normalised question stem against MMLU and MMLU-Pro, on top of the
++# 13-gram guard. Short MCQ stems (ARC/OBQA questions are often < 13 words) can never produce a 13-gram hit.
++STEM_BENCHES = ("mmlu", "mmlu_pro")
++
++
++def norm_stem(text: str) -> str:
++    return " ".join(_words(text))
++
++
++def mcq_stem(item_text: str) -> str:
++    """The question of an eval MCQ prompt (data.mcq_text: header, blank line, question, blank line, options)."""
++    head, sep, rest = item_text.partition("\n\n")
++    if not sep:
++        return item_text
++    cut = rest.rfind("\n\nA) ")
++    return rest[:cut] if cut >= 0 else rest
++
++
++def eval_stem_index(benches: Iterable[str] = STEM_BENCHES, items_by_bench: dict | None = None) -> set[str]:
++    from .config import BENCHES
++    from .data import load_items
++
++    out: set[str] = set()
++    for b in benches:
++        items = (items_by_bench or {}).get(b)
++        if items is None:
++            items = load_items(BENCHES[b], "full", n=10 ** 9)
++        out.update(norm_stem(mcq_stem(_item_text(it))) for it in items)
++    out.discard("")
++    return out
++
++
+ # ---------------------------------------------------------------------------------------------------------------
+ # Selection
+ # ---------------------------------------------------------------------------------------------------------------
+@@ -288,7 +359,7 @@
+ 
+ 
+ def select_prompts(source: str, n: int, seed: int, index: set | None, offline: bool, stats: dict,
+-                   oversample: float = 1.3) -> list[Prompt]:
++                   oversample: float = 1.3, stems: set | None = None) -> list[Prompt]:
+     """``ceil(n * oversample)`` prompts in seeded hash order, skipping contaminated ones (the spare covers rows the
+     output filters drop). UltraChat is streamed, so only the first 5x the need is read and hashed."""
+     src = SOURCES[source]
+@@ -309,6 +380,10 @@
+     for p in pool:
+         if len(out) >= want:
+             break
++        if stems and norm_stem(p.check_text) in stems:  # r3: exact stem match (MMLU / MMLU-Pro)
++            contaminated.append(p.id)
++            stats["stem_matches"] = stats.get("stem_matches", 0) + 1
++            continue
+         if index is not None:
+             hits = ngrams(p.check_text) & index
+             if shared_norm:
+@@ -345,7 +420,7 @@
+ 
+ 
+ def build_row(p: Prompt, level: str, resp: dict, model: str) -> dict:
+-    if p.tools:
++    if p.tools and resp.get("tool_calls"):
+         calls = [{"id": "call_" + _h(p.id, i, c["name"])[:16], "type": "function",
+                   "function": {"name": c["name"], "arguments": c["arguments"]}}
+                  for i, c in enumerate(resp.get("tool_calls") or [])]
+@@ -368,8 +443,16 @@
+     }
+ 
+ 
+-def reject_reason(p: Prompt, resp: dict, max_length: int, margin: int = 64) -> str | None:
+-    """The first filter a reply fails, or None. Order: error, truncation, over-length, empty, leak, tool shape."""
++def keeps_nocall(p: Prompt, share: float, seed: int = 0) -> bool:
++    """r3: whether a tool prompt that base answered in prose (no call) is kept: a fixed, seeded share of prompts."""
++    return share > 0 and int(_h("nocall", p.source, p.id, seed)[:8], 16) / 0xFFFFFFFF < share
++
++
++def reject_reason(p: Prompt, resp: dict, max_length: int, margin: int = 64, keep_nocall_share: float = 0.0,
++                  seed: int = 0) -> str | None:
++    """The first filter a reply fails, or None. Order: error, truncation, over-length, empty, leak, tool shape.
++    r3: with keep_nocall_share > 0 that share of tool prompts answered in prose is kept (agent F: always-call rows
++    teach "always call"; base itself answers some tool prompts without a call)."""
+     fr = resp.get("finish_reason")
+     if fr == "error":
+         return "error"
+@@ -384,6 +467,8 @@
+     if p.tools:
+         calls = resp.get("tool_calls") or []
+         if not calls:
++            if content.strip() and keeps_nocall(p, keep_nocall_share, seed):
++                return None
+             return "tool_no_call"  # a prose answer to a tool prompt: kept out (the tool rows teach the call shape)
+         if any(not isinstance(c.get("arguments"), dict) for c in calls):
+             return "tool_args_not_json"
+@@ -435,13 +520,18 @@
+     }
+     t_idx = time.time()
+     index, idx_info = (None, {"skipped": True}) if args.no_contamination_check else eval_ngram_index()
++    stems = None
++    if not args.no_contamination_check and any(k.startswith("mcq_") for k in parse_shares(args.mix)):
++        stems = eval_stem_index()
++        idx_info["mcq_stems"] = len(stems)
+     manifest["contamination_index"] = {**idx_info, "seconds": round(time.time() - t_idx, 1)}
+ 
+     selected: dict[str, list[Prompt]] = {}
+     manifest["selection"] = {}
+     for s, k in q.items():
+         st: dict = {}
+-        selected[s] = select_prompts(s, k, args.seed, index, args.offline, st, args.oversample) if k else []
++        selected[s] = select_prompts(s, k, args.seed, index, args.offline, st, args.oversample,
++                                     stems=stems if s.startswith("mcq_") else None) if k else []
+         manifest["selection"][s] = st
+     level_of = {}
+     for s, ps in selected.items():
+@@ -491,7 +581,8 @@
+                 tokens["requests"] += 1
+                 rl = _reasoning_len(resp)
+                 rlen[key]["all"].append(rl)
+-                why = reject_reason(p, resp, args.max_length, args.margin)
++                why = reject_reason(p, resp, args.max_length, args.margin,
++                                    getattr(args, "keep_nocall_share", 0.0), args.seed)
+                 if why is None and cell_kept[key] >= cell_quota.get(key, 0):
+                     why = "spare_unused"
+                 if why is None:
+@@ -581,6 +672,8 @@
+     ap.add_argument("--seed", type=int, default=0)
+     ap.add_argument("--offline", action="store_true", help="use only locally cached source files")
+     ap.add_argument("--no-contamination-check", action="store_true")
++    ap.add_argument("--keep-nocall-share", type=float, default=0.0,
++                    help="r3: share of tool prompts answered without a call that are kept (default 0 = r2)")
+     args = ap.parse_args(argv)
+     asyncio.run(generate(args))
+ 
+diff -ruN -x __pycache__ -x e2e-stub-results -x .pytest_cache a/geneval/run.py b/geneval/run.py
+--- a/geneval/run.py	2026-12-08 13:24:55
++++ b/geneval/run.py	2026-12-08 22:07:02
+@@ -20,15 +20,24 @@
+ import time
+ from pathlib import Path
+ 
+-from .client import VLLMClient, build_request
++from .client import VLLMClient, build_request, request_seed
+ from .config import (BENCHES, DEFAULT_REASONING_EFFORT, DEFAULT_SAMPLING, EFFORTS, SAMPLING, SERVED_NAMES,
+                      benches_for)
+-from .data import load_items
++from .data import limit_items, load_items, strata_counts
+ from .scorers import score
+ 
+ KEEP_CONTENT_CHARS = 4000  # enough to audit a failure; full reasoning is not kept unless --keep-reasoning
+ 
+ 
++def ids_in(folder: str, bench: str) -> set[str]:
++    """Item ids present in <folder>/<bench>.jsonl (a results tag folder, e.g. the 2026-12-08 probe's base_default)."""
++    path = Path(folder) / f"{bench}.jsonl"
++    if not path.exists():
++        return set()
++    with path.open() as f:
++        return {json.loads(line)["id"] for line in f if line.strip()}
++
++
+ def _existing(path: Path) -> set[tuple[str, int]]:
+     done = set()
+     if path.exists():
+@@ -55,6 +64,7 @@
+         "content": (resp.get("content") or "")[:KEEP_CONTENT_CHARS],
+         "meta": item.meta,
+     }
++    row["cap_sent"] = resp.get("cap_sent")
+     for k, v in sc.items():
+         if k != "score" and k not in row:
+             row[k] = v if k != "parsed" else (v if isinstance(v, (str, int, float, type(None))) else json.dumps(v))
+@@ -62,6 +72,18 @@
+         row["error"] = resp["error"]
+     if keep_reasoning:
+         row["reasoning"] = resp.get("reasoning")
++    # r3 fields: completion time (so a cancelled run leaves a timeline), forced-prefix extras, runaway evidence
++    row["t_done"] = round(time.time(), 1)
++    for k in ("forced_prompt_tokens", "recipients", "p_self", "p_user", "p_tool", "p_other", "top5"):
++        if k in resp:
++            row[k] = resp[k]
++    if row.get("runaway"):
++        if resp.get("raw_ids"):
++            row["raw_ids"] = resp["raw_ids"]
++        if resp.get("raw_text"):
++            row["raw_head"], row["raw_tail"] = resp["raw_text"][:2000], resp["raw_text"][-2000:]
++        if not keep_reasoning and resp.get("reasoning"):
++            row["reasoning_tail"] = resp["reasoning"][-2000:]
+     return row
+ 
+ 
+@@ -71,12 +93,23 @@
+ 
+     def __init__(self, mode: str):
+         self.mode = mode
++        self.bodies: list[dict] = []
+ 
+     async def complete(self, body):
+         from .mock import mock_response
+ 
++        self.bodies.append({k: v for k, v in body.items() if k != "_item"})
+         return mock_response(body["_item"], self.mode, body["seed"])
+ 
++    async def forced(self, model, item, mode, *, effort, seed, sampling, max_tokens, max_model_len):
++        from .mock import mock_response
++
++        out = mock_response(item, self.mode, seed)
++        out.update(recipients=["self", "user"] if mode == "self" else ["user"], forced_prompt_tokens=100)
++        if mode == "route":
++            out.update(content="", p_self=0.9, p_user=0.1, p_tool=0.0, p_other=0.0)
++        return out
++
+     async def models(self):
+         return ["mock"]
+ 
+@@ -88,7 +121,7 @@
+                                                               + args.tag_suffix for m in models]
+     seeds = list(range(args.seed_offset, args.seed_offset + args.seeds))
+     client = MockClient(args.mock) if args.mock else VLLMClient(args.server, os.environ.get("VLLM_API_KEY", "EMPTY"),
+-                                                                 args.concurrency)
++                                                                 args.concurrency, raw_on_runaway=args.raw_on_runaway)
+     served = await client.models()
+     names = {m: (m if args.mock else SERVED_NAMES.get(m, m)) for m in models}
+     if not args.mock:
+@@ -99,12 +132,18 @@
+     t_start = time.time()
+     totals = {t: {"completion_tokens": 0, "prompt_tokens": 0, "requests": 0} for t in tags}
+     timing = {}
++    limit_selection: dict[str, dict] = {}
+     for bench in benches:
+         t0 = time.time()
+         items = load_items(bench, args.tier)
+         t_loaded = time.time()
+-        if args.limit:
+-            items = items[: args.limit]
++        if args.ids_from:  # r3: exactly the items of an earlier results folder (pairs new rows with old ones)
++            keep = ids_in(args.ids_from, bench.name)
++            items = [it for it in items if it.id in keep]
++            limit_selection[bench.name] = {"ids_from": len(items), "wanted": len(keep)}
++        elif args.limit:  # r3: stratified and model/seed-independent (data.limit_items); r2 took items[:limit]
++            items = limit_items(items, args.limit, bench.name, args.limit_seed)
++            limit_selection[bench.name] = strata_counts(items, bench.name)
+         jobs = []
+         for model, tag in zip(models, tags):
+             path = out_root / tag / f"{bench.name}.jsonl"
+@@ -120,12 +159,20 @@
+ 
+         async def one(model, tag, path, it, s):
+             cap = None if args.max_tokens == -1 else (args.max_tokens or bench.max_tokens)
+-            body = build_request(names[model], it, s, cap, args.sampling, args.effort)
+-            if args.mock:
+-                body["_item"] = it
+-            resp = await client.complete(body)
++            if cap is None and args.runaway_cap:  # r3: bound the jury-default leg's unbounded requests (opt-in)
++                cap = args.runaway_cap
++            if args.force_prefix != "none":  # r3: forced channel / routing probe (geneval.forced)
++                resp = await client.forced(names[model], it, args.force_prefix, effort=args.effort,
++                                           seed=request_seed(bench.name, it.id, s), sampling=args.sampling,
++                                           max_tokens=cap, max_model_len=args.max_model_len)
++            else:
++                body = build_request(names[model], it, s, cap, args.sampling, args.effort)
++                if args.mock:
++                    body["_item"] = it
++                resp = await client.complete(body)
++            resp = {**resp, "cap_sent": cap}
+             ts = time.perf_counter()
+-            sc = score(bench, it, resp)
++            sc = score(bench, it, resp) if args.force_prefix != "route" else {"score": None}
+             score_s[0] += time.perf_counter() - ts
+             return tag, path, _row(bench, it, s, names[model], resp, sc, args.keep_reasoning), resp
+ 
+@@ -152,7 +199,9 @@
+             "server": None if args.mock else args.server, "served_models": served, "tier": args.tier,
+             "benches": [b.name for b in benches], "revisions": {b.name: b.revision for b in benches},
+             "seeds": seeds, "sampling": SAMPLING[args.sampling], "reasoning_effort": args.effort,
+-            "max_tokens_override": args.max_tokens, "mock": args.mock, "limit": args.limit, "timing": timing,
++            "force_prefix": args.force_prefix, "runaway_cap": args.runaway_cap,
++            "max_tokens_override": args.max_tokens, "mock": args.mock, "limit": args.limit, "limit_seed": args.limit_seed, "ids_from": args.ids_from,
++            "limit_selection": limit_selection, "timing": timing,
+             "wall_s": round(time.time() - t_start, 1), "totals_this_invocation": totals[tag],
+             "python": platform.python_version(), "time_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+         }
+@@ -182,8 +231,24 @@
+                     help="send what a Glimmer-unaware client sends: no reasoning_effort, no sampling fields, no "
+                          "max_tokens (CONTRACT v3 item 5: = T 1.0, top_p 0.95, top_k 64, effort high, unbounded)")
+     ap.add_argument("--concurrency", type=int, default=256)
+-    ap.add_argument("--limit", type=int, default=None, help="first N items of each subset (debugging)")
++    ap.add_argument("--limit", type=int, default=None,
++                    help="N items of each subset, spread over its strata (MMLU subject, MMLU-Pro category, BFCL "
++                         "category, MATH subject x level); the same items for every model and seed")
++    ap.add_argument("--ids-from", default=None,
++                    help="r3: run exactly the item ids found in this results folder (per bench); overrides --limit. "
++                         "E.g. the 2026-12-08 probe's base_default, so new rows pair with its rows")
++    ap.add_argument("--limit-seed", type=int, default=0,
++                    help="which stratified slice --limit takes (selection only; not the sampling seed)")
+     ap.add_argument("--keep-reasoning", action="store_true")
++    # r3 options (agent F's discriminating run; runaway handling). All default to the r2 behaviour.
++    ap.add_argument("--force-prefix", default="none", choices=["none", "self", "user", "user_direct", "route"],
++                    help="pin the assistant channel (geneval.forced): self / user / user_direct, or route = "
++                         "P(=self/=user/tool) of the first channel token; text benches only")
++    ap.add_argument("--max-model-len", type=int, default=65536, help="server context, for forced-mode max_tokens")
++    ap.add_argument("--runaway-cap", type=int, default=0,
++                    help="send this max_tokens when a leg would send none (jury default); 0 = r2 behaviour")
++    ap.add_argument("--raw-on-runaway", action="store_true",
++                    help="ask vLLM for token ids (return_token_ids) and keep head/tail ids of runaway rows")
+     ap.add_argument("--mock", choices=["perfect", "degrade", "empty"], default=None,
+                     help="no server: synthesize answers from gold (pipeline test)")
+     args = ap.parse_args(argv)
+diff -ruN -x __pycache__ -x e2e-stub-results -x .pytest_cache a/geneval/scorers/__init__.py b/geneval/scorers/__init__.py
+--- a/geneval/scorers/__init__.py	2026-12-08 02:32:25
++++ b/geneval/scorers/__init__.py	2026-12-08 21:34:47
+@@ -22,11 +22,45 @@
+ }
+ 
+ 
++# ---- r3 scorer bugfix (2026-12-08, after the pilot probe): runaway rows score 0 --------------------------------
++# The 2026-12-08 probe scored LoRA IFEval row 3540 seed 1 at 1.0 although it looped for 65,413 tokens and hit the
++# length cap (finish_reason "length", 1,141 s): the IFEval checks passed on the text that happened to be in the answer
++# channel. A response that never finished is not an answer. From r3 on:
++#   finish_reason "length" (cap reached) or "timeout" (client gave up, geneval.client) -> score 0, on EVERY bench and
++#   for BOTH models; the scorer's own value is kept as score_raw.
++# This is a scorer bugfix, not a rule change: geneval/decision.py's verdicts, margins (stats.CATEGORY_MARGIN_PT:
++# 3 pt instruction, 2 pt otherwise) and ship call are untouched, and the same zero applies to base and LoRA.
++# A finished answer longer than RUNAWAY_TOKENS is only FLAGGED (runaway=True), never zeroed: base legitimately used
++# up to 15,765 tokens on MATH-500 in the probe. Rows written by r2 are re-scored the same way when read
++# (apply_runaway_rule in geneval.compare.load_tag), so old results and new results agree.
++RUNAWAY_TOKENS = 32768
++ZERO_FINISH = ("length", "timeout")
++
++
++def runaway_fields(finish_reason, completion_tokens, score_value) -> dict:
++    zero = finish_reason in ZERO_FINISH
++    runaway = zero or (completion_tokens or 0) > RUNAWAY_TOKENS
++    out = {"runaway": bool(runaway)}
++    if zero and score_value:
++        out.update(score=0.0, score_raw=score_value, zeroed=finish_reason)
++    return out
++
++
++def apply_runaway_rule(row: dict) -> dict:
++    """Re-score one stored row in place (idempotent): r2 rows lack the r3 fields."""
++    if "score_raw" in row:  # already zeroed
++        row.setdefault("runaway", True)
++        return row
++    row.update(runaway_fields(row.get("finish_reason"), row.get("completion_tokens"), row.get("score")))
++    return row
++
++
+ def score(bench, item, response) -> dict:
+     out = SCORERS[bench.scorer](item, response)
+-    # A response cut at max_tokens, or with an empty answer channel, scores as given but is flagged: a LoRA that
+-    # makes reasoning longer or skips the answer shows up here before it shows up as a small accuracy delta.
+-    out["truncated"] = response.get("finish_reason") == "length"
++    # A response cut at max_tokens, or with an empty answer channel, is flagged: a LoRA that makes reasoning longer
++    # or skips the answer shows up here before it shows up as a small accuracy delta. r3: a cut one also scores 0.
++    out["truncated"] = response.get("finish_reason") in ZERO_FINISH
+     out["empty_content"] = not (response.get("content") or "").strip() and not response.get("tool_calls")
+     out["leak"] = any(tok in (response.get("content") or "") for tok in ("<|start|>", "to=self", "<|eom|>"))
++    out.update(runaway_fields(response.get("finish_reason"), response.get("completion_tokens"), out["score"]))
+     return out
+diff -ruN -x __pycache__ -x e2e-stub-results -x .pytest_cache a/geneval/serving.py b/geneval/serving.py
+--- a/geneval/serving.py	2026-12-08 13:25:00
++++ b/geneval/serving.py	2026-12-08 21:30:11
+@@ -28,13 +28,20 @@
+ 
+ 
+ def _load_gs():
+-    candidates = [os.environ.get("GLIMMER_SERVING_DIR"),
+-                  str(Path(__file__).resolve().parents[2] / "r2-serving")]
+-    for c in candidates:
+-        if c and (Path(c) / "glimmer_serving.py").exists() and c not in sys.path:
+-            sys.path.insert(0, c)
+-            break
+-    return importlib.import_module("glimmer_serving")
++    # r3: $GLIMMER_SERVING_DIR, else the nearest ancestor's r2-serving/ (geneval/_paths.py), else an importable
++    # glimmer_serving (the Modal image copies it next to geneval). r2 looked only at parents[2]/r2-serving.
++    from ._paths import serving_dir
++
++    d = serving_dir(Path(__file__).resolve().parent)
++    if d is not None and str(d) not in sys.path:
++        sys.path.insert(0, str(d))
++    try:
++        return importlib.import_module("glimmer_serving")
++    except ModuleNotFoundError as e:
++        raise ModuleNotFoundError(
++            "glimmer_serving not found: set GLIMMER_SERVING_DIR to the folder holding glimmer_serving.py "
++            f"(searched $GLIMMER_SERVING_DIR={os.environ.get('GLIMMER_SERVING_DIR')!r} and ancestors' r2-serving/)"
++        ) from e
+ 
+ 
+ gs = _load_gs()
+diff -ruN -x __pycache__ -x e2e-stub-results -x .pytest_cache a/geneval/stats.py b/geneval/stats.py
+--- a/geneval/stats.py	2026-12-08 13:36:51
++++ b/geneval/stats.py	2026-12-08 21:36:06
+@@ -54,7 +54,7 @@
+     def by_item(rows):
+         d = defaultdict(dict)
+         for r in rows:
+-            if r["bench"] == bench:
++            if r["bench"] == bench and r.get("score") is not None:  # r3: route-probe rows carry no score
+                 d[r["id"]][r["seed"]] = float(r["score"])
+         return d
+ 
+diff -ruN -x __pycache__ -x e2e-stub-results -x .pytest_cache a/modal_geneval.py b/modal_geneval.py
+--- a/modal_geneval.py	2026-12-08 13:56:32
++++ b/modal_geneval.py	2026-12-08 21:57:21
+@@ -6,8 +6,14 @@
+     modal run modal_geneval.py::main --lora <hf-user>/<adapter> --tier full --efforts default,low --noise-floor
+     modal volume get halo-runs /geneval/<run-id> ./geneval-results          # copy the results down
+ 
+-NOT RUN ON MODAL. r2-geneval wrote it and tested everything except the Modal and GPU parts locally (see
+-tests/test_modal_runner.py); the first real run should be `--tier quick --limit 20` (a probe, about 15 min of B200).
++r3 (agent R, 2026-12-08, local copy research/deep/r3/rerun/geneval-v3; not pushed, not run on Modal): Alp's launch
++fixes checked (python symlink, --break-system-packages and the CPU `smoke` function taken; the floating image tag NOT
++taken, see HALO_VLLM_IMAGE); paths found from any copy (geneval/_paths.py); new options --limit-seed, --scales,
++--force-prefix, --runaway-cap, --raw-on-runaway; heartbeat.json written with every periodic commit. Tests:
++tests/test_modal_runner.py and tests/test_r3.py.
++Launch so a closed laptop or an agent's shell timeout cannot matter: `modal run --detach ...` (as Alp did). For the
++cause of the 2026-12-08 cancellation, see research/deep/r3-rerun.md.
++The r2 probe advice stands: first run `--tier quick --limit 20` (stratified since r3).
+ 
+ What one container does (``geneval_job``):
+  1. starts ``vllm serve`` with the line r2-serving's contract defines (``geneval.serving.geneval_serve_argv`` ->
+@@ -51,7 +57,15 @@
+ HERE = Path(__file__).resolve().parent
+ 
+ # ---- what goes where in the container ---------------------------------------------------------------------------
++# r3, Alp's launch fix 1 checked and NOT taken: Alp switched to the floating tag ":vllm-0.32.0" ("the tag our ECG
++# predict ran on", inek3/modal/ecg_pipeline.py:29). Both tags resolved to the same manifest on 2026-12-08 (public ECR,
++# anonymous HEAD: sha256:d52223b873a9e58f281591b1fb1f149d8fd5a75da2ed44ddb6cf18c729f930db), so the probe ran the same
++# bits. But ":vllm-0.32.0" tracks the latest Halo release (human-docs/installation.md:70-71; a ":vllm-0.32.0-1.2.0"
++# tag exists, so it has moved before) and the jury rerun must be reproducible: keep the release pin (CONTRACT item 1,
++# human-docs/modal.md:321). HALO_VLLM_DIGEST is what both tags meant on 2026-12-08; launch with GENEVAL_IMAGE_DIGEST=1
++# (or =sha256:...) in the environment to pull tag@digest (unverified on Modal: from_registry with a digest reference).
+ HALO_VLLM_IMAGE = "public.ecr.aws/whitecircle/halo:vllm-0.32.0-1.3.0"  # CONTRACT item 1; human-docs/modal.md:321
++HALO_VLLM_DIGEST = "sha256:d52223b873a9e58f281591b1fb1f149d8fd5a75da2ed44ddb6cf18c729f930db"
+ TEMPLATE_REL = "jinja-templates/muse-glimmer/muse-glimmer-reasoning-effort.jinja"  # glimmer_serving.HALO_TEMPLATE
+ MOUNT = "/mnt/halo"  # the team's Volume "halo-runs" (inek3/modal/glimmer_smoke.py:53); Glimmer's 60 GB cache lives here
+ HF_HOME = f"{MOUNT}/hf"  # same cache path as glimmer_smoke.py:41, so weights downloaded by the smoke run are reused
+@@ -75,6 +89,21 @@
+     "math-verify[antlr4_13_2]==0.9.0", "httpx==0.29.0", "pyarrow==25.0.1",
+ )
+ 
++PYTHON_SYMLINK_CMD = 'command -v python >/dev/null 2>&1 || ln -s "$(command -v python3)" /usr/local/bin/python'
++PIP_FLAGS = "--break-system-packages"
++
++
++def image_ref(digest: str = "") -> str:
++    """The image to pull: the release tag, or tag@digest when a digest is given (GENEVAL_IMAGE_DIGEST=1 means
++    HALO_VLLM_DIGEST)."""
++    if not digest:
++        return HALO_VLLM_IMAGE
++    d = HALO_VLLM_DIGEST if digest == "1" else digest
++    if not d.startswith("sha256:") or len(d) != 71:
++        raise ValueError(f"bad image digest {d!r}")
++    return f"{HALO_VLLM_IMAGE}@{d}"
++
++
+ # ---- effort legs --------------------------------------------------------------------------------------------------
+ LEVELS = ("low", "medium", "high", "xhigh")
+ 
+@@ -88,36 +117,114 @@
+     raise ValueError(f"unknown effort leg {effort!r}; use default or one of {LEVELS}")
+ 
+ 
++FORCE_MODES = ("none", "self", "user", "user_direct", "route")  # geneval.forced.MODES (kept here: no import chain)
++
++
++def leg_suffix(effort: str, force_prefix: str = "none") -> str:
++    """Results-folder suffix of a leg: "_default", or "_default_fself" for a forced-prefix run, so forced rows can
++    never mix with the chat rows that geneval.decision judges."""
++    return f"_{effort}" + ("" if force_prefix in ("", "none") else f"_f{force_prefix}")
++
++
+ def harness_commands(server_url: str, out_dir: str, efforts: list[str], tier: str, *, seeds: int = 3,
+                      noise_floor: bool = False, benches: list[str] | None = None, limit: int | None = None,
+-                     concurrency: int = 256, python: str = sys.executable) -> list[tuple[str, list[str]]]:
+-    """The (stage name, argv) list the container runs, in order. Pure, so tests can check it."""
++                     concurrency: int = 256, python: str = sys.executable, limit_seed: int = 0,
++                     extra_models: list[str] | None = None, force_prefix: str = "none", runaway_cap: int = 0,
++                     raw_on_runaway: bool = False, ids_from: str = "") -> list[tuple[str, list[str]]]:
++    """The (stage name, argv) list the container runs, in order. Pure, so tests can check it.
++    r3: --limit-seed reaches every run (base, LoRA, noise floor: same items); extra_models (served names of scaled
++    or other adapters) run beside base,lora and get a compare stage each; a forced-prefix run writes to its own
++    tags, compares base vs lora on them (not for route) and runs no decision (the rule judges the chat path only)."""
++    if force_prefix not in FORCE_MODES:
++        raise ValueError(f"force_prefix {force_prefix!r} not in {FORCE_MODES}")
+     common = ["--tier", tier, "--server", server_url, "--out", out_dir, "--concurrency", str(concurrency)]
+     for b in benches or []:
+         common += ["--bench", b]
+-    if limit:
+-        common += ["--limit", str(limit)]
++    if ids_from:
++        common += ["--ids-from", ids_from]
++    elif limit:
++        common += ["--limit", str(limit), "--limit-seed", str(limit_seed)]
++    if force_prefix != "none":
++        common += ["--force-prefix", force_prefix]
++    if runaway_cap:
++        common += ["--runaway-cap", str(runaway_cap)]
++    if raw_on_runaway:
++        common += ["--raw-on-runaway"]
++    models = ["base", "lora", *(extra_models or [])]
+     mod = [python, "-m"]
+     cmds: list[tuple[str, list[str]]] = []
+     for e in efforts:
+-        leg = leg_args(e)
+-        cmds.append((f"run base,lora {e}", mod + ["geneval.run", "--model", "base,lora", "--seeds", str(seeds),
+-                                                  *leg, "--tag-suffix", f"_{e}", *common]))
++        leg, sfx = leg_args(e), leg_suffix(e, force_prefix)
++        cmds.append((f"run {','.join(models)} {e}", mod + ["geneval.run", "--model", ",".join(models),
++                                                           "--seeds", str(seeds), *leg, "--tag-suffix", sfx,
++                                                           *common]))
+         if noise_floor:  # base again with seeds 3..5: the base-vs-base noise floor at the same leg
+             cmds.append((f"run noise floor {e}", mod + ["geneval.run", "--model", "base", "--seeds", str(seeds),
+-                                                       "--seed-offset", str(seeds), "--tag", f"base_s3_{e}",
++                                                       "--seed-offset", str(seeds), "--tag", f"base_s3{sfx}",
+                                                        *leg, *common]))
++    if force_prefix == "route":
++        return cmds  # probabilities only: nothing to compare or decide
+     for e in efforts:
+-        cmds.append((f"compare {e}", mod + ["geneval.compare", "--results", out_dir, "--a", f"base_{e}",
+-                                            "--b", f"lora_{e}"]))
++        sfx = leg_suffix(e, force_prefix)
++        for m in ["lora", *(extra_models or [])]:
++            cmds.append((f"compare {e}" if m == "lora" else f"compare {m} {e}", mod + ["geneval.compare", "--results", out_dir, "--a", f"base{sfx}",
++                                                    "--b", f"{m}{sfx}"]))
+         if noise_floor:
+             cmds.append((f"compare noise floor {e}", mod + ["geneval.compare", "--results", out_dir,
+-                                                            "--a", f"base_{e}", "--b", f"base_s3_{e}"]))
+-    cmds.append(("decision", mod + ["geneval.decision", "--results", out_dir, "--efforts", ",".join(efforts)]
+-                 + (["--noise"] if noise_floor else [])))
++                                                            "--a", f"base{sfx}", "--b", f"base_s3{sfx}"]))
++    if force_prefix == "none":
++        cmds.append(("decision", mod + ["geneval.decision", "--results", out_dir, "--efforts", ",".join(efforts)]
++                     + (["--noise"] if noise_floor else [])))
+     return cmds
+ 
+ 
++# ---- several adapters on one server (r3, agent F's request 3) ------------------------------------------------------
++def scaled_names(scales: list[float]) -> list[tuple[str, str]]:
++    """(served name, folder name) per scale: 0.5 -> ("ecg-lora-s050", "s050")."""
++    out = []
++    for x in scales:
++        if not 0 < x <= 1.5:
++            raise ValueError(f"scale {x} outside (0, 1.5]")
++        tag = f"s{round(x * 100):03d}"
++        out.append((f"{SERVED[1]}-{tag}", tag))
++    return out
++
++
++def with_extra_loras(argv: list[str], extra: list[tuple[str, str]]) -> list[str]:
++    """Add (name, path) adapters to a serve line that already serves one LoRA: more `name=path` values after the one
++    --lora-modules flag, and --max-loras raised to the number of adapters (all may share one batch)."""
++    if not extra:
++        return list(argv)
++    argv = list(argv)
++    i = argv.index("--lora-modules")
++    j = i + 1
++    while j < len(argv) and not argv[j].startswith("--"):
++        j += 1
++    argv[j:j] = [f"{n}={p}" for n, p in extra]
++    k = argv.index("--max-loras")
++    argv[k + 1] = str(1 + len(extra) + (j - i - 2))
++    return argv
++
++
++def progress_snapshot(out_dir: str, stage: str = "", now=time.time) -> dict:
++    """r3: what the periodic Volume commit also writes (heartbeat.json): rows per results file, the newest row's
++    completion time and the stage. A run that is stopped from outside leaves this behind (the 2026-12-08 probe left
++    rows only, so when and where it stopped had to be inferred)."""
++    rows, newest = {}, 0.0
++    for f in sorted(Path(out_dir).glob("*/*.jsonl")):
++        n = 0
++        with f.open() as fh:
++            for line in fh:
++                n += 1
++                try:
++                    newest = max(newest, float(json.loads(line).get("t_done") or 0))
++                except (json.JSONDecodeError, ValueError, TypeError):
++                    pass
++        rows[f"{f.parent.name}/{f.name}"] = n
++    return {"time_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now())), "stage": stage, "rows": rows,
++            "newest_row_t_done": newest or None}
++
++
+ # ---- server lifecycle ---------------------------------------------------------------------------------------------
+ def _get(url: str, timeout: float = 10.0) -> tuple[int, bytes]:
+     with urllib.request.urlopen(urllib.request.Request(url), timeout=timeout) as r:
+@@ -163,7 +270,21 @@
+     return env
+ 
+ 
+-def guard_run_dir(out_dir: str, lora: str, reuse_base_from: str | None = None) -> list[str]:
++SELECTION_KEYS = ("tier", "limit", "limit_seed", "ids_from", "runaway_cap", "force_prefix", "selection")
++
++
++def selection_config(tier: str, limit: int | None, limit_seed: int = 0, runaway_cap: int = 0,
++                     force_prefix: str = "none", ids_from: str = "") -> dict:
++    """r3: what decides WHICH rows a results folder holds and how they were capped. Base rows may only be reused
++    between folders whose selection_config is equal (r2's --limit picked other items; a cap changes base scores)."""
++    if ids_from:
++        limit, limit_seed = None, 0
++    return {"tier": tier, "limit": limit or None, "limit_seed": limit_seed if limit else None,
++            "ids_from": ids_from or None,
++            "runaway_cap": runaway_cap or None, "force_prefix": force_prefix, "selection": "r3"}
++
++
++def guard_run_dir(out_dir: str, lora: str, reuse_base_from: str | None = None, config: dict | None = None) -> list[str]:
+     """One results folder per adapter. geneval.run skips rows already written, so relaunching a run-id with a
+     DIFFERENT adapter would silently keep the old adapter's lora_* rows: refuse that. ``reuse_base_from`` (a sibling
+     results folder) copies its base_* folders (base and noise floor) so a new candidate pays only for its LoRA side;
+@@ -176,6 +297,12 @@
+         sources = [d for d in sorted(src.glob("base_*")) if d.is_dir()] if src.is_dir() else []
+         if not sources:
+             raise FileNotFoundError(f"--reuse-base-from: {reuse_base_from} is missing or holds no base_* folders")
++        if config is not None:  # r3: never pair base rows chosen or capped differently
++            f = src / "run_config.json"
++            theirs = json.loads(f.read_text()) if f.exists() else {"selection": "r2"}
++            diff = {k: (theirs.get(k), config.get(k)) for k in SELECTION_KEYS if theirs.get(k) != config.get(k)}
++            if diff:
++                raise RuntimeError(f"--reuse-base-from {reuse_base_from}: selection differs {diff}; run base again")
+     out = Path(out_dir)
+     out.mkdir(parents=True, exist_ok=True)
+     marker = out / "adapter.txt"
+@@ -183,6 +310,11 @@
+         raise RuntimeError(f"{out_dir} holds results for adapter {marker.read_text().strip()!r}, not {lora!r}; "
+                            "use a new --run-id")
+     marker.write_text(lora + "\n")
++    if config is not None:
++        cf = out / "run_config.json"
++        if cf.exists() and json.loads(cf.read_text()) != config:
++            raise RuntimeError(f"{out_dir} was run with {cf.read_text()}, not {config}; use a new --run-id")
++        cf.write_text(json.dumps(config, indent=1))
+     copied = []
+     for d in sources:
+         if not (out / d.name).exists():
+@@ -194,16 +326,18 @@
+ def run_all(server_url: str, out_dir: str, efforts: list[str], tier: str, *, seeds: int = 3,
+             noise_floor: bool = False, benches: list[str] | None = None, limit: int | None = None,
+             concurrency: int = 256, python: str = sys.executable, env: dict | None = None, cwd: str | None = None,
+-            on_stage=None, require_decision: bool = True) -> dict:
++            on_stage=None, require_decision: bool = True, on_start=None, **opts) -> dict:
+     """Everything after the server is up: run, compare, decision. Writes <out_dir>/runner.json with per-stage wall
+     times and return codes. A failing run stage stops the job (raise); geneval.run resumes on relaunch.
+     If geneval.decision is missing (ImportError/No module), ``require_decision=False`` records it and carries on."""
+     Path(out_dir).mkdir(parents=True, exist_ok=True)
+     log = {"server_url": server_url, "efforts": efforts, "tier": tier, "seeds": seeds, "noise_floor": noise_floor,
+-           "benches": benches, "limit": limit, "stages": []}
++           "benches": benches, "limit": limit, **opts, "stages": []}
+     for name, argv in harness_commands(server_url, out_dir, efforts, tier, seeds=seeds, noise_floor=noise_floor,
+-                                       benches=benches, limit=limit, concurrency=concurrency, python=python):
++                                       benches=benches, limit=limit, concurrency=concurrency, python=python, **opts):
+         print(f"[runner] {name}: {shlex.join(argv)}", flush=True)
++        if on_start:
++            on_start(name)
+         t0 = time.time()
+         p = subprocess.run(argv, env=env, cwd=cwd, capture_output=(name == "decision"), text=True)
+         stage = {"stage": name, "argv": argv, "rc": p.returncode, "wall_s": round(time.time() - t0, 1)}
+@@ -308,8 +442,15 @@
+     # Inside the container this file sits at /root, where HERE.parents[2] does not exist (same guard as
+     # inek3/modal/ecg_pipeline.py:25); the mounts were resolved on the launching machine.
+     if _LOCAL:
+-        _HALO_LOCAL = Path(os.environ.get("HALO_DIR", HERE.parents[2] / "team-repos" / "halo-private"))
+-        _GS_LOCAL = Path(os.environ.get("GLIMMER_SERVING_DIR", HERE.parent / "r2-serving")) / "glimmer_serving.py"
++        # r3: resolved by geneval/_paths.py ($HALO_DIR / $GLIMMER_SERVING_DIR first, then the nearest ancestor),
++        # so the runner launches from any copy (r2 hard-coded parents[2]; Alp set both variables by hand).
++        sys.path.insert(0, str(HERE))
++        from geneval._paths import halo_dir as _hd, serving_dir as _sd
++
++        _h, _s = _hd(HERE), _sd(HERE)
++        if _h is None or _s is None:
++            raise FileNotFoundError(f"set HALO_DIR (found {_h}) and GLIMMER_SERVING_DIR (found {_s}) before modal run")
++        _HALO_LOCAL, _GS_LOCAL = _h, _s / "glimmer_serving.py"
+     else:
+         _HALO_LOCAL, _GS_LOCAL = Path(HALO_DIR), Path(APP_DIR) / "glimmer_serving.py"
+ 
+@@ -317,11 +458,15 @@
+     volume = modal.Volume.from_name("halo-runs", create_if_missing=True, version=2)
+ 
+     image = (
+-        modal.Image.from_registry(HALO_VLLM_IMAGE)
++        modal.Image.from_registry(image_ref(os.environ.get("GENEVAL_IMAGE_DIGEST", "")))
+         .entrypoint([])  # drop the NGC entrypoint script (modal.md:356-358)
++        # r3, Alp's launch fixes 2-3 (runner-launch-fixes.patch), taken: the image has python3 but no `python`, and
++        # its system pip refuses to install without --break-system-packages (PEP 668). The symlink only acts when
++        # `python` is missing. The flag is required on the system install (Modal client) and harmless on --target.
++        .run_commands(PYTHON_SYMLINK_CMD)
+         # Modal's own client inside the image, or Modal's startup fails on grpclib (modal.md:323-339).
+-        .run_commands(f"python3 -m pip install --no-cache-dir 'modal=={modal.__version__}'")
+-        .run_commands(f"python3 -m pip install --no-cache-dir --target {HARNESS_SITE} "
++        .run_commands(f"python3 -m pip install --no-cache-dir {PIP_FLAGS} 'modal=={modal.__version__}'")
++        .run_commands(f"python3 -m pip install --no-cache-dir {PIP_FLAGS} --target {HARNESS_SITE} "
+                       + " ".join(shlex.quote(p) for p in HARNESS_PINS))
+         # No PYTHONPATH here: the image's own must stay, so Halo's vLLM patches load (modal.md:337-339).
+         .env({"VLLM_SERVER_DEV_MODE": "0", "HF_HOME": HF_HOME, "HF_DATASETS_CACHE": f"{HF_HOME}/datasets",
+@@ -333,9 +478,14 @@
+         .add_local_file(_HALO_LOCAL / TEMPLATE_REL, f"{HALO_DIR}/{TEMPLATE_REL}")
+     )
+ 
++    _STAGE = {"name": "startup", "out_dir": ""}
++
+     def _committer(stop: threading.Event, every_s: int = 600):
+         while not stop.wait(every_s):
+             try:
++                if _STAGE["out_dir"]:  # r3: leave a timeline behind (see progress_snapshot)
++                    Path(_STAGE["out_dir"], "heartbeat.json").write_text(
++                        json.dumps(progress_snapshot(_STAGE["out_dir"], _STAGE["name"]), indent=1))
+                 volume.commit()
+             except Exception as e:  # a failed periodic commit must not kill the run; the final one is checked
+                 print(f"[runner] periodic commit failed: {e!r}", flush=True)
+@@ -343,7 +493,9 @@
+     @app.function(image=image, gpu="B200", volumes={MOUNT: volume}, timeout=24 * 3600, cpu=8, memory=65536)
+     def geneval_job(lora: str, run_id: str, tier: str = "quick", efforts: str = "default,low",
+                     noise_floor: bool = False, benches: str = "", limit: int = 0, seeds: int = 3,
+-                    max_num_seqs: int = 256, extra_vllm_args: str = "", reuse_base_from: str = "") -> dict:
++                    max_num_seqs: int = 256, extra_vllm_args: str = "", reuse_base_from: str = "",
++                    limit_seed: int = 0, scales: str = "", force_prefix: str = "none", runaway_cap: int = 0,
++                    raw_on_runaway: bool = False, ids_from: str = "") -> dict:
+         sys.path.insert(0, APP_DIR)
+         from geneval.serving import geneval_serve_argv  # stdlib-only import chain (glimmer_serving)
+ 
+@@ -352,12 +504,30 @@
+         if lora.startswith("/") and not Path(lora, "adapter_config.json").exists():
+             raise FileNotFoundError(f"no adapter_config.json under {lora} on the Volume")
+         out_dir = f"{RESULTS_ROOT}/{run_id}"
+-        copied = guard_run_dir(out_dir, lora, f"{RESULTS_ROOT}/{reuse_base_from}" if reuse_base_from else None)
++        copied = guard_run_dir(out_dir, lora, f"{RESULTS_ROOT}/{reuse_base_from}" if reuse_base_from else None,
++                               config=selection_config(tier, limit or None, limit_seed, runaway_cap, force_prefix,
++                                                       ids_from))
+         if copied:
+             print(f"[runner] reused base results from {reuse_base_from}: {copied}", flush=True)
+         argv = geneval_serve_argv(HALO_DIR, lora, port=PORT, max_num_seqs=max_num_seqs,
+                                   extra=["--host", "127.0.0.1", *shlex.split(extra_vllm_args)])
++        # r3: scaled copies of the adapter served beside it (geneval.scale_adapter; lora_alpha x s)
++        extra = []
++        if scales:
++            from geneval.scale_adapter import scale_adapter
++
++            src = Path(lora) if lora.startswith("/") else None
++            if src is None:
++                raise ValueError("--scales needs the adapter on the Volume (an absolute /mnt/halo path)")
++            for (name, tag), x in zip(scaled_names([float(v) for v in scales.split(",")]), scales.split(",")):
++                dst = Path(out_dir, "adapters", tag)
++                if not dst.exists():
++                    dst.parent.mkdir(parents=True, exist_ok=True)
++                    scale_adapter(src, dst, float(x))
++                extra.append((name, str(dst)))
++            argv = with_extra_loras(argv, extra)
+         Path(out_dir, "serve_argv.json").write_text(json.dumps(argv, indent=1))
++        _STAGE["out_dir"] = out_dir
+         subprocess.run(["nvidia-smi", "--query-gpu=name,memory.total", "--format=csv"], check=False)
+         print("[runner] " + shlex.join(argv), flush=True)
+         t0 = time.time()
+@@ -366,11 +536,14 @@
+         threading.Thread(target=_committer, args=(stop,), daemon=True).start()
+         try:
+             waited = wait_for_server(SERVER_URL, proc)
+-            served = check_models(SERVER_URL)
++            served = check_models(SERVER_URL, required=(*SERVED, *(n for n, _ in extra)))
+             print(f"[runner] vLLM up after {waited:.0f} s, serving {served}", flush=True)
+             log = run_all(SERVER_URL, out_dir, efforts.split(","), tier, seeds=seeds, noise_floor=noise_floor,
+                           benches=[b for b in benches.split(",") if b], limit=limit or None,
+-                          python="python3", env=harness_env(), on_stage=lambda s: volume.commit())
++                          python="python3", env=harness_env(), on_stage=lambda s: volume.commit(),
++                          on_start=lambda n: _STAGE.update(name=n), limit_seed=limit_seed,
++                          extra_models=[n for n, _ in extra], force_prefix=force_prefix, runaway_cap=runaway_cap,
++                          raw_on_runaway=raw_on_runaway, ids_from=ids_from)
+             log["startup_s"] = round(waited, 1)
+             log["total_s"] = round(time.time() - t0, 1)
+             Path(out_dir, "runner.json").write_text(json.dumps(log, indent=2))
+@@ -430,9 +603,14 @@
+     @app.local_entrypoint()
+     def main(lora: str, tier: str = "quick", efforts: str = "default,low", noise_floor: bool = False,
+              benches: str = "", run_id: str = "", gpu: str = "B200", limit: int = 0, seeds: int = 3,
+-             max_num_seqs: int = 256, hf_secret: str = "", extra_vllm_args: str = "", reuse_base_from: str = ""):
++             max_num_seqs: int = 256, hf_secret: str = "", extra_vllm_args: str = "", reuse_base_from: str = "",
++             limit_seed: int = 0, scales: str = "", force_prefix: str = "none", runaway_cap: int = 0,
++             raw_on_runaway: bool = False, ids_from: str = ""):
+         for e in efforts.split(","):
+             leg_args(e)  # fail before any GPU starts
++        harness_commands("x", "x", efforts.split(","), tier, force_prefix=force_prefix)  # validates force_prefix
++        if scales:
++            scaled_names([float(v) for v in scales.split(",")])
+         run_id = run_id or time.strftime("%Y%m%d-%H%M%S") + f"-{tier}"
+         print(format_estimate(estimate(tier, efforts.split(","), seeds=seeds, noise_floor=noise_floor,
+                                        benches=[b for b in benches.split(",") if b] or None)))
+@@ -440,11 +618,29 @@
+         if hf_secret:  # optional: Glimmer is not gated (agent-docs/models/muse-glimmer.md:3); a private adapter is
+             opts["secrets"] = [modal.Secret.from_name(hf_secret, required_keys=["HF_TOKEN"])]
+         log = geneval_job.with_options(**opts).remote(lora, run_id, tier, efforts, noise_floor, benches, limit, seeds,
+-                                                      max_num_seqs, extra_vllm_args, reuse_base_from)
++                                                      max_num_seqs, extra_vllm_args, reuse_base_from, limit_seed,
++                                                      scales, force_prefix, runaway_cap, raw_on_runaway,
++                                                      ids_from)
+         print(json.dumps({k: v for k, v in log.items() if k != "stages"}, indent=1))
+         for s in log["stages"]:
+             print(f"  {s['stage']}: rc {s['rc']}, {s['wall_s']} s")
+         print(f"modal volume get halo-runs /geneval/{run_id} ./geneval-{run_id}")
++
++
++if modal is not None:
++    @app.function(image=image, cpu=2, memory=8192, timeout=900)
++    def smoke() -> None:
++        """r3, Alp's launch fix 4 (taken as is): a CPU-only check of the image before any GPU run: python, the
++        Modal client, the harness packages, the template, vLLM. `modal run modal_geneval.py::smoke` (cents)."""
++        script = (
++            "set -x; which python python3 vllm; python --version; "
++            "python3 -c 'import modal, grpclib; print(\"modal\", modal.__version__)'; "
++            f"PYTHONPATH={HARNESS_SITE}:{APP_DIR} GLIMMER_SERVING_DIR={APP_DIR} python3 -c "
++            "'import datasets, httpx, pyarrow, math_verify, nltk, langdetect; import geneval.serving, geneval.run, "
++            "geneval.decision, geneval.compare, geneval.forced; print(\"harness ok\")'; "
++            f"ls {HALO_DIR}/jinja-templates/muse-glimmer/; python3 -c 'import vllm; print(\"vllm\", vllm.__version__)'"
++        )
++        subprocess.run(["bash", "-c", script], check=False)
+ 
+ 
+ def _cli(argv=None):
+diff -ruN -x __pycache__ -x e2e-stub-results -x .pytest_cache a/stub_geneval.py b/stub_geneval.py
+--- a/stub_geneval.py	2026-12-08 13:36:51
++++ b/stub_geneval.py	2026-12-08 21:30:11
+@@ -32,7 +32,8 @@
+ from pathlib import Path
+ 
+ HERE = Path(__file__).resolve().parent
+-sys.path.insert(0, str(HERE.parent / "r2-serving"))
++sys.path.insert(0, str(HERE)); from geneval._paths import serving_dir  # noqa: E402
++sys.path.insert(0, str(serving_dir(HERE)))  # r3: any copy depth
+ import glimmer_serving as gs  # noqa: E402
+ import stub_server  # noqa: E402
+ 
+diff -ruN -x __pycache__ -x e2e-stub-results -x .pytest_cache a/tests/test_modal_runner.py b/tests/test_modal_runner.py
+--- a/tests/test_modal_runner.py	2026-12-08 13:56:32
++++ b/tests/test_modal_runner.py	2026-12-08 21:30:11
+@@ -21,7 +21,9 @@
+ sys.path.insert(0, str(HERE))
+ import modal_geneval as mg  # noqa: E402
+ 
+-R2S = HERE.parent / "r2-serving"
++from geneval._paths import serving_dir  # noqa: E402
++
++R2S = serving_dir(HERE)  # r3: was HERE.parent / "r2-serving" (breaks in any other copy)
+ 
+ 
+ def _free_port():
+diff -ruN -x __pycache__ -x e2e-stub-results -x .pytest_cache a/tests/test_r2.py b/tests/test_r2.py
+--- a/tests/test_r2.py	2026-12-08 13:30:13
++++ b/tests/test_r2.py	2026-12-08 21:54:45
+@@ -8,8 +8,10 @@
+ from geneval import decision, run
+ from geneval.serving import general_request, gs
+ 
+-ROOT = Path(__file__).resolve().parents[4]  # /Users/.../halo-competition
+-HALO_TEMPLATE = ROOT / "team-repos/halo-private/jinja-templates/muse-glimmer/muse-glimmer-reasoning-effort.jinja"
++from geneval._paths import TEMPLATE_REL, halo_dir  # noqa: E402
++
++_H = halo_dir(Path(__file__).parent)  # r3: was parents[4]/team-repos/halo-private; None -> the test skips
++HALO_TEMPLATE = (_H if _H is not None else Path("/nonexistent-halo")) / TEMPLATE_REL
+ HUB_TEMPLATE = Path("/private/tmp/claude-501/s/393081859589/scratchpad/dl-glimmer-cfg/chat_template.jinja")
+ MSG = [{"role": "user", "content": "What is 2+2?"}]
+ 
+diff -ruN -x __pycache__ -x e2e-stub-results -x .pytest_cache a/tests/test_r3.py b/tests/test_r3.py
+--- a/tests/test_r3.py	1970-01-01 02:00:00
++++ b/tests/test_r3.py	2026-12-08 22:08:14
+@@ -0,0 +1,624 @@
++"""r3 (agent R) checks, CPU only, no Modal, no GPU:
++
++  paths          the harness finds glimmer_serving and the Halo template from any copy (research or pushed layout)
++  limit          stratified, deterministic --limit (synthetic strata + the real cached MMLU / MMLU-Pro / MATH / BFCL)
++  runaway        length/timeout rows score 0 (scorer bugfix), long finished rows are only flagged, the 2026-12-08
++                 probe's IFEval row 3540 is caught, the decision lists runaways and dropped items, margins unchanged
++  client         a timeout is recorded once (not retried, not an error row); raw ids kept for runaway rows
++  forced         agent F's forced-prefix / routing probe: request bodies, header ids against the real tokenizer, parsing
++  runner         Alp's launch fixes, the image pin, several adapters, forced legs, heartbeat, the Modal app objects
++
++    cd research/deep/r3/rerun/geneval-v3
++    HF_HOME=<scratchpad>/dl-r2-geneval-hf HF_HUB_OFFLINE=1 GENEVAL_NET=1 python -I -m pytest -q tests/test_r3.py
++"""
++
++from __future__ import annotations
++
++import asyncio
++import json
++import os
++import sys
++from argparse import Namespace
++from pathlib import Path
++
++import pytest
++
++HERE = Path(__file__).resolve().parents[1]
++sys.path.insert(0, str(HERE))
++
++from geneval import _paths, decision, forced, run  # noqa: E402
++from geneval.compare import load_tag  # noqa: E402
++from geneval.config import BENCHES  # noqa: E402
++from geneval.data import Item, LIMIT_STRATA, limit_items  # noqa: E402
++from geneval.scorers import RUNAWAY_TOKENS, apply_runaway_rule, score  # noqa: E402
++from geneval.stats import CATEGORY_MARGIN_PT  # noqa: E402
++
++ROOT = _paths.project_root(HERE)
++PROBE = ROOT / "research/deep/r3/data/geneval-probe" if ROOT else None
++TOK_JSON = Path.home() / "Developer/halo-competition-backup/r2-data/dl-r2-glimmer-tok/tokenizer.json"
++NET = os.environ.get("GENEVAL_NET") == "1"
++
++
++# ---- paths -----------------------------------------------------------------------------------------------------
++def test_paths_find_serving_and_halo_from_this_copy():
++    assert _paths.serving_dir(HERE) is not None
++    assert (_paths.serving_dir(HERE) / "glimmer_serving.py").exists()
++    h = _paths.halo_dir(HERE, environ={})
++    assert h is not None and (h / _paths.TEMPLATE_REL).exists()
++
++
++def test_paths_pushed_layout_and_env_override(tmp_path):
++    # halo-private ege/research layout: <repo>/jinja-templates/..., <repo>/inek3/ege/general-eval/geneval/,
++    # <repo>/inek3/ege/research/serving-code/glimmer_serving.py
++    repo = tmp_path / "halo-private"
++    (repo / "jinja-templates/muse-glimmer").mkdir(parents=True)
++    (repo / _paths.TEMPLATE_REL).write_text("{{ x }}")
++    pkg = repo / "inek3/ege/general-eval/geneval"
++    pkg.mkdir(parents=True)
++    sc = repo / "inek3/ege/research/serving-code"
++    sc.mkdir(parents=True)
++    (sc / "glimmer_serving.py").write_text("")
++    assert _paths.halo_dir(pkg, environ={}) == repo
++    assert _paths.serving_dir(pkg, environ={}) == sc
++    other = tmp_path / "elsewhere"
++    other.mkdir()
++    (other / "glimmer_serving.py").write_text("")
++    assert _paths.serving_dir(pkg, environ={"GLIMMER_SERVING_DIR": str(other)}) == other
++    assert _paths.serving_dir(pkg, environ={"GLIMMER_SERVING_DIR": str(tmp_path / "missing")}) is None
++    assert _paths.halo_dir(tmp_path / "nowhere", environ={}) is None
++
++
++# ---- stratified --limit ------------------------------------------------------------------------------------------
++def _items(bench, strata: dict[str, int], key="subject", extra=None):
++    out = []
++    for s, n in strata.items():
++        for i in range(n):
++            meta = {key: s, **(extra(i) if extra else {})}
++            out.append(Item(bench, f"{s}-{i}", [], None, meta=meta))
++    return out
++
++
++def test_limit_spreads_over_strata_not_the_first_one():
++    # the probe's failure: items grouped by stratum in sorted order, items[:20] = one stratum
++    mmlu = _items("mmlu", {f"subj{k:02d}": 5 for k in range(57)})
++    got = limit_items(mmlu, 20, "mmlu")
++    assert len(got) == 20 and len({it.meta["subject"] for it in got}) == 20
++    # with fewer slots than strata the strata are hash-ordered, not alphabetical
++    assert sorted(it.meta["subject"] for it in got) != [f"subj{k:02d}" for k in range(20)]
++    pro = _items("mmlu_pro", {f"cat{k}": 30 for k in range(14)}, key="category")
++    got = limit_items(pro, 20, "mmlu_pro")
++    counts = {}
++    for it in got:
++        counts[it.meta["category"]] = counts.get(it.meta["category"], 0) + 1
++    assert len(counts) == 14 and max(counts.values()) - min(counts.values()) <= 1
++    bfcl = _items("bfcl", {c: 50 for c in BENCHES["bfcl"].extra["categories"]}, key="category")
++    got = limit_items(bfcl, 20, "bfcl")
++    counts = {}
++    for it in got:
++        counts[it.meta["category"]] = counts.get(it.meta["category"], 0) + 1
++    assert len(counts) == 8 and sorted(counts.values()) == [2, 2, 2, 2, 3, 3, 3, 3]
++
++
++def test_limit_math_cycles_levels_inside_subjects():
++    math = _items("math500", {f"s{k}": 25 for k in range(7)}, extra=lambda i: {"level": i % 5 + 1})
++    got = limit_items(math, 35, "math500")
++    assert LIMIT_STRATA["math500"] == ("subject", "level")
++    by_subject: dict[str, set] = {}
++    for it in got:
++        by_subject.setdefault(it.meta["subject"], set()).add(it.meta["level"])
++    assert len(by_subject) == 7 and all(len(v) == 5 for v in by_subject.values())  # 5 per subject, 5 levels
++
++
++def test_limit_is_deterministic_and_seed_selects_a_slice():
++    pro = _items("mmlu_pro", {f"cat{k}": 30 for k in range(14)}, key="category")
++    a = [it.id for it in limit_items(pro, 20, "mmlu_pro")]
++    b = [it.id for it in limit_items(list(reversed(pro)), 20, "mmlu_pro")]
++    assert a == b  # the input order does not matter
++    c = [it.id for it in limit_items(pro, 20, "mmlu_pro", limit_seed=1)]
++    assert set(a) != set(c)
++    assert limit_items(pro, 0, "mmlu_pro") == pro and len(limit_items(pro, 10_000, "mmlu_pro")) == len(pro)
++    gsm = _items("gsm8k", {"all": 40})
++    assert len(limit_items(gsm, 7, "gsm8k")) == 7  # unstratified bench: hash order
++
++
++def test_run_limit_same_items_for_base_lora_and_noise_floor(tmp_path):
++    common = ["--bench", "gsm8k", "--limit", "5", "--limit-seed", "3", "--out", str(tmp_path), "--mock", "perfect"]
++    fake = _items("gsm8k", {"all": 40})
++    for it in fake:
++        it.gold = "1"
++    orig = run.load_items
++    run.load_items = lambda bench, tier: fake
++    try:
++        run.main(["--model", "base,lora", "--seeds", "2", "--tag-suffix", "_default", *common])
++        run.main(["--model", "base", "--seeds", "2", "--seed-offset", "2", "--tag", "base_s3_default", *common])
++    finally:
++        run.load_items = orig
++    ids = {}
++    for tag in ("base_default", "lora_default", "base_s3_default"):
++        rows = [json.loads(x) for x in (tmp_path / tag / "gsm8k.jsonl").open()]
++        ids[tag] = {r["id"] for r in rows}
++        assert all("t_done" in r for r in rows)
++    assert ids["base_default"] == ids["lora_default"] == ids["base_s3_default"] and len(ids["base_default"]) == 5
++    meta = json.loads((tmp_path / "base_default/meta.json").read_text())
++    assert meta["limit_seed"] == 3 and sum(meta["limit_selection"]["gsm8k"].values()) == 5
++
++
++@pytest.mark.skipif(not NET, reason="needs the cached datasets (GENEVAL_NET=1, HF_HOME)")
++@pytest.mark.parametrize("name,key,min_strata,r2_strata", [("mmlu", "subject", 20, 4), ("mmlu_pro", "category", 14, 1),
++                                                           ("math500", "subject", 7, None), ("bfcl", "category", 8, 1)])
++def test_limit_on_real_quick_subsets(name, key, min_strata, r2_strata):
++    from geneval.data import load_items
++
++    items = load_items(BENCHES[name], "quick")
++    got = limit_items(items, 20, name)
++    strata = {it.meta[key] for it in got}
++    assert len(got) == 20 and len(strata) == min(min_strata, 20)
++    if r2_strata is not None:  # what r2's --limit took (items[:20]): the probe's defect, reproduced on real data
++        assert len({it.meta[key] for it in items[:20]}) == r2_strata
++
++
++# ---- runaway rule (scorer bugfix) ---------------------------------------------------------------------------------
++def _ifeval_item():
++    return Item("ifeval", "x", [], {"instruction_id_list": ["punctuation:no_comma"], "kwargs": [{}],
++                                    "prompt": "Write without commas."})
++
++
++def test_length_scores_zero_and_keeps_raw():
++    it = _ifeval_item()
++    sc = score(BENCHES["ifeval"], it, {"content": "no commas here", "finish_reason": "length",
++                                       "completion_tokens": 65413})
++    assert sc["score"] == 0.0 and sc["score_raw"] == 1.0 and sc["zeroed"] == "length" and sc["runaway"]
++    sc = score(BENCHES["ifeval"], it, {"content": "", "finish_reason": "timeout", "completion_tokens": None})
++    assert sc["score"] == 0.0 and sc["runaway"] and sc["truncated"]
++    sc = score(BENCHES["ifeval"], it, {"content": "no commas here", "finish_reason": "stop",
++                                       "completion_tokens": RUNAWAY_TOKENS + 1})
++    assert sc["score"] == 1.0 and sc["runaway"] and "score_raw" not in sc  # flagged, not zeroed
++    sc = score(BENCHES["ifeval"], it, {"content": "no commas here", "finish_reason": "stop", "completion_tokens": 900})
++    assert sc["score"] == 1.0 and not sc["runaway"]
++
++
++def test_rule_is_idempotent_and_margins_frozen():
++    r = {"bench": "ifeval", "finish_reason": "length", "completion_tokens": 10, "score": 1.0}
++    apply_runaway_rule(r)
++    apply_runaway_rule(r)
++    assert r["score"] == 0.0 and r["score_raw"] == 1.0
++    assert CATEGORY_MARGIN_PT == {"instruction": 3.0, "knowledge": 2.0, "math": 2.0, "tool": 2.0, "vision": 2.0,
++                                  "multilingual": 3.0}
++    assert (decision.FLAG_TRUNC_PT, decision.FLAG_EMPTY_PT, decision.FLAG_LEAK, decision.FLAG_CALLS_REL) == \
++        (2.0, 1.0, 0.005, 0.10)
++
++
++@pytest.mark.skipif(PROBE is None or not (PROBE / "lora_default/ifeval.jsonl").exists(), reason="probe rows absent")
++def test_probe_row_3540_is_caught_and_decision_reports_it(tmp_path):
++    lora = load_tag(PROBE, "lora_default")
++    row = next(r for r in lora if r["bench"] == "ifeval" and r["id"] == "3540" and r["seed"] == 1)
++    assert row["completion_tokens"] == 65413 and row["score"] == 0.0 and row["score_raw"] == 1.0
++    ife = [r["score"] for r in lora if r["bench"] == "ifeval"]
++    assert len(ife) == 60 and abs(sum(ife) / 60 - (0.8667 - 1 / 60)) < 0.01  # 0.867 -> 0.850
++    d = decision.decide(PROBE, ["default"], "default")
++    flags = d["legs"]["default"]["flags"]
++    assert any(f.startswith("ifeval: runaway rows base 0, LoRA 1") for f in flags)
++    assert any(f.startswith("bfcl: 2 item(s) dropped") for f in flags)  # simple_53 (2 seeds), simple_54 (1 seed)
++    assert [(r["id"], r["seed"]) for r in d["legs"]["default"]["runaways"]["lora"]] == [("3540", 1)]
++    # 20 items per bench < summarize_category's 100-item floor: a --limit 20 probe gives NO DATA, by design
++    assert all(c["verdict"] == "NO DATA" for c in d["legs"]["default"]["categories"].values())
++    assert "runaway (lora) ifeval 3540 seed 1" in decision.to_markdown(d)
++
++
++# ---- client: timeouts and raw ids --------------------------------------------------------------------------------
++def _client(handler, **kw):
++    import httpx
++
++    from geneval.client import VLLMClient
++
++    c = VLLMClient("http://srv/v1", retries=3, **kw)
++    c.http = httpx.AsyncClient(transport=httpx.MockTransport(handler))
++    return c
++
++
++def test_timeout_is_recorded_once_not_retried():
++    import httpx
++
++    calls = []
++
++    def handler(req):
++        calls.append(req.url.path)
++        raise httpx.ReadTimeout("slow", request=req)
++
++    out = asyncio.run(_client(handler).complete({"model": "m", "messages": []}))
++    assert out["finish_reason"] == "timeout" and len(calls) == 1
++
++
++def test_raw_ids_kept_for_runaway_rows_only():
++    import httpx
++
++    seen = []
++
++    def handler(req):
++        body = json.loads(req.content)
++        seen.append(body)
++        n = 40000 if body["model"] == "loop" else 50
++        return httpx.Response(200, json={"choices": [{"message": {"content": "a"}, "finish_reason":
++                                                     "length" if n > 1000 else "stop", "token_ids": list(range(n))}],
++                                         "usage": {"prompt_tokens": 5, "completion_tokens": n}})
++
++    c = _client(handler, raw_on_runaway=True)
++    long = asyncio.run(c.complete({"model": "loop", "messages": []}))
++    short = asyncio.run(c.complete({"model": "ok", "messages": []}))
++    assert all(b["return_token_ids"] is True for b in seen)
++    assert long["raw_ids"]["n"] == 40000 and len(long["raw_ids"]["tail"]) == 2000 and long["raw_ids"]["tail"][-1] == 39999
++    assert "raw_ids" not in short
++
++
++# ---- forced prefix / routing probe (agent F) ----------------------------------------------------------------------
++def test_forced_bodies_and_parse():
++    import httpx
++
++    sent = {}
++
++    def handler(req):
++        body = json.loads(req.content)
++        sent.setdefault(req.url.path, []).append(body)
++        if req.url.path == "/tokenize":
++            return httpx.Response(200, json={"tokens": [1, 2, 3] if "messages" in body else [9], "count": 3,
++                                             "max_model_len": 65536})
++        text = "2+3 is 5.<|eom|><|start|>assistant to=user<|message|>The sum is \\boxed{5}.<|eot|>"
++        return httpx.Response(200, json={"choices": [{"text": text, "finish_reason": "stop"}],
++                                         "usage": {"prompt_tokens": 6, "completion_tokens": 20}})
++
++    item = Item("gsm8k", "7", [{"role": "user", "content": "2+3?"}], "5")
++    c = _client(handler)
++    out = asyncio.run(c.forced("ecg-lora", item, "self", effort="default", seed=11, sampling="jury",
++                               max_tokens=None, max_model_len=65536))
++    tok = sent["/tokenize"][0]
++    assert "chat_template_kwargs" not in tok and tok["add_generation_prompt"] is True  # default leg: no effort sent
++    comp = sent["/v1/completions"][0]
++    assert comp["prompt"] == [1, 2, 3, 328, 19669, 200023] and comp["skip_special_tokens"] is False
++    assert comp["max_tokens"] == 65536 - 6  # never vLLM's completions default of 16
++    assert comp["temperature"] == 1.0 and comp["top_p"] == 0.95 and comp["top_k"] == 64 and comp["seed"] == 11
++    assert comp["stop_token_ids"] == [200001, 200008]
++    assert out["content"] == "The sum is \\boxed{5}." and out["reasoning"] == "2+3 is 5." and out["recipients"] == ["user"]
++    assert score(BENCHES["gsm8k"], item, out)["score"] == 1.0
++    # low leg: the effort reaches the template through chat_template_kwargs; tokenize is cached per (item, effort)
++    asyncio.run(c.forced("ecg-lora", item, "user_direct", effort="low", seed=11, sampling="recommended",
++                         max_tokens=16384, max_model_len=65536))
++    assert sent["/tokenize"][1]["chat_template_kwargs"] == {"reasoning_effort": "low"}
++    assert sent["/tokenize"][2] == {"model": "ecg-lora", "prompt": "\\boxed{", "add_special_tokens": False}
++    assert sent["/v1/completions"][1]["prompt"][-4:] == [328, 76976, 200023, 9]
++    assert sent["/v1/completions"][1]["max_tokens"] == 16384
++
++
++def test_route_probs_count_bpe_merged_tool_pieces():
++    """Review 17 B1: tool names BPE-merge with "=" ("=get" 61320, "=find" 112202, "=list" 104084, "=default"
++    183168). Every "=..." piece other than =self/=user is a tool route; nothing tool-like may fall into p_other."""
++    import math
++
++    top = {"=self": math.log(0.40), "=user": math.log(0.20), "=get": math.log(0.15), "=find": math.log(0.10),
++           "=list": math.log(0.05), "=default": math.log(0.04), "=": math.log(0.01), " hello": math.log(0.03)}
++    p = forced.route_probs({"logprobs": {"top_logprobs": [top]}})
++    assert abs(p["p_self"] - 0.40) < 1e-9 and abs(p["p_user"] - 0.20) < 1e-9
++    assert abs(p["p_tool"] - 0.35) < 1e-9 and abs(p["p_other"] - 0.05) < 1e-9
++    assert p["top5"] == [["=self", 0.4], ["=user", 0.2], ["=get", 0.15], ["=find", 0.1], ["=list", 0.05]]
++    assert [forced.route_class(x) for x in ("=self", "=user", "=get_weather", "self", "to")] == \
++        ["self", "user", "tool", None, None]
++    body = forced.completion_body("m", [1], "route", seed=1, sampling="jury", max_tokens=None, max_model_len=10)
++    assert body["max_tokens"] == 1 and body["logprobs"] == 20 and "return_tokens_as_token_ids" not in body
++    assert (body["temperature"], body["top_p"], body["top_k"]) == (0.0, 1.0, -1)  # greedy, unfiltered
++    body = forced.completion_body("m", [1], "route", seed=1, sampling="recommended", max_tokens=None,
++                                  max_model_len=10)
++    assert (body["temperature"], body["top_p"], body["top_k"]) == (0.0, 1.0, -1)
++
++
++def test_forced_refuses_images_and_parses_tool_calls():
++    img = Item("chartqa", "1", [{"role": "user", "content": [{"type": "image_url", "image_url": {"url": "x"}},
++                                                             {"type": "text", "text": "?"}]}], ["1"])
++    with pytest.raises(ValueError):
++        forced.tokenize_body("m", img, "default")
++    text = ("Need the tool.<|eom|><|start|>assistant to=calc_density<|message|><atem:function_calls>\n"
++            "<atem:invoke name=\"calc_density\">\n<atem:parameter name=\"m\">6</atem:parameter>\n</atem:invoke>\n"
++            "</atem:function_calls><|eot|>")
++    out = forced.parse_continuation("self", text)
++    assert out["tool_calls"] and out["tool_calls"][0]["name"] == "calc_density" and out["content"] == ""
++
++
++@pytest.mark.skipif(not TOK_JSON.exists(), reason="offline Glimmer tokenizer absent")
++def test_header_ids_match_the_real_tokenizer():
++    tokenizers = pytest.importorskip("tokenizers")
++    tok = tokenizers.Tokenizer.from_file(str(TOK_JSON))
++    for mode, text in forced.HEADER_TEXT.items():
++        assert tok.encode(text, add_special_tokens=False).ids == forced.HEADER_IDS[mode], mode
++    for name, i in forced.ROUTE_IDS.items():
++        assert tok.decode([i], skip_special_tokens=False) == {"self": "=self", "user": "=user", "tool": "="}[name]
++
++
++def test_run_forced_mode_with_mock(tmp_path):
++    fake = [Item("gsm8k", f"g{i}", [{"role": "user", "content": "q"}], "1") for i in range(4)]
++    orig = run.load_items
++    run.load_items = lambda bench, tier: fake
++    try:
++        run.main(["--model", "base,lora", "--seeds", "1", "--bench", "gsm8k", "--out", str(tmp_path), "--mock",
++                  "perfect", "--force-prefix", "route", "--tag-suffix", "_default_froute"])
++    finally:
++        run.load_items = orig
++    rows = [json.loads(x) for x in (tmp_path / "lora_default_froute/gsm8k.jsonl").open()]
++    assert all(r["score"] is None and r["p_self"] == 0.9 for r in rows)
++    assert load_tag(tmp_path, "lora_default_froute")  # loads; pair_rows skips score None
++
++
++# ---- runner -------------------------------------------------------------------------------------------------------
++import modal_geneval as mg  # noqa: E402
++
++
++def test_image_pin_and_alp_fixes():
++    assert mg.HALO_VLLM_IMAGE.endswith(":vllm-0.32.0-1.3.0")  # the release pin, not Alp's floating tag
++    assert mg.image_ref() == mg.HALO_VLLM_IMAGE
++    assert mg.image_ref("1") == mg.HALO_VLLM_IMAGE + "@" + mg.HALO_VLLM_DIGEST
++    with pytest.raises(ValueError):
++        mg.image_ref("sha256:short")
++    assert mg.PIP_FLAGS == "--break-system-packages"
++    assert mg.PYTHON_SYMLINK_CMD.startswith("command -v python >/dev/null 2>&1 ||")
++
++
++def test_symlink_command_only_acts_when_python_is_missing(tmp_path):
++    import shutil
++    import subprocess
++
++    bindir = tmp_path / "bin"
++    bindir.mkdir()
++    os.symlink(shutil.which("python3") or sys.executable, bindir / "python3")
++    cmd = mg.PYTHON_SYMLINK_CMD.replace("/usr/local/bin/python", str(bindir / "python"))
++    env = {"PATH": f"{bindir}:/bin:/usr/bin".replace(":/usr/bin", "")}  # no system python on PATH
++    env["PATH"] = str(bindir) + ":/bin"
++    subprocess.run(["/bin/bash", "-c", cmd], env=env, check=True)
++    assert (bindir / "python").is_symlink()
++    subprocess.run(["/bin/bash", "-c", cmd], env=env, check=True)  # second run: no-op, no error
++
++
++def test_extra_loras_and_scales():
++    argv = ["vllm", "serve", "m", "--enable-lora", "--max-lora-rank", "64", "--max-loras", "1", "--lora-modules",
++            "ecg-lora=/a", "--host", "127.0.0.1"]
++    names = mg.scaled_names([0.5, 0.75])
++    assert names == [("ecg-lora-s050", "s050"), ("ecg-lora-s075", "s075")]
++    out = mg.with_extra_loras(argv, [(n, f"/r/{t}") for n, t in names])
++    i = out.index("--lora-modules")
++    assert out[i + 1:i + 4] == ["ecg-lora=/a", "ecg-lora-s050=/r/s050", "ecg-lora-s075=/r/s075"]
++    assert out[out.index("--max-loras") + 1] == "3" and out[-2:] == ["--host", "127.0.0.1"]
++    assert mg.with_extra_loras(argv, []) == argv
++    with pytest.raises(ValueError):
++        mg.scaled_names([2.0])
++
++
++def test_commands_extra_models_limit_seed_and_forced_legs():
++    cmds = mg.harness_commands("u", "/r", ["default"], "quick", limit=20, limit_seed=4, noise_floor=True,
++                               extra_models=["ecg-lora-s050"], runaway_cap=16384, raw_on_runaway=True, python="py")
++    names = [n for n, _ in cmds]
++    assert names == ["run base,lora,ecg-lora-s050 default", "run noise floor default", "compare default",
++                     "compare ecg-lora-s050 default", "compare noise floor default", "decision"]
++    for _, argv in cmds[:2]:  # every run gets the same selection
++        assert argv[argv.index("--limit-seed") + 1] == "4" and argv[argv.index("--runaway-cap") + 1] == "16384"
++        assert "--raw-on-runaway" in argv
++    cmp = cmds[3][1]
++    assert cmp[cmp.index("--b") + 1] == "ecg-lora-s050_default"
++    fself = mg.harness_commands("u", "/r", ["default", "low"], "quick", force_prefix="self", python="py")
++    assert [n for n, _ in fself] == ["run base,lora default", "run base,lora low", "compare default", "compare low"]
++    run0 = fself[0][1]
++    assert run0[run0.index("--tag-suffix") + 1] == "_default_fself" and "--force-prefix" in run0
++    assert fself[2][1][fself[2][1].index("--a") + 1] == "base_default_fself"
++    route = mg.harness_commands("u", "/r", ["default"], "quick", force_prefix="route", python="py")
++    assert [n for n, _ in route] == ["run base,lora default"]
++    with pytest.raises(ValueError):
++        mg.harness_commands("u", "/r", ["default"], "quick", force_prefix="bogus")
++
++
++def test_progress_snapshot(tmp_path):
++    (tmp_path / "lora_default").mkdir()
++    (tmp_path / "lora_default/bfcl.jsonl").write_text(json.dumps({"t_done": 100.5}) + "\n" +
++                                                      json.dumps({"t_done": 200.0}) + "\n")
++    snap = mg.progress_snapshot(str(tmp_path), "run base,lora default", now=lambda: 0)
++    assert snap["rows"] == {"lora_default/bfcl.jsonl": 2} and snap["newest_row_t_done"] == 200.0
++    assert snap["stage"] == "run base,lora default" and snap["time_utc"] == "1970-01-01T00:00:00Z"
++
++
++def test_modal_objects_build_without_contacting_modal():
++    modal = pytest.importorskip("modal")
++    import importlib
++
++    m = importlib.reload(mg)
++    assert m.modal is not None
++    for fn in ("geneval_job", "replay_job", "smoke", "main", "replay"):
++        assert hasattr(m, fn), fn
++    assert m._GS_LOCAL.exists() and (m._HALO_LOCAL / m.TEMPLATE_REL).exists()
++
++
++# ---- replay (agent F's request 6) ---------------------------------------------------------------------------------
++from geneval import replay as R  # noqa: E402
++
++
++def test_mcq_replay_prompt_matches_the_eval_format():
++    from geneval.data import mmlu_item
++
++    p = R.mcq_prompt("mcq_arc", "Mercury_1", "Which gas do plants take in?",
++                     {"text": ["Oxygen", "Carbon dioxide", "Helium", "Neon"], "label": ["A", "B", "C", "D"]})
++    ev = mmlu_item({"question": "Which gas do plants take in?", "choices": ["Oxygen", "Carbon dioxide", "Helium",
++                                                                          "Neon"], "answer": 1, "subject": "x"}, 0)
++    assert p.messages[0]["content"] == ev.messages[0]["content"]  # same header, letters and "Answer: X" line
++    assert R.mcq_stem(ev.messages[0]["content"]) == "Which gas do plants take in?"
++    assert R.mcq_prompt("mcq_obqa", "1", "", {"text": ["a", "b"]}) is None
++
++
++def test_stem_guard_drops_exact_eval_questions(monkeypatch):
++    from geneval.data import mmlu_item
++
++    ev = mmlu_item({"question": "Which gas do plants take in?", "choices": ["a", "b", "c", "d"], "answer": 1,
++                    "subject": "x"}, 0)
++    stems = R.eval_stem_index(("mmlu",), items_by_bench={"mmlu": [ev]})
++    assert stems == {"which gas do plants take in"}
++    rows = [R.mcq_prompt("mcq_arc", "dup", "Which gas do plants  take in?", {"text": ["x", "y"]}),
++            R.mcq_prompt("mcq_arc", "ok", "Why is the sky blue?", {"text": ["x", "y"]})]
++    monkeypatch.setitem(R.LOADERS, "mcq_arc", lambda src, offline, limit=None: iter(rows))
++    st = {}
++    got = R.select_prompts("mcq_arc", 2, 0, index=None, offline=True, stats=st, stems=stems)
++    assert [p.id for p in got] == ["ok"] and st["stem_matches"] == 1
++
++
++def test_keep_nocall_share():
++    tool = [{"type": "function", "function": {"name": "f", "parameters": {}}}]
++    ps = [R.Prompt("tool", str(i), [{"role": "user", "content": "q"}], tools=tool) for i in range(2000)]
++    resp = {"finish_reason": "stop", "content": "No tool needed: it is 4.", "tool_calls": [], "prompt_tokens": 10,
++            "completion_tokens": 10}
++    assert all(R.reject_reason(p, resp, 4608) == "tool_no_call" for p in ps[:50])  # r2 default unchanged
++    kept = [p for p in ps if R.reject_reason(p, resp, 4608, keep_nocall_share=0.2) is None]
++    assert 0.17 < len(kept) / len(ps) < 0.23
++    assert kept == [p for p in ps if R.reject_reason(p, resp, 4608, keep_nocall_share=0.2) is None]  # deterministic
++    row = R.build_row(kept[0], "high", {**resp, "reasoning": "think"}, "glimmer-base")
++    conv = json.loads(row["prompt"])
++    assert conv[-1]["content"] == resp["content"] and "tool_calls" not in conv[-1] and json.loads(row["tools"]) == tool
++    empty = {**resp, "content": ""}
++    assert R.reject_reason(ps[0], empty, 4608, keep_nocall_share=1.0) == "tool_no_call"
++
++
++def test_chat_route_probe_for_image_requests():
++    import math
++
++    body = forced.chat_route_body({"model": "ecg-lora", "messages": [], "max_tokens": 600, "seed": 1,
++                                   "temperature": 1.0, "top_p": 0.95, "top_k": 64})
++    assert body["max_tokens"] == 2 and body["top_logprobs"] == 20 and body["logprobs"] is True and body["seed"] == 1
++    assert (body["temperature"], body["top_p"], body["top_k"]) == (0.0, 1.0, -1)
++    assert "return_tokens_as_token_ids" not in body
++    rep = {"choices": [{"logprobs": {"content": [
++        {"token": " to", "logprob": -0.01, "top_logprobs": []},
++        {"token": "=user", "logprob": math.log(0.7),
++         "top_logprobs": [{"token": "=user", "logprob": math.log(0.7)},
++                          {"token": "=self", "logprob": math.log(0.15)},
++                          {"token": "=get", "logprob": math.log(0.1)}]}]}}]}
++    p = forced.chat_route_probs(rep)
++    assert p["route_ok"] and abs(p["p_user"] - 0.7) < 1e-9 and abs(p["p_self"] - 0.15) < 1e-9
++    assert abs(p["p_tool"] - 0.1) < 1e-9 and p["top5"][0] == ["=user", 0.7]
++    bad = {"choices": [{"logprobs": {"content": [{"token": "Hello"}, {"token": "x"}]}}]}
++    assert forced.chat_route_probs(bad) == {"route_ok": False, "first_token": "Hello"}
++
++
++def test_reuse_base_refuses_a_different_selection(tmp_path):
++    old = tmp_path / "pilot123-quick"  # an r2 run: no run_config.json, r2's --limit selection
++    (old / "base_default").mkdir(parents=True)
++    cfg = mg.selection_config("quick", 20, 0)
++    with pytest.raises(RuntimeError, match="selection differs"):
++        mg.guard_run_dir(str(tmp_path / "new"), "/a", str(old), config=cfg)
++    ok = tmp_path / "v3a"
++    mg.guard_run_dir(str(ok), "/a", config=cfg)
++    (ok / "base_default").mkdir()
++    assert mg.guard_run_dir(str(tmp_path / "v3b"), "/b", str(ok), config=cfg) == ["base_default"]
++    with pytest.raises(RuntimeError, match="selection differs"):  # another cap changes base scores
++        mg.guard_run_dir(str(tmp_path / "v3c"), "/b", str(ok), config=mg.selection_config("quick", 20, 0, 16384))
++    with pytest.raises(RuntimeError, match="was run with"):  # relaunch of a run-id with other options
++        mg.guard_run_dir(str(ok), "/a", config=mg.selection_config("quick", 20, 1))
++
++
++def _bfcl_density_item():
++    from geneval.data import bfcl_item
++
++    row = {"id": "simple_x", "question": [[{"role": "user", "content": "Density of 6 kg in 2 cubic metres?"}]],
++           "function": [{"name": "calculate_density", "description": "Density of a substance.",
++                         "parameters": {"type": "dict", "properties": {"mass": {"type": "integer"},
++                                                                       "volume": {"type": "integer"},
++                                                                       "unit": {"type": "string"}},
++                                        "required": ["mass", "volume"]}}]}
++    ans = {"id": "simple_x", "ground_truth": [{"calculate_density": {"mass": [6], "volume": [2],
++                                                                     "unit": ["kg/m³", ""]}}]}
++    return bfcl_item(row, ans, "simple")
++
++
++def test_forced_bfcl_call_is_scored_like_the_chat_path():
++    """A forced continuation's ATEM call (string-valued parameters) goes through score_bfcl's normal branch:
++    extract_calls coerces "6" to 6 by the schema, so a right call scores 1 and a prose answer 0."""
++    item = _bfcl_density_item()
++    text = ("The user wants density.<|eom|><|start|>assistant to=calculate_density<|message|><atem:function_calls>\n"
++            "<atem:invoke name=\"calculate_density\">\n<atem:parameter name=\"mass\">6</atem:parameter>\n"
++            "<atem:parameter name=\"volume\">2</atem:parameter>\n</atem:invoke>\n</atem:function_calls><|eot|>")
++    resp = forced.completion_to_response("self", {"choices": [{"text": text, "finish_reason": "stop"}],
++                                                  "usage": {"prompt_tokens": 9, "completion_tokens": 40}})
++    assert resp["tool_calls"] == [{"name": "calculate_density", "arguments": {"mass": "6", "volume": "2"}}]
++    sc = score(BENCHES["bfcl"], item, resp)
++    assert sc["score"] == 1.0 and sc["coerced"] >= 2 and not sc["atem_fallback"]
++    prose = forced.completion_to_response("user", {"choices": [{"text": "The density is 3 kg/m³.<|eot|>",
++                                                                "finish_reason": "stop"}], "usage": {}})
++    assert score(BENCHES["bfcl"], item, prose)["score"] == 0.0
++    wrong = forced.completion_to_response("self", {"choices": [{"text": text.replace(">6<", ">7<"),
++                                                                "finish_reason": "stop"}], "usage": {}})
++    assert score(BENCHES["bfcl"], item, wrong)["score"] == 0.0
++
++
++def test_ids_from_pairs_new_rows_with_an_old_folder(tmp_path):
++    old = tmp_path / "old/base_default"
++    old.mkdir(parents=True)
++    (old / "gsm8k.jsonl").write_text("".join(json.dumps({"id": i, "seed": 0}) + "\n" for i in ("g3", "g7", "gone")))
++    fake = [Item("gsm8k", f"g{i}", [{"role": "user", "content": "q"}], "1") for i in range(10)]
++    orig = run.load_items
++    run.load_items = lambda bench, tier: fake
++    try:
++        run.main(["--model", "lora", "--seeds", "1", "--bench", "gsm8k", "--out", str(tmp_path / "new"), "--mock",
++                  "perfect", "--ids-from", str(old), "--limit", "5"])
++    finally:
++        run.load_items = orig
++    rows = [json.loads(x) for x in (tmp_path / "new/lora/gsm8k.jsonl").open()]
++    assert sorted(r["id"] for r in rows) == ["g3", "g7"]  # --ids-from wins over --limit; unknown ids are ignored
++    meta = json.loads((tmp_path / "new/lora/meta.json").read_text())
++    assert meta["limit_selection"]["gsm8k"] == {"ids_from": 2, "wanted": 3}
++    cmds = mg.harness_commands("u", "/r", ["default"], "quick", limit=20, ids_from="/p/base_default", python="py",
++                               force_prefix="self")
++    assert "--ids-from" in cmds[0][1] and "--limit" not in cmds[0][1]
++    assert mg.selection_config("quick", 20, 3, ids_from="/p")["limit"] is None
++
++
++def test_connect_timeout_is_retried_not_scored():
++    import httpx
++
++    calls = []
++
++    def handler(req):
++        calls.append(1)
++        if len(calls) == 1:
++            raise httpx.ConnectTimeout("busy", request=req)
++        return httpx.Response(200, json={"choices": [{"message": {"content": "ok"}, "finish_reason": "stop"}],
++                                         "usage": {"prompt_tokens": 1, "completion_tokens": 1}})
++
++    import geneval.client as C
++
++    orig = C.asyncio.sleep
++
++    async def nosleep(_):
++        return None
++
++    C.asyncio.sleep = nosleep
++    try:
++        out = asyncio.run(_client(handler).complete({"model": "m", "messages": []}))
++    finally:
++        C.asyncio.sleep = orig
++    assert out["finish_reason"] == "stop" and len(calls) == 2
++
++
++def test_route_through_the_client_keeps_top5_and_sends_greedy():
++    import math
++
++    import httpx
++
++    sent = []
++
++    def handler(req):
++        body = json.loads(req.content)
++        sent.append((req.url.path, body))
++        if req.url.path == "/tokenize":
++            return httpx.Response(200, json={"tokens": [1, 2]})
++        top = {"=find": math.log(0.6), "=self": math.log(0.3), "=user": math.log(0.1)}
++        return httpx.Response(200, json={"choices": [{"text": "=find", "finish_reason": "length",
++                                                      "logprobs": {"top_logprobs": [top]}}],
++                                         "usage": {"prompt_tokens": 3, "completion_tokens": 1}})
++
++    item = Item("bfcl", "b1", [{"role": "user", "content": "find it"}], None)
++    out = asyncio.run(_client(handler).forced("glimmer-base", item, "route", effort="default", seed=3,
++                                              sampling="jury", max_tokens=None, max_model_len=65536))
++    comp = sent[-1][1]
++    assert comp["prompt"] == [1, 2, 328] and comp["temperature"] == 0.0 and comp["top_k"] == -1
++    assert abs(out["p_tool"] - 0.6) < 1e-9 and out["top5"][0] == ["=find", 0.6] and abs(out["p_other"]) < 1e-9
++    row = run._row(BENCHES["bfcl"], item, 0, "glimmer-base", out, {"score": None}, False)
++    assert row["top5"][0] == ["=find", 0.6] and row["p_tool"] == out["p_tool"]
+diff -ruN -x __pycache__ -x e2e-stub-results -x .pytest_cache a/tests/test_replay.py b/tests/test_replay.py
+--- a/tests/test_replay.py	2026-12-08 13:35:52
++++ b/tests/test_replay.py	2026-12-08 21:54:45
+@@ -24,11 +24,17 @@
+ 
+ from geneval import replay as R
+ 
+-ROOT = Path(__file__).resolve().parents[4]  # /Users/egemert/Developer/halo-competition
+-HALO = ROOT / "team-repos" / "halo-private"
++from geneval._paths import serving_dir  # noqa: E402
++
++# r3: was parents[4] (skipped silently in any other copy). Resolved from any layout; None -> the tests skip.
++from geneval._paths import halo_dir  # noqa: E402
++
++_H = halo_dir(Path(__file__).parent)
++_S = serving_dir(Path(__file__).parent)
++HALO = _H if _H is not None else Path("/nonexistent-halo")
+ TEMPLATE = HALO / "jinja-templates" / "muse-glimmer" / "muse-glimmer-reasoning-effort.jinja"
+-STUB_DIR = ROOT / "research" / "deep" / "r2-serving"
+-need_halo = pytest.mark.skipif(not TEMPLATE.exists(), reason="team-repos/halo-private not present")
++STUB_DIR = _S if _S is not None else Path("/nonexistent-r2-serving")
++need_halo = pytest.mark.skipif(not TEMPLATE.exists(), reason="Halo fork (template) not found")
+ 
+ 
+ def _cached(source: str) -> bool:

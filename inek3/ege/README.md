@@ -4,6 +4,8 @@ Branch `ege/research`, from `work@524a49a6`. Nothing in Alp's folders (`inek3/ec
 
 **Status in one line:** everything here was built and tested on CPU, against stub servers, or in Linux containers. **Nothing has run on a GPU, on Modal or on a real vLLM yet.**
 
+**Round 3 (8 Dec evening, branch `ege/round3`):** why the pilot forgets, ECG-side fixes, jury-rerun blockers and a review of FT-PIPELINE/TASKS: [`research/round3/README.md`](research/round3/README.md). Harness and demo fixes from it are applied on that branch.
+
 ## Ege's three deliverables
 
 | Folder | What | State |

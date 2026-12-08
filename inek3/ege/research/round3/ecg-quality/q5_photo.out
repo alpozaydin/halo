@@ -1,0 +1,18 @@
+== tuned, clean vs photo, per class (paired on the same 500 ECGs) ==
+  SR    pos=395 sens 0.952->0.942 McNemar b=7 c=3 p=0.344 | spec 0.295->0.295 p=1.000 | AUROC 0.712->0.710 diff 95% CI [-0.018,+0.014]
+  AFIB  pos= 30 sens 0.233->0.167 McNemar b=4 c=2 p=0.688 | spec 0.940->0.945 p=0.791 | AUROC 0.825->0.803 diff 95% CI [-0.050,+0.008]
+  STACH pos= 18 sens 0.111->0.222 McNemar b=0 c=2 p=0.500 | spec 0.992->0.979 p=0.031 | AUROC 0.953->0.945 diff 95% CI [-0.020,+0.004]
+  SBRAD pos= 17 sens 0.000->0.000 McNemar b=0 c=0 p=1.000 | spec 1.000->1.000 p=1.000 | AUROC 0.716->0.756 diff 95% CI [-0.019,+0.109]
+  NORM  pos=222 sens 0.815->0.842 McNemar b=3 c=9 p=0.146 | spec 0.824->0.788 p=0.031 | AUROC 0.900->0.904 diff 95% CI [-0.009,+0.017]
+  MI    pos=122 sens 0.459->0.451 McNemar b=11 c=10 p=1.000 | spec 0.878->0.886 p=0.701 | AUROC 0.808->0.801 diff 95% CI [-0.030,+0.017]
+  STTC  pos=127 sens 0.441->0.512 McNemar b=8 c=17 p=0.108 | spec 0.842->0.831 p=0.627 | AUROC 0.766->0.786 diff 95% CI [-0.011,+0.051]
+  CD    pos=110 sens 0.300->0.173 McNemar b=23 c=9 p=0.020 | spec 0.895->0.944 p=0.001 | AUROC 0.719->0.729 diff 95% CI [-0.033,+0.056]
+  HYP   pos= 64 sens 0.000->0.000 McNemar b=0 c=0 p=1.000 | spec 1.000->1.000 p=1.000 | AUROC 0.727->0.705 diff 95% CI [-0.059,+0.012]
+HR MAE clean 4.04 photo 4.61; paired diff 95% CI [+0.29,+0.86]
+identical answer clean vs photo: 92/500
+
+== test-retest noise floor (tuned and base): image vs shuffled with the same source image ==
+  tuned: identical answers 467/500; per-class decision flips {'SR': 1, 'AFIB': 1, 'STACH': 0, 'SBRAD': 0, 'NORM': 1, 'MI': 2, 'STTC': 3, 'CD': 3, 'HYP': 0}; HR |diff| mean 0.12, max 5, nonzero 31; |dP(yes)| median 0.0000 p99 0.027
+  base: identical answers 198/500; per-class decision flips {'SR': 32, 'AFIB': 30, 'STACH': 0, 'SBRAD': 50, 'NORM': 27, 'MI': 32, 'STTC': 58, 'CD': 40, 'HYP': 118}; HR |diff| mean 3.27, max 35, nonzero 164; |dP(yes)| median 0.0000 p99 1.000
+  tuned retest flips on true-CD rows: 1/110
+  tuned retest flips on true-AFIB rows: 0/30

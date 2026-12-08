@@ -1,0 +1,7 @@
+base: 55 mid-range values; by condition Counter({'image': 38, 'shuffled': 17}); by class Counter({'HYP': 31, 'STTC': 9, 'SR': 7, 'CD': 3, 'SBRAD': 3, 'MI': 2})
+  P(yes)>0.5 agrees with the parsed line in 55/55; values: [0.02, 0.028, 0.029, 0.029, 0.031, 0.033, 0.037, 0.04, 0.053, 0.053, 0.068, 0.076] ... [0.936, 0.936, 0.936, 0.943, 0.953, 0.98]
+  all 22500 base values: P(yes)>0.5 disagrees with the parsed line in 0
+
+== decision metrics, run 1 (image/clean) vs run 2 (shuffled re-keyed to its source image) ==
+  base: decAUROC_super 0.537/0.544  decAUROC_rhythm 0.589/0.594  F1_super 0.232/0.254  F1_rhythm 0.304/0.310  jaccard 0.194/0.203  D7_rhythm_bal 0.384/0.407
+  tuned: decAUROC_super 0.645/0.648  decAUROC_rhythm 0.565/0.566  F1_super 0.424/0.428  F1_rhythm 0.318/0.319  jaccard 0.546/0.551  D7_rhythm_bal 0.347/0.348

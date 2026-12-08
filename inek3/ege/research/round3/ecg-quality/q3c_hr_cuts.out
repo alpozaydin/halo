@@ -1,0 +1,2 @@
+tuned clean: split-half fitted HR cuts -> held-out balanced mean 0.569 [min 0.451, max 0.687]; per class SR=0.80 AFIB=0.24 STACH=0.40 SBRAD=0.84; cuts chosen (lo, hi): [(58, 92), (59, 92), (59, 97), (61, 92), (61, 95), (61, 97)]
+tuned photo: split-half fitted HR cuts -> held-out balanced mean 0.549 [min 0.450, max 0.654]; per class SR=0.73 AFIB=0.17 STACH=0.51 SBRAD=0.79; cuts chosen (lo, hi): [(56, 95), (59, 95), (59, 97), (59, 99), (61, 95), (63, 93), (63, 95)]
