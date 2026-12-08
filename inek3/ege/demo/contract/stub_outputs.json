@@ -1,0 +1,1322 @@
+{
+ "note": "STUB. Real request path, invented answers.",
+ "gallery": [
+  {
+   "id": "norm-14170-clean",
+   "title": "Normal ECG, sinus rhythm",
+   "kind": "clean",
+   "ecg_id": 14170,
+   "display": "gallery/display/14170-clean.jpg",
+   "thumb": "gallery/thumb/14170-clean.jpg",
+   "sha256": "b5f84155dc56ec6d1c7145ac2bd01034ea876965f3656b053fd500012d4d6fc7",
+   "response": {
+    "schema": "ecg-read/v1",
+    "mock": true,
+    "stored": {
+     "source": "r2-serving stub_server"
+    },
+    "request": {
+     "reasoning_effort": "low",
+     "temperature": 0.0,
+     "max_tokens": 1536,
+     "image_size": [
+      2016,
+      1568
+     ],
+     "with_heart_rate": true,
+     "system_message": null,
+     "question": "Read this 12-lead ECG. Answer each statement below with yes or no, one per line as '<NAME>: yes' or '<NAME>: no', in this order. Then give the heart rate as 'Heart rate: <n> bpm', then the diagnostic superclasses present, in the order listed, as \\boxed{...}.\nSR (sinus rhythm)\nAFIB (atrial fibrillation)\nSTACH (sinus tachycardia)\nSBRAD (sinus bradycardia)\nNORM (normal ECG)\nMI (myocardial infarction)\nSTTC (ST/T change)\nCD (conduction disturbance)\nHYP (hypertrophy)",
+     "contract_sha": "f6359e38cfbb",
+     "base_model": "meta-models/Muse-Glimmer-30B@1297fd7",
+     "adapter": null
+    },
+    "models": {
+     "base": {
+      "served_name": "glimmer-base",
+      "latency_ms": 71,
+      "finish_reason": "stop",
+      "truncated": false,
+      "complete": true,
+      "statements": {
+       "SR": {
+        "answer": false,
+        "p_yes": 0.4678
+       },
+       "AFIB": {
+        "answer": false,
+        "p_yes": 0.3753
+       },
+       "STACH": {
+        "answer": false,
+        "p_yes": 0.3329
+       },
+       "SBRAD": {
+        "answer": true,
+        "p_yes": 0.6182
+       },
+       "NORM": {
+        "answer": false,
+        "p_yes": 0.1208
+       },
+       "MI": {
+        "answer": true,
+        "p_yes": 0.6028
+       },
+       "STTC": {
+        "answer": false,
+        "p_yes": 0.356
+       },
+       "CD": {
+        "answer": false,
+        "p_yes": 0.0976
+       },
+       "HYP": {
+        "answer": true,
+        "p_yes": 0.8149
+       }
+      },
+      "heart_rate": null,
+      "boxed": [
+       "MI",
+       "HYP"
+      ],
+      "content": "SR: no\nAFIB: no\nSTACH: no\nSBRAD: yes\nNORM: no\nMI: yes\nSTTC: no\nCD: no\nHYP: yes\n\\boxed{MI, HYP}",
+      "reasoning": "Draft:\nSR: maybe\nAFIB: maybe\nNORM: maybe\nThe rhythm strip in lead II shows regular narrow complexes with a rate near seventy and visible P waves before each QRS so the axis and intervals look The rhythm strip in lead II shows regular narrow complexes with a rate near seventy and visible P waves before each QRS so the axis and intervals look The rhythm strip in lead II shows regular narrow complexes with a rate near seventy and visible P waves before each QRS so the axis and intervals look The rhythm strip in lead II shows regular narrow complexes with a rate near seventy and visible P waves before each QRS so the axis and intervals look The rhythm strip in lead II shows regular narrow complexes with a rate near seventy and visible P waves before each QRS so the axis and intervals look The rhythm strip in lead II shows regular narrow complexes with a rate near seventy and visible P waves before each QRS so the axis and intervals look The rhythm strip in lead II shows regular narrow complexes with a rate near seventy and visible P waves before each QRS so the axis and intervals look The rhythm strip in lead II shows regular narrow complexes with a rate near seventy and visible P waves before each QRS so the axis and intervals look The rhythm strip in lead II shows regular narrow complexes with a rate near seventy and visible P waves before each QRS so the axis and intervals look The rhythm strip",
+      "usage": {
+       "prompt_tokens": 492257,
+       "completion_tokens": 341,
+       "total_tokens": 492598,
+       "completion_tokens_details": {
+        "reasoning_tokens": 280
+       }
+      }
+     },
+     "ecg": {
+      "served_name": "ecg-lora",
+      "latency_ms": 66,
+      "finish_reason": "stop",
+      "truncated": false,
+      "complete": true,
+      "statements": {
+       "SR": {
+        "answer": false,
+        "p_yes": 0.2982
+       },
+       "AFIB": {
+        "answer": true,
+        "p_yes": 0.7378
+       },
+       "STACH": {
+        "answer": true,
+        "p_yes": 0.7956
+       },
+       "SBRAD": {
+        "answer": true,
+        "p_yes": 0.6182
+       },
+       "NORM": {
+        "answer": true,
+        "p_yes": 0.838
+       },
+       "MI": {
+        "answer": false,
+        "p_yes": 0.4138
+       },
+       "STTC": {
+        "answer": false,
+        "p_yes": 0.2326
+       },
+       "CD": {
+        "answer": false,
+        "p_yes": 0.0514
+       },
+       "HYP": {
+        "answer": false,
+        "p_yes": 0.1131
+       }
+      },
+      "heart_rate": null,
+      "boxed": [
+       "NORM"
+      ],
+      "content": "SR: no\nAFIB: yes\nSTACH: yes\nSBRAD: yes\nNORM: yes\nMI: no\nSTTC: no\nCD: no\nHYP: no\n\\boxed{NORM}",
+      "reasoning": null,
+      "usage": {
+       "prompt_tokens": 492257,
+       "completion_tokens": 52,
+       "total_tokens": 492309,
+       "completion_tokens_details": {
+        "reasoning_tokens": 0
+       }
+      }
+     }
+    },
+    "reference": {
+     "rhythms": [
+      "SR"
+     ],
+     "superclasses": [
+      "NORM"
+     ],
+     "heart_rate": 76,
+     "source": "PTB-XL 1.0.3 statements; heart rate PTB-XL+ 1.0.1 12SL",
+     "ecg_id": 14170,
+     "variant": "clean"
+    }
+   }
+  },
+  {
+   "id": "afib-318-clean",
+   "title": "Atrial fibrillation",
+   "kind": "clean",
+   "ecg_id": 318,
+   "display": "gallery/display/318-clean.jpg",
+   "thumb": "gallery/thumb/318-clean.jpg",
+   "sha256": "360035d859e702c224815d2a664e9975fa6e2c342fa9725f8075f80d223c9436",
+   "response": {
+    "schema": "ecg-read/v1",
+    "mock": true,
+    "stored": {
+     "source": "r2-serving stub_server"
+    },
+    "request": {
+     "reasoning_effort": "low",
+     "temperature": 0.0,
+     "max_tokens": 1536,
+     "image_size": [
+      2016,
+      1568
+     ],
+     "with_heart_rate": true,
+     "system_message": null,
+     "question": "Read this 12-lead ECG. Answer each statement below with yes or no, one per line as '<NAME>: yes' or '<NAME>: no', in this order. Then give the heart rate as 'Heart rate: <n> bpm', then the diagnostic superclasses present, in the order listed, as \\boxed{...}.\nSR (sinus rhythm)\nAFIB (atrial fibrillation)\nSTACH (sinus tachycardia)\nSBRAD (sinus bradycardia)\nNORM (normal ECG)\nMI (myocardial infarction)\nSTTC (ST/T change)\nCD (conduction disturbance)\nHYP (hypertrophy)",
+     "contract_sha": "f6359e38cfbb",
+     "base_model": "meta-models/Muse-Glimmer-30B@1297fd7",
+     "adapter": null
+    },
+    "models": {
+     "base": {
+      "served_name": "glimmer-base",
+      "latency_ms": 63,
+      "finish_reason": "stop",
+      "truncated": false,
+      "complete": true,
+      "statements": {
+       "SR": {
+        "answer": false,
+        "p_yes": 0.2056
+       },
+       "AFIB": {
+        "answer": false,
+        "p_yes": 0.14
+       },
+       "STACH": {
+        "answer": true,
+        "p_yes": 0.8573
+       },
+       "SBRAD": {
+        "answer": false,
+        "p_yes": 0.3251
+       },
+       "NORM": {
+        "answer": false,
+        "p_yes": 0.14
+       },
+       "MI": {
+        "answer": false,
+        "p_yes": 0.1709
+       },
+       "STTC": {
+        "answer": true,
+        "p_yes": 0.7763
+       },
+       "CD": {
+        "answer": true,
+        "p_yes": 0.5951
+       },
+       "HYP": {
+        "answer": true,
+        "p_yes": 0.919
+       }
+      },
+      "heart_rate": null,
+      "boxed": [
+       "STTC",
+       "CD",
+       "HYP"
+      ],
+      "content": "SR: no\nAFIB: no\nSTACH: yes\nSBRAD: no\nNORM: no\nMI: no\nSTTC: yes\nCD: yes\nHYP: yes\n\\boxed{STTC, CD, HYP}",
+      "reasoning": "Draft:\nSR: maybe\nAFIB: maybe\nNORM: maybe\nThe rhythm strip in lead II shows regular narrow complexes with a rate near seventy and visible P waves before each QRS so the axis and intervals look The rhythm strip in lead II shows regular narrow complexes with a rate near seventy and visible P waves before each QRS so the axis and intervals look The rhythm strip in lead II shows regular narrow complexes with a rate near seventy and visible P waves before each QRS so the axis and intervals look The rhythm strip in lead II shows regular narrow complexes with a rate near seventy and visible P waves before each QRS so the axis and intervals look The rhythm strip in lead II shows regular narrow complexes with a rate near seventy and visible P waves before each QRS so the axis and intervals look The rhythm strip in lead II shows regular narrow complexes with a rate near seventy and visible P waves before each QRS so the axis and intervals look The rhythm strip in lead II shows regular narrow complexes with a rate near seventy and visible P waves before each QRS so the axis and intervals look The rhythm strip in lead II shows regular narrow complexes with a rate near seventy and visible P waves before each QRS so the axis and intervals look The rhythm strip in lead II shows regular narrow complexes with a rate near seventy and visible P waves before each QRS so the axis and intervals look The rhythm strip",
+      "usage": {
+       "prompt_tokens": 490995,
+       "completion_tokens": 344,
+       "total_tokens": 491339,
+       "completion_tokens_details": {
+        "reasoning_tokens": 280
+       }
+      }
+     },
+     "ecg": {
+      "served_name": "ecg-lora",
+      "latency_ms": 58,
+      "finish_reason": "stop",
+      "truncated": false,
+      "complete": true,
+      "statements": {
+       "SR": {
+        "answer": true,
+        "p_yes": 0.8612
+       },
+       "AFIB": {
+        "answer": false,
+        "p_yes": 0.3097
+       },
+       "STACH": {
+        "answer": false,
+        "p_yes": 0.4678
+       },
+       "SBRAD": {
+        "answer": true,
+        "p_yes": 0.6761
+       },
+       "NORM": {
+        "answer": false,
+        "p_yes": 0.1863
+       },
+       "MI": {
+        "answer": true,
+        "p_yes": 0.6684
+       },
+       "STTC": {
+        "answer": false,
+        "p_yes": 0.329
+       },
+       "CD": {
+        "answer": true,
+        "p_yes": 0.7031
+       },
+       "HYP": {
+        "answer": false,
+        "p_yes": 0.4563
+       }
+      },
+      "heart_rate": null,
+      "boxed": [
+       "MI",
+       "CD"
+      ],
+      "content": "SR: yes\nAFIB: no\nSTACH: no\nSBRAD: yes\nNORM: no\nMI: yes\nSTTC: no\nCD: yes\nHYP: no\n\\boxed{MI, CD}",
+      "reasoning": null,
+      "usage": {
+       "prompt_tokens": 490995,
+       "completion_tokens": 54,
+       "total_tokens": 491049,
+       "completion_tokens_details": {
+        "reasoning_tokens": 0
+       }
+      }
+     }
+    },
+    "reference": {
+     "rhythms": [
+      "AFIB"
+     ],
+     "superclasses": [
+      "STTC"
+     ],
+     "heart_rate": 93,
+     "source": "PTB-XL 1.0.3 statements; heart rate PTB-XL+ 1.0.1 12SL",
+     "ecg_id": 318,
+     "variant": "clean"
+    }
+   }
+  },
+  {
+   "id": "multi-14937-clean",
+   "title": "Several diagnostic classes",
+   "kind": "clean",
+   "ecg_id": 14937,
+   "display": "gallery/display/14937-clean.jpg",
+   "thumb": "gallery/thumb/14937-clean.jpg",
+   "sha256": "3e221f0c594dc19c9d8a0303d729fb3d380ff234043e01d0fec64cf34a3d4e18",
+   "response": {
+    "schema": "ecg-read/v1",
+    "mock": true,
+    "stored": {
+     "source": "r2-serving stub_server"
+    },
+    "request": {
+     "reasoning_effort": "low",
+     "temperature": 0.0,
+     "max_tokens": 1536,
+     "image_size": [
+      2016,
+      1568
+     ],
+     "with_heart_rate": true,
+     "system_message": null,
+     "question": "Read this 12-lead ECG. Answer each statement below with yes or no, one per line as '<NAME>: yes' or '<NAME>: no', in this order. Then give the heart rate as 'Heart rate: <n> bpm', then the diagnostic superclasses present, in the order listed, as \\boxed{...}.\nSR (sinus rhythm)\nAFIB (atrial fibrillation)\nSTACH (sinus tachycardia)\nSBRAD (sinus bradycardia)\nNORM (normal ECG)\nMI (myocardial infarction)\nSTTC (ST/T change)\nCD (conduction disturbance)\nHYP (hypertrophy)",
+     "contract_sha": "f6359e38cfbb",
+     "base_model": "meta-models/Muse-Glimmer-30B@1297fd7",
+     "adapter": null
+    },
+    "models": {
+     "base": {
+      "served_name": "glimmer-base",
+      "latency_ms": 63,
+      "finish_reason": "stop",
+      "truncated": false,
+      "complete": true,
+      "statements": {
+       "SR": {
+        "answer": false,
+        "p_yes": 0.0591
+       },
+       "AFIB": {
+        "answer": false,
+        "p_yes": 0.4254
+       },
+       "STACH": {
+        "answer": false,
+        "p_yes": 0.1439
+       },
+       "SBRAD": {
+        "answer": true,
+        "p_yes": 0.6529
+       },
+       "NORM": {
+        "answer": false,
+        "p_yes": 0.1593
+       },
+       "MI": {
+        "answer": false,
+        "p_yes": 0.1593
+       },
+       "STTC": {
+        "answer": true,
+        "p_yes": 0.7995
+       },
+       "CD": {
+        "answer": false,
+        "p_yes": 0.4755
+       },
+       "HYP": {
+        "answer": true,
+        "p_yes": 0.8265
+       }
+      },
+      "heart_rate": null,
+      "boxed": [
+       "STTC",
+       "HYP"
+      ],
+      "content": "SR: no\nAFIB: no\nSTACH: no\nSBRAD: yes\nNORM: no\nMI: no\nSTTC: yes\nCD: no\nHYP: yes\n\\boxed{STTC, HYP}",
+      "reasoning": "Draft:\nSR: maybe\nAFIB: maybe\nNORM: maybe\nThe rhythm strip in lead II shows regular narrow complexes with a rate near seventy and visible P waves before each QRS so the axis and intervals look The rhythm strip in lead II shows regular narrow complexes with a rate near seventy and visible P waves before each QRS so the axis and intervals look The rhythm strip in lead II shows regular narrow complexes with a rate near seventy and visible P waves before each QRS so the axis and intervals look The rhythm strip in lead II shows regular narrow complexes with a rate near seventy and visible P waves before each QRS so the axis and intervals look The rhythm strip in lead II shows regular narrow complexes with a rate near seventy and visible P waves before each QRS so the axis and intervals look The rhythm strip in lead II shows regular narrow complexes with a rate near seventy and visible P waves before each QRS so the axis and intervals look The rhythm strip in lead II shows regular narrow complexes with a rate near seventy and visible P waves before each QRS so the axis and intervals look The rhythm strip in lead II shows regular narrow complexes with a rate near seventy and visible P waves before each QRS so the axis and intervals look The rhythm strip in lead II shows regular narrow complexes with a rate near seventy and visible P waves before each QRS so the axis and intervals look The rhythm strip",
+      "usage": {
+       "prompt_tokens": 495553,
+       "completion_tokens": 342,
+       "total_tokens": 495895,
+       "completion_tokens_details": {
+        "reasoning_tokens": 280
+       }
+      }
+     },
+     "ecg": {
+      "served_name": "ecg-lora",
+      "latency_ms": 57,
+      "finish_reason": "stop",
+      "truncated": false,
+      "complete": true,
+      "statements": {
+       "SR": {
+        "answer": false,
+        "p_yes": 0.1362
+       },
+       "AFIB": {
+        "answer": true,
+        "p_yes": 0.7918
+       },
+       "STACH": {
+        "answer": true,
+        "p_yes": 0.7146
+       },
+       "SBRAD": {
+        "answer": true,
+        "p_yes": 0.7339
+       },
+       "NORM": {
+        "answer": false,
+        "p_yes": 0.3406
+       },
+       "MI": {
+        "answer": true,
+        "p_yes": 0.9267
+       },
+       "STTC": {
+        "answer": true,
+        "p_yes": 0.5681
+       },
+       "CD": {
+        "answer": true,
+        "p_yes": 0.8997
+       },
+       "HYP": {
+        "answer": false,
+        "p_yes": 0.3059
+       }
+      },
+      "heart_rate": null,
+      "boxed": [
+       "MI",
+       "STTC",
+       "CD"
+      ],
+      "content": "SR: no\nAFIB: yes\nSTACH: yes\nSBRAD: yes\nNORM: no\nMI: yes\nSTTC: yes\nCD: yes\nHYP: no\n\\boxed{MI, STTC, CD}",
+      "reasoning": null,
+      "usage": {
+       "prompt_tokens": 495553,
+       "completion_tokens": 57,
+       "total_tokens": 495610,
+       "completion_tokens_details": {
+        "reasoning_tokens": 0
+       }
+      }
+     }
+    },
+    "reference": {
+     "rhythms": [],
+     "superclasses": [
+      "CD",
+      "MI"
+     ],
+     "heart_rate": 81,
+     "source": "PTB-XL 1.0.3 statements; heart rate PTB-XL+ 1.0.1 12SL",
+     "ecg_id": 14937,
+     "variant": "clean"
+    }
+   }
+  },
+  {
+   "id": "tachy-892-photo",
+   "title": "Sinus tachycardia",
+   "kind": "photo",
+   "ecg_id": 892,
+   "display": "gallery/display/892-photo.jpg",
+   "thumb": "gallery/thumb/892-photo.jpg",
+   "sha256": "6f34f023626e16755311a8f3dd1459f2824ab1f4fc0ccac500125285012da38a",
+   "response": {
+    "schema": "ecg-read/v1",
+    "mock": true,
+    "stored": {
+     "source": "r2-serving stub_server"
+    },
+    "request": {
+     "reasoning_effort": "low",
+     "temperature": 0.0,
+     "max_tokens": 1536,
+     "image_size": [
+      2016,
+      1568
+     ],
+     "with_heart_rate": true,
+     "system_message": null,
+     "question": "Read this 12-lead ECG. Answer each statement below with yes or no, one per line as '<NAME>: yes' or '<NAME>: no', in this order. Then give the heart rate as 'Heart rate: <n> bpm', then the diagnostic superclasses present, in the order listed, as \\boxed{...}.\nSR (sinus rhythm)\nAFIB (atrial fibrillation)\nSTACH (sinus tachycardia)\nSBRAD (sinus bradycardia)\nNORM (normal ECG)\nMI (myocardial infarction)\nSTTC (ST/T change)\nCD (conduction disturbance)\nHYP (hypertrophy)",
+     "contract_sha": "f6359e38cfbb",
+     "base_model": "meta-models/Muse-Glimmer-30B@1297fd7",
+     "adapter": null
+    },
+    "models": {
+     "base": {
+      "served_name": "glimmer-base",
+      "latency_ms": 64,
+      "finish_reason": "stop",
+      "truncated": false,
+      "complete": true,
+      "statements": {
+       "SR": {
+        "answer": false,
+        "p_yes": 0.0128
+       },
+       "AFIB": {
+        "answer": false,
+        "p_yes": 0.0938
+       },
+       "STACH": {
+        "answer": true,
+        "p_yes": 0.5797
+       },
+       "SBRAD": {
+        "answer": false,
+        "p_yes": 0.329
+       },
+       "NORM": {
+        "answer": false,
+        "p_yes": 0.221
+       },
+       "MI": {
+        "answer": true,
+        "p_yes": 0.7571
+       },
+       "STTC": {
+        "answer": true,
+        "p_yes": 0.8766
+       },
+       "CD": {
+        "answer": true,
+        "p_yes": 0.7648
+       },
+       "HYP": {
+        "answer": true,
+        "p_yes": 0.7918
+       }
+      },
+      "heart_rate": null,
+      "boxed": [
+       "MI",
+       "STTC",
+       "CD",
+       "HYP"
+      ],
+      "content": "SR: no\nAFIB: no\nSTACH: yes\nSBRAD: no\nNORM: no\nMI: yes\nSTTC: yes\nCD: yes\nHYP: yes\n\\boxed{MI, STTC, CD, HYP}",
+      "reasoning": "Draft:\nSR: maybe\nAFIB: maybe\nNORM: maybe\nThe rhythm strip in lead II shows regular narrow complexes with a rate near seventy and visible P waves before each QRS so the axis and intervals look The rhythm strip in lead II shows regular narrow complexes with a rate near seventy and visible P waves before each QRS so the axis and intervals look The rhythm strip in lead II shows regular narrow complexes with a rate near seventy and visible P waves before each QRS so the axis and intervals look The rhythm strip in lead II shows regular narrow complexes with a rate near seventy and visible P waves before each QRS so the axis and intervals look The rhythm strip in lead II shows regular narrow complexes with a rate near seventy and visible P waves before each QRS so the axis and intervals look The rhythm strip in lead II shows regular narrow complexes with a rate near seventy and visible P waves before each QRS so the axis and intervals look The rhythm strip in lead II shows regular narrow complexes with a rate near seventy and visible P waves before each QRS so the axis and intervals look The rhythm strip in lead II shows regular narrow complexes with a rate near seventy and visible P waves before each QRS so the axis and intervals look The rhythm strip in lead II shows regular narrow complexes with a rate near seventy and visible P waves before each QRS so the axis and intervals look The rhythm strip",
+      "usage": {
+       "prompt_tokens": 440836,
+       "completion_tokens": 346,
+       "total_tokens": 441182,
+       "completion_tokens_details": {
+        "reasoning_tokens": 280
+       }
+      }
+     },
+     "ecg": {
+      "served_name": "ecg-lora",
+      "latency_ms": 47,
+      "finish_reason": "stop",
+      "truncated": false,
+      "complete": true,
+      "statements": {
+       "SR": {
+        "answer": true,
+        "p_yes": 0.9383
+       },
+       "AFIB": {
+        "answer": false,
+        "p_yes": 0.1439
+       },
+       "STACH": {
+        "answer": false,
+        "p_yes": 0.0436
+       },
+       "SBRAD": {
+        "answer": true,
+        "p_yes": 0.7493
+       },
+       "NORM": {
+        "answer": false,
+        "p_yes": 0.0166
+       },
+       "MI": {
+        "answer": false,
+        "p_yes": 0.2442
+       },
+       "STTC": {
+        "answer": false,
+        "p_yes": 0.464
+       },
+       "CD": {
+        "answer": false,
+        "p_yes": 0.4447
+       },
+       "HYP": {
+        "answer": true,
+        "p_yes": 0.8419
+       }
+      },
+      "heart_rate": null,
+      "boxed": [
+       "HYP"
+      ],
+      "content": "SR: yes\nAFIB: no\nSTACH: no\nSBRAD: yes\nNORM: no\nMI: no\nSTTC: no\nCD: no\nHYP: yes\n\\boxed{HYP}",
+      "reasoning": null,
+      "usage": {
+       "prompt_tokens": 440836,
+       "completion_tokens": 52,
+       "total_tokens": 440888,
+       "completion_tokens_details": {
+        "reasoning_tokens": 0
+       }
+      }
+     }
+    },
+    "reference": {
+     "rhythms": [
+      "STACH"
+     ],
+     "superclasses": [
+      "NORM"
+     ],
+     "heart_rate": 106,
+     "source": "PTB-XL 1.0.3 statements; heart rate PTB-XL+ 1.0.1 12SL",
+     "ecg_id": 892,
+     "variant": "photo"
+    }
+   }
+  },
+  {
+   "id": "brady-5915-photo",
+   "title": "Sinus bradycardia",
+   "kind": "photo",
+   "ecg_id": 5915,
+   "display": "gallery/display/5915-photo.jpg",
+   "thumb": "gallery/thumb/5915-photo.jpg",
+   "sha256": "e1946cce852e2d39ea7c8ef48631cf2baa97e5404d79281db29ef10f912bcb6f",
+   "response": {
+    "schema": "ecg-read/v1",
+    "mock": true,
+    "stored": {
+     "source": "r2-serving stub_server"
+    },
+    "request": {
+     "reasoning_effort": "low",
+     "temperature": 0.0,
+     "max_tokens": 1536,
+     "image_size": [
+      2016,
+      1568
+     ],
+     "with_heart_rate": true,
+     "system_message": null,
+     "question": "Read this 12-lead ECG. Answer each statement below with yes or no, one per line as '<NAME>: yes' or '<NAME>: no', in this order. Then give the heart rate as 'Heart rate: <n> bpm', then the diagnostic superclasses present, in the order listed, as \\boxed{...}.\nSR (sinus rhythm)\nAFIB (atrial fibrillation)\nSTACH (sinus tachycardia)\nSBRAD (sinus bradycardia)\nNORM (normal ECG)\nMI (myocardial infarction)\nSTTC (ST/T change)\nCD (conduction disturbance)\nHYP (hypertrophy)",
+     "contract_sha": "f6359e38cfbb",
+     "base_model": "meta-models/Muse-Glimmer-30B@1297fd7",
+     "adapter": null
+    },
+    "models": {
+     "base": {
+      "served_name": "glimmer-base",
+      "latency_ms": 76,
+      "finish_reason": "stop",
+      "truncated": false,
+      "complete": true,
+      "statements": {
+       "SR": {
+        "answer": false,
+        "p_yes": 0.1748
+       },
+       "AFIB": {
+        "answer": true,
+        "p_yes": 0.9344
+       },
+       "STACH": {
+        "answer": false,
+        "p_yes": 0.3676
+       },
+       "SBRAD": {
+        "answer": false,
+        "p_yes": 0.4601
+       },
+       "NORM": {
+        "answer": false,
+        "p_yes": 0.4331
+       },
+       "MI": {
+        "answer": true,
+        "p_yes": 0.7223
+       },
+       "STTC": {
+        "answer": false,
+        "p_yes": 0.0783
+       },
+       "CD": {
+        "answer": true,
+        "p_yes": 0.811
+       },
+       "HYP": {
+        "answer": true,
+        "p_yes": 0.5951
+       }
+      },
+      "heart_rate": null,
+      "boxed": [
+       "MI",
+       "CD",
+       "HYP"
+      ],
+      "content": "SR: no\nAFIB: yes\nSTACH: no\nSBRAD: no\nNORM: no\nMI: yes\nSTTC: no\nCD: yes\nHYP: yes\n\\boxed{MI, CD, HYP}",
+      "reasoning": "Draft:\nSR: maybe\nAFIB: maybe\nNORM: maybe\nThe rhythm strip in lead II shows regular narrow complexes with a rate near seventy and visible P waves before each QRS so the axis and intervals look The rhythm strip in lead II shows regular narrow complexes with a rate near seventy and visible P waves before each QRS so the axis and intervals look The rhythm strip in lead II shows regular narrow complexes with a rate near seventy and visible P waves before each QRS so the axis and intervals look The rhythm strip in lead II shows regular narrow complexes with a rate near seventy and visible P waves before each QRS so the axis and intervals look The rhythm strip in lead II shows regular narrow complexes with a rate near seventy and visible P waves before each QRS so the axis and intervals look The rhythm strip in lead II shows regular narrow complexes with a rate near seventy and visible P waves before each QRS so the axis and intervals look The rhythm strip in lead II shows regular narrow complexes with a rate near seventy and visible P waves before each QRS so the axis and intervals look The rhythm strip in lead II shows regular narrow complexes with a rate near seventy and visible P waves before each QRS so the axis and intervals look The rhythm strip in lead II shows regular narrow complexes with a rate near seventy and visible P waves before each QRS so the axis and intervals look The rhythm strip",
+      "usage": {
+       "prompt_tokens": 585168,
+       "completion_tokens": 343,
+       "total_tokens": 585511,
+       "completion_tokens_details": {
+        "reasoning_tokens": 280
+       }
+      }
+     },
+     "ecg": {
+      "served_name": "ecg-lora",
+      "latency_ms": 66,
+      "finish_reason": "stop",
+      "truncated": false,
+      "complete": true,
+      "statements": {
+       "SR": {
+        "answer": true,
+        "p_yes": 0.5411
+       },
+       "AFIB": {
+        "answer": true,
+        "p_yes": 0.7532
+       },
+       "STACH": {
+        "answer": true,
+        "p_yes": 0.5681
+       },
+       "SBRAD": {
+        "answer": false,
+        "p_yes": 0.1169
+       },
+       "NORM": {
+        "answer": false,
+        "p_yes": 0.4601
+       },
+       "MI": {
+        "answer": false,
+        "p_yes": 0.4216
+       },
+       "STTC": {
+        "answer": true,
+        "p_yes": 0.9422
+       },
+       "CD": {
+        "answer": true,
+        "p_yes": 0.8997
+       },
+       "HYP": {
+        "answer": true,
+        "p_yes": 0.8535
+       }
+      },
+      "heart_rate": null,
+      "boxed": [
+       "STTC",
+       "CD",
+       "HYP"
+      ],
+      "content": "SR: yes\nAFIB: yes\nSTACH: yes\nSBRAD: no\nNORM: no\nMI: no\nSTTC: yes\nCD: yes\nHYP: yes\n\\boxed{STTC, CD, HYP}",
+      "reasoning": null,
+      "usage": {
+       "prompt_tokens": 585168,
+       "completion_tokens": 58,
+       "total_tokens": 585226,
+       "completion_tokens_details": {
+        "reasoning_tokens": 0
+       }
+      }
+     }
+    },
+    "reference": {
+     "rhythms": [
+      "SBRAD"
+     ],
+     "superclasses": [
+      "NORM"
+     ],
+     "heart_rate": 54,
+     "source": "PTB-XL 1.0.3 statements; heart rate PTB-XL+ 1.0.1 12SL",
+     "ecg_id": 5915,
+     "variant": "photo"
+    }
+   }
+  },
+  {
+   "id": "mi-5826-photo",
+   "title": "Myocardial infarction",
+   "kind": "photo",
+   "ecg_id": 5826,
+   "display": "gallery/display/5826-photo.jpg",
+   "thumb": "gallery/thumb/5826-photo.jpg",
+   "sha256": "4a21b2006206f39a5a4be9d85220b50b53d00f5e6dc3ec66d2808122b592121f",
+   "response": {
+    "schema": "ecg-read/v1",
+    "mock": true,
+    "stored": {
+     "source": "r2-serving stub_server"
+    },
+    "request": {
+     "reasoning_effort": "low",
+     "temperature": 0.0,
+     "max_tokens": 1536,
+     "image_size": [
+      2016,
+      1568
+     ],
+     "with_heart_rate": true,
+     "system_message": null,
+     "question": "Read this 12-lead ECG. Answer each statement below with yes or no, one per line as '<NAME>: yes' or '<NAME>: no', in this order. Then give the heart rate as 'Heart rate: <n> bpm', then the diagnostic superclasses present, in the order listed, as \\boxed{...}.\nSR (sinus rhythm)\nAFIB (atrial fibrillation)\nSTACH (sinus tachycardia)\nSBRAD (sinus bradycardia)\nNORM (normal ECG)\nMI (myocardial infarction)\nSTTC (ST/T change)\nCD (conduction disturbance)\nHYP (hypertrophy)",
+     "contract_sha": "f6359e38cfbb",
+     "base_model": "meta-models/Muse-Glimmer-30B@1297fd7",
+     "adapter": null
+    },
+    "models": {
+     "base": {
+      "served_name": "glimmer-base",
+      "latency_ms": 69,
+      "finish_reason": "stop",
+      "truncated": false,
+      "complete": true,
+      "statements": {
+       "SR": {
+        "answer": false,
+        "p_yes": 0.2133
+       },
+       "AFIB": {
+        "answer": true,
+        "p_yes": 0.5912
+       },
+       "STACH": {
+        "answer": false,
+        "p_yes": 0.4755
+       },
+       "SBRAD": {
+        "answer": false,
+        "p_yes": 0.3329
+       },
+       "NORM": {
+        "answer": false,
+        "p_yes": 0.3367
+       },
+       "MI": {
+        "answer": true,
+        "p_yes": 0.8535
+       },
+       "STTC": {
+        "answer": true,
+        "p_yes": 0.7763
+       },
+       "CD": {
+        "answer": true,
+        "p_yes": 0.9113
+       },
+       "HYP": {
+        "answer": true,
+        "p_yes": 0.9306
+       }
+      },
+      "heart_rate": null,
+      "boxed": [
+       "MI",
+       "STTC",
+       "CD",
+       "HYP"
+      ],
+      "content": "SR: no\nAFIB: yes\nSTACH: no\nSBRAD: no\nNORM: no\nMI: yes\nSTTC: yes\nCD: yes\nHYP: yes\n\\boxed{MI, STTC, CD, HYP}",
+      "reasoning": "Draft:\nSR: maybe\nAFIB: maybe\nNORM: maybe\nThe rhythm strip in lead II shows regular narrow complexes with a rate near seventy and visible P waves before each QRS so the axis and intervals look The rhythm strip in lead II shows regular narrow complexes with a rate near seventy and visible P waves before each QRS so the axis and intervals look The rhythm strip in lead II shows regular narrow complexes with a rate near seventy and visible P waves before each QRS so the axis and intervals look The rhythm strip in lead II shows regular narrow complexes with a rate near seventy and visible P waves before each QRS so the axis and intervals look The rhythm strip in lead II shows regular narrow complexes with a rate near seventy and visible P waves before each QRS so the axis and intervals look The rhythm strip in lead II shows regular narrow complexes with a rate near seventy and visible P waves before each QRS so the axis and intervals look The rhythm strip in lead II shows regular narrow complexes with a rate near seventy and visible P waves before each QRS so the axis and intervals look The rhythm strip in lead II shows regular narrow complexes with a rate near seventy and visible P waves before each QRS so the axis and intervals look The rhythm strip in lead II shows regular narrow complexes with a rate near seventy and visible P waves before each QRS so the axis and intervals look The rhythm strip",
+      "usage": {
+       "prompt_tokens": 480781,
+       "completion_tokens": 346,
+       "total_tokens": 481127,
+       "completion_tokens_details": {
+        "reasoning_tokens": 280
+       }
+      }
+     },
+     "ecg": {
+      "served_name": "ecg-lora",
+      "latency_ms": 64,
+      "finish_reason": "stop",
+      "truncated": false,
+      "complete": true,
+      "statements": {
+       "SR": {
+        "answer": false,
+        "p_yes": 0.0668
+       },
+       "AFIB": {
+        "answer": false,
+        "p_yes": 0.3791
+       },
+       "STACH": {
+        "answer": true,
+        "p_yes": 0.5835
+       },
+       "SBRAD": {
+        "answer": false,
+        "p_yes": 0.0976
+       },
+       "NORM": {
+        "answer": true,
+        "p_yes": 0.7378
+       },
+       "MI": {
+        "answer": false,
+        "p_yes": 0.3097
+       },
+       "STTC": {
+        "answer": true,
+        "p_yes": 0.6182
+       },
+       "CD": {
+        "answer": false,
+        "p_yes": 0.194
+       },
+       "HYP": {
+        "answer": false,
+        "p_yes": 0.329
+       }
+      },
+      "heart_rate": null,
+      "boxed": [
+       "NORM",
+       "STTC"
+      ],
+      "content": "SR: no\nAFIB: no\nSTACH: yes\nSBRAD: no\nNORM: yes\nMI: no\nSTTC: yes\nCD: no\nHYP: no\n\\boxed{NORM, STTC}",
+      "reasoning": null,
+      "usage": {
+       "prompt_tokens": 480781,
+       "completion_tokens": 55,
+       "total_tokens": 480836,
+       "completion_tokens_details": {
+        "reasoning_tokens": 0
+       }
+      }
+     }
+    },
+    "reference": {
+     "rhythms": [
+      "SR"
+     ],
+     "superclasses": [
+      "CD",
+      "MI"
+     ],
+     "heart_rate": 56,
+     "source": "PTB-XL 1.0.3 statements; heart rate PTB-XL+ 1.0.1 12SL",
+     "ecg_id": 5826,
+     "variant": "photo"
+    }
+   }
+  },
+  {
+   "id": "hard-5826",
+   "title": "Blurred, dim, cropped photo",
+   "kind": "hard",
+   "ecg_id": 5826,
+   "display": "gallery/display/5826-hard.jpg",
+   "thumb": "gallery/thumb/5826-hard.jpg",
+   "sha256": "e3ecb633091277f7e38c7d500f996681d3aaccb19107e35a1861a1681e7453c8",
+   "response": {
+    "schema": "ecg-read/v1",
+    "mock": true,
+    "stored": {
+     "source": "r2-serving stub_server"
+    },
+    "request": {
+     "reasoning_effort": "low",
+     "temperature": 0.0,
+     "max_tokens": 1536,
+     "image_size": [
+      2016,
+      1568
+     ],
+     "with_heart_rate": true,
+     "system_message": null,
+     "question": "Read this 12-lead ECG. Answer each statement below with yes or no, one per line as '<NAME>: yes' or '<NAME>: no', in this order. Then give the heart rate as 'Heart rate: <n> bpm', then the diagnostic superclasses present, in the order listed, as \\boxed{...}.\nSR (sinus rhythm)\nAFIB (atrial fibrillation)\nSTACH (sinus tachycardia)\nSBRAD (sinus bradycardia)\nNORM (normal ECG)\nMI (myocardial infarction)\nSTTC (ST/T change)\nCD (conduction disturbance)\nHYP (hypertrophy)",
+     "contract_sha": "f6359e38cfbb",
+     "base_model": "meta-models/Muse-Glimmer-30B@1297fd7",
+     "adapter": null
+    },
+    "models": {
+     "base": {
+      "served_name": "glimmer-base",
+      "latency_ms": 21,
+      "finish_reason": "stop",
+      "truncated": false,
+      "complete": true,
+      "statements": {
+       "SR": {
+        "answer": true,
+        "p_yes": 0.7108
+       },
+       "AFIB": {
+        "answer": true,
+        "p_yes": 0.9113
+       },
+       "STACH": {
+        "answer": true,
+        "p_yes": 0.7262
+       },
+       "SBRAD": {
+        "answer": false,
+        "p_yes": 0.3329
+       },
+       "NORM": {
+        "answer": true,
+        "p_yes": 0.8535
+       },
+       "MI": {
+        "answer": true,
+        "p_yes": 0.545
+       },
+       "STTC": {
+        "answer": false,
+        "p_yes": 0.3984
+       },
+       "CD": {
+        "answer": false,
+        "p_yes": 0.1709
+       },
+       "HYP": {
+        "answer": false,
+        "p_yes": 0.356
+       }
+      },
+      "heart_rate": null,
+      "boxed": [
+       "NORM",
+       "MI"
+      ],
+      "content": "SR: yes\nAFIB: yes\nSTACH: yes\nSBRAD: no\nNORM: yes\nMI: yes\nSTTC: no\nCD: no\nHYP: no\n\\boxed{NORM, MI}",
+      "reasoning": "Draft:\nSR: maybe\nAFIB: maybe\nNORM: maybe\nThe rhythm strip in lead II shows regular narrow complexes with a rate near seventy and visible P waves before each QRS so the axis and intervals look The rhythm strip in lead II shows regular narrow complexes with a rate near seventy and visible P waves before each QRS so the axis and intervals look The rhythm strip in lead II shows regular narrow complexes with a rate near seventy and visible P waves before each QRS so the axis and intervals look The rhythm strip in lead II shows regular narrow complexes with a rate near seventy and visible P waves before each QRS so the axis and intervals look The rhythm strip in lead II shows regular narrow complexes with a rate near seventy and visible P waves before each QRS so the axis and intervals look The rhythm strip in lead II shows regular narrow complexes with a rate near seventy and visible P waves before each QRS so the axis and intervals look The rhythm strip in lead II shows regular narrow complexes with a rate near seventy and visible P waves before each QRS so the axis and intervals look The rhythm strip in lead II shows regular narrow complexes with a rate near seventy and visible P waves before each QRS so the axis and intervals look The rhythm strip in lead II shows regular narrow complexes with a rate near seventy and visible P waves before each QRS so the axis and intervals look The rhythm strip",
+      "usage": {
+       "prompt_tokens": 62798,
+       "completion_tokens": 340,
+       "total_tokens": 63138,
+       "completion_tokens_details": {
+        "reasoning_tokens": 280
+       }
+      }
+     },
+     "ecg": {
+      "served_name": "ecg-lora",
+      "latency_ms": 18,
+      "finish_reason": "stop",
+      "truncated": false,
+      "complete": true,
+      "statements": {
+       "SR": {
+        "answer": false,
+        "p_yes": 0.4833
+       },
+       "AFIB": {
+        "answer": false,
+        "p_yes": 0.4023
+       },
+       "STACH": {
+        "answer": false,
+        "p_yes": 0.1709
+       },
+       "SBRAD": {
+        "answer": true,
+        "p_yes": 0.6876
+       },
+       "NORM": {
+        "answer": true,
+        "p_yes": 0.8766
+       },
+       "MI": {
+        "answer": false,
+        "p_yes": 0.1246
+       },
+       "STTC": {
+        "answer": true,
+        "p_yes": 0.7956
+       },
+       "CD": {
+        "answer": false,
+        "p_yes": 0.0668
+       },
+       "HYP": {
+        "answer": false,
+        "p_yes": 0.221
+       }
+      },
+      "heart_rate": null,
+      "boxed": [
+       "NORM",
+       "STTC"
+      ],
+      "content": "SR: no\nAFIB: no\nSTACH: no\nSBRAD: yes\nNORM: yes\nMI: no\nSTTC: yes\nCD: no\nHYP: no\n\\boxed{NORM, STTC}",
+      "reasoning": null,
+      "usage": {
+       "prompt_tokens": 62798,
+       "completion_tokens": 55,
+       "total_tokens": 62853,
+       "completion_tokens_details": {
+        "reasoning_tokens": 0
+       }
+      }
+     }
+    },
+    "reference": {
+     "rhythms": [
+      "SR"
+     ],
+     "superclasses": [
+      "CD",
+      "MI"
+     ],
+     "heart_rate": 56,
+     "source": "PTB-XL 1.0.3 statements; heart rate PTB-XL+ 1.0.1 12SL",
+     "ecg_id": 5826,
+     "variant": "hard"
+    }
+   }
+  },
+  {
+   "id": "blank",
+   "title": "Blank page (no ECG)",
+   "kind": "blank",
+   "ecg_id": null,
+   "display": "gallery/display/blank.jpg",
+   "thumb": "gallery/thumb/blank.jpg",
+   "sha256": "f97513c9d893535bebf6f58fec0dbb0d00ed42cbd1431e95d44e8c016eae7fe7",
+   "response": {
+    "schema": "ecg-read/v1",
+    "mock": true,
+    "stored": {
+     "source": "r2-serving stub_server"
+    },
+    "request": {
+     "reasoning_effort": "low",
+     "temperature": 0.0,
+     "max_tokens": 1536,
+     "image_size": [
+      2016,
+      1568
+     ],
+     "with_heart_rate": true,
+     "system_message": null,
+     "question": "Read this 12-lead ECG. Answer each statement below with yes or no, one per line as '<NAME>: yes' or '<NAME>: no', in this order. Then give the heart rate as 'Heart rate: <n> bpm', then the diagnostic superclasses present, in the order listed, as \\boxed{...}.\nSR (sinus rhythm)\nAFIB (atrial fibrillation)\nSTACH (sinus tachycardia)\nSBRAD (sinus bradycardia)\nNORM (normal ECG)\nMI (myocardial infarction)\nSTTC (ST/T change)\nCD (conduction disturbance)\nHYP (hypertrophy)",
+     "contract_sha": "f6359e38cfbb",
+     "base_model": "meta-models/Muse-Glimmer-30B@1297fd7",
+     "adapter": null
+    },
+    "models": {
+     "base": {
+      "served_name": "glimmer-base",
+      "latency_ms": 17,
+      "finish_reason": "stop",
+      "truncated": false,
+      "complete": true,
+      "statements": {
+       "SR": {
+        "answer": false,
+        "p_yes": 0.0475
+       },
+       "AFIB": {
+        "answer": true,
+        "p_yes": 0.9422
+       },
+       "STACH": {
+        "answer": true,
+        "p_yes": 0.6915
+       },
+       "SBRAD": {
+        "answer": true,
+        "p_yes": 0.9923
+       },
+       "NORM": {
+        "answer": true,
+        "p_yes": 0.784
+       },
+       "MI": {
+        "answer": true,
+        "p_yes": 0.5141
+       },
+       "STTC": {
+        "answer": true,
+        "p_yes": 0.6028
+       },
+       "CD": {
+        "answer": true,
+        "p_yes": 0.6298
+       },
+       "HYP": {
+        "answer": false,
+        "p_yes": 0.1748
+       }
+      },
+      "heart_rate": null,
+      "boxed": [
+       "NORM",
+       "MI",
+       "STTC",
+       "CD"
+      ],
+      "content": "SR: no\nAFIB: yes\nSTACH: yes\nSBRAD: yes\nNORM: yes\nMI: yes\nSTTC: yes\nCD: yes\nHYP: no\n\\boxed{NORM, MI, STTC, CD}",
+      "reasoning": "Draft:\nSR: maybe\nAFIB: maybe\nNORM: maybe\nThe rhythm strip in lead II shows regular narrow complexes with a rate near seventy and visible P waves before each QRS so the axis and intervals look The rhythm strip in lead II shows regular narrow complexes with a rate near seventy and visible P waves before each QRS so the axis and intervals look The rhythm strip in lead II shows regular narrow complexes with a rate near seventy and visible P waves before each QRS so the axis and intervals look The rhythm strip in lead II shows regular narrow complexes with a rate near seventy and visible P waves before each QRS so the axis and intervals look The rhythm strip in lead II shows regular narrow complexes with a rate near seventy and visible P waves before each QRS so the axis and intervals look The rhythm strip in lead II shows regular narrow complexes with a rate near seventy and visible P waves before each QRS so the axis and intervals look The rhythm strip in lead II shows regular narrow complexes with a rate near seventy and visible P waves before each QRS so the axis and intervals look The rhythm strip in lead II shows regular narrow complexes with a rate near seventy and visible P waves before each QRS so the axis and intervals look The rhythm strip in lead II shows regular narrow complexes with a rate near seventy and visible P waves before each QRS so the axis and intervals look The rhythm strip",
+      "usage": {
+       "prompt_tokens": 20911,
+       "completion_tokens": 345,
+       "total_tokens": 21256,
+       "completion_tokens_details": {
+        "reasoning_tokens": 280
+       }
+      }
+     },
+     "ecg": {
+      "served_name": "ecg-lora",
+      "latency_ms": 14,
+      "finish_reason": "stop",
+      "truncated": false,
+      "complete": true,
+      "statements": {
+       "SR": {
+        "answer": false,
+        "p_yes": 0.1015
+       },
+       "AFIB": {
+        "answer": true,
+        "p_yes": 0.8997
+       },
+       "STACH": {
+        "answer": true,
+        "p_yes": 0.9691
+       },
+       "SBRAD": {
+        "answer": false,
+        "p_yes": 0.4601
+       },
+       "NORM": {
+        "answer": false,
+        "p_yes": 0.0706
+       },
+       "MI": {
+        "answer": false,
+        "p_yes": 0.3868
+       },
+       "STTC": {
+        "answer": true,
+        "p_yes": 0.5527
+       },
+       "CD": {
+        "answer": false,
+        "p_yes": 0.1863
+       },
+       "HYP": {
+        "answer": false,
+        "p_yes": 0.2673
+       }
+      },
+      "heart_rate": null,
+      "boxed": [
+       "STTC"
+      ],
+      "content": "SR: no\nAFIB: yes\nSTACH: yes\nSBRAD: no\nNORM: no\nMI: no\nSTTC: yes\nCD: no\nHYP: no\n\\boxed{STTC}",
+      "reasoning": null,
+      "usage": {
+       "prompt_tokens": 20911,
+       "completion_tokens": 53,
+       "total_tokens": 20964,
+       "completion_tokens_details": {
+        "reasoning_tokens": 0
+       }
+      }
+     }
+    },
+    "reference": null
+   }
+  }
+ ]
+}

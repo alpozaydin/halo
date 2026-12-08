@@ -1,0 +1,23 @@
+#!/bin/sh
+# Copy exactly what the static Space serves into <out>: page, display/thumb images, the answers JSON, README.
+# No model inputs, no backend code, no tests. Refuses to package the INVENTED mock answers unless --allow-mock is
+# given (for a private preview only): a public page must show real stored outputs (runbook step 7 first).
+set -eu
+HERE=$(cd "$(dirname "$0")/.." && pwd)
+OUT=${1:?usage: package_space.sh <output folder> [--allow-mock]}
+ALLOW_MOCK=${2:-}
+if [ ! -f "$HERE/contract/stored_outputs.json" ] && [ "$ALLOW_MOCK" != "--allow-mock" ]; then
+  echo "error: contract/stored_outputs.json is missing. Run 'modal run modal_app.py::store_gallery' first," >&2
+  echo "       or pass --allow-mock for a private preview (the page then shows invented, stamped answers)." >&2
+  exit 1
+fi
+mkdir -p "$OUT/contract" "$OUT/gallery"
+cp "$HERE/index.html" "$HERE/app.js" "$HERE/style.css" "$OUT/"
+cp "$HERE/space/README.md" "$OUT/README.md"
+cp -R "$HERE/gallery/display" "$HERE/gallery/thumb" "$OUT/gallery/"
+if [ -f "$HERE/contract/stored_outputs.json" ]; then
+  cp "$HERE/contract/stored_outputs.json" "$OUT/contract/"
+else
+  cp "$HERE/contract/mock_outputs.json" "$OUT/contract/"
+fi
+du -sh "$OUT"

@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ECG photo reader · Muse Glimmer 30B fine-tuned with Halo</title>
+  <meta name="description" content="Research demo and writeup: Muse Glimmer 30B fine-tuned with Halo to read photos of paper 12-lead ECGs. Not a medical device.">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <a class="skip" href="#reading">Skip to the reading</a>
+  <p class="notice" role="note">
+    <strong>Research demo. Not a medical device.</strong>
+    It has not been tested on patients and its answers can be wrong. Never use it to make a decision about anyone's care.
+  </p>
+
+  <header class="masthead">
+    <div class="masthead-text">
+      <h1>Reading paper ECGs from a photo</h1>
+      <p class="byline"><strong>Team lead:</strong> <a href="https://github.com/alpozaydin">@alpozaydin</a> · team inek[3] · White Circle Halo Competition, track ft-meta</p>
+      <p class="lede">Muse Glimmer 30B, fine-tuned with Halo on rendered PTB-XL ECGs. It answers nine yes/no statements
+        about a 12-lead ECG image, then gives the heart rate and the diagnostic classes. Every answer sits next to the base
+        model's answer to the same image and the same question.</p>
+      <p class="links-top">
+        <a href="#writeup">Writeup</a>
+        <a href="#todo-model" data-slot="model-url">Model</a>
+        <a href="#todo-dataset" data-slot="dataset-url">Dataset</a>
+        <a href="#todo-code" data-slot="code-url">Code</a>
+        <a href="#todo-post" data-slot="post-url">Post on X</a>
+      </p>
+    </div>
+    <p class="status" id="status" data-state="mock" aria-live="polite">
+      <span class="status-dot" aria-hidden="true"></span>
+      <span id="status-text">Example answers only</span>
+    </p>
+  </header>
+
+  <main id="demo">
+    <section class="workbench" aria-labelledby="workbench-h">
+      <h2 id="workbench-h" class="visually-hidden">Choose an ECG</h2>
+      <div class="sheet" id="sheet">
+        <div class="sheet-empty" id="sheet-empty">
+          <p class="sheet-title">Add a photo of a 12-lead ECG</p>
+          <p class="sheet-hint">Upload one or pick an example. A flat sheet in even light with the whole page in frame reads best.</p>
+        </div>
+        <img id="preview" alt="" hidden>
+        <p class="sheet-caption" id="sheet-caption" hidden></p>
+      </div>
+
+      <div class="actions">
+        <button class="btn btn-quiet" id="upload-btn" type="button">Upload an image</button>
+        <button class="btn btn-quiet only-touch" id="camera-btn" type="button">Take a photo</button>
+        <input id="file-input" type="file" accept="image/jpeg,image/png" hidden>
+        <input id="camera-input" type="file" accept="image/*" capture="environment" hidden>
+        <button class="btn btn-primary" id="read-btn" type="button" disabled>Read this ECG</button>
+      </div>
+      <p class="privacy">Your image goes to a GPU server for this one request. It is not stored or logged.
+        Crop out names, dates of birth and record numbers before you upload.</p>
+    </section>
+
+    <aside class="examples" aria-labelledby="examples-h">
+      <h2 id="examples-h">Examples</h2>
+      <p class="examples-note" id="examples-note">PTB-XL test records (fold 10, never trained on), rendered with ecg-image-kit.
+        One per category, picked by a seeded draw. Their answers were stored once, so they show at once.</p>
+      <ul class="example-list" id="example-list"></ul>
+    </aside>
+
+    <section class="reading" id="reading" aria-labelledby="reading-h" data-state="empty" tabindex="-1">
+      <div class="reading-head">
+        <h2 id="reading-h">Reading</h2>
+        <p class="stamp" id="mock-stamp" hidden>Invented answers, not model output</p>
+        <p class="stored-note" id="stored-note" hidden></p>
+      </div>
+
+      <p class="reading-empty" id="reading-empty">Pick an example to see its stored answers, or upload a photo and choose <em>Read this ECG</em>.</p>
+
+      <div class="reading-wait" id="reading-wait" hidden>
+        <p id="wait-text">Reading…</p>
+        <p class="wait-clock"><span id="wait-seconds">0</span> s</p>
+      </div>
+      <p class="wait-why" id="wait-why" hidden>The GPU sleeps when nobody is using it, so the first reading starts it.
+        That takes a few minutes. Later readings take seconds. The examples keep working meanwhile.</p>
+
+      <p class="reading-error" id="reading-error" role="alert" hidden></p>
+      <p class="callout" id="callout" hidden></p>
+
+      <div id="result" hidden>
+        <p class="tally" id="tally"></p>
+        <div class="table-wrap">
+          <table class="compare">
+            <caption class="visually-hidden">Each statement with the base model's answer, the fine-tuned model's answer and the reference label</caption>
+            <thead>
+              <tr>
+                <th scope="col" class="q-col">Statement</th>
+                <th scope="col" class="m-base">Base</th>
+                <th scope="col" class="m-ecg">Fine-tuned</th>
+                <th scope="col" class="m-ref" id="ref-head">Reference</th>
+              </tr>
+            </thead>
+            <tbody id="compare-body"></tbody>
+          </table>
+        </div>
+        <p class="probs-src">Bars show each model's own probability of <em>yes</em> at that line, read from its output tokens.
+          They are not calibrated risks.</p>
+
+        <div class="more">
+          <details>
+            <summary>Raw answers</summary>
+            <div class="raw-cols">
+              <div><h3>Base</h3><pre id="raw-base"></pre></div>
+              <div><h3>Fine-tuned</h3><pre id="raw-ecg"></pre></div>
+            </div>
+          </details>
+          <details id="reasoning-box">
+            <summary>Base model's reasoning</summary>
+            <p class="muted">Both models are asked at reasoning strength <em>low</em>. The base model writes a short reasoning
+              before its answer. The fine-tuned model was trained to answer directly.</p>
+            <pre id="reasoning-base"></pre>
+          </details>
+          <details>
+            <summary>How this was asked</summary>
+            <dl class="how" id="how"></dl>
+            <pre id="question-text"></pre>
+          </details>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ===================== Writeup (skeleton: headings and slots only; the text is the team's) ===================== -->
+  <article class="writeup" id="writeup" aria-labelledby="writeup-h">
+    <h2 id="writeup-h">Writeup</h2>
+    <p class="slot">To write: one paragraph. What the model does, the headline before/after number with n and its
+      interval. Then the links above.</p>
+
+    <section id="why"><h3>Why this task</h3>
+      <p class="slot">To write: paper and phone-photo ECGs in practice; what signal models cannot do; what the base model does today (the measured base table).</p>
+    </section>
+
+    <section id="data"><h3>Data</h3>
+      <p class="slot">To write: PTB-XL 1.0.3 records rendered with ecg-image-kit (clean and photo styles), patient-wise folds 1-8 / 9 / 10,
+        label definition (PTB-XL benchmark superclasses), heart rate from PTB-XL+ 12SL, exclusions with counts. Figure: six renders.</p>
+    </section>
+
+    <section id="method"><h3>Method</h3>
+      <p class="slot">To write: Halo SFT LoRA on Glimmer (rank, alpha, learning rate, rows, steps, seed), reasoning strength low,
+        the answer format (nine lines, heart rate, boxed set), optional offline GRPO and its reward.</p>
+    </section>
+
+    <section id="results"><h3>Results</h3>
+      <p class="slot">To write: before/after on the fold-10 records not probed on Dec 7 (primary endpoints with intervals, 3 seeds),
+        the fresh-item generator's items as a second column, no-image controls (blank, text only, shuffled), clean vs photo,
+        general-ability check base vs ours. Why these benchmarks.</p>
+    </section>
+
+    <section id="real-use"><h3>Real applications we tried</h3>
+      <p class="slot">To write after the session. Skeleton:</p>
+      <ul class="slot-list">
+        <li><strong>Setup:</strong> n fold-10 sheets printed on A4 at 25 mm/s, printer model; phones used; lighting (daylight, desk lamp, dim room); angles; flat or folded sheet.</li>
+        <li><strong>Protocol:</strong> each photo sent once to both models through this page's backend (same request as the eval); photos taken before anyone saw an answer.</li>
+        <li><strong>Table:</strong> per condition, statements correct out of 9 and heart-rate error, base vs fine-tuned, n per cell.</li>
+        <li><strong>Failure examples:</strong> 2–3 photos with both answers, picked by a fixed seed.</li>
+        <li><strong>What it means and what it does not:</strong> these are our own photos of renders, not hospital ECGs.</li>
+      </ul>
+    </section>
+
+    <section id="limits"><h3>Limits and responsible use</h3>
+      <p><strong>Intended use:</strong> research only. Input is an image of a 12-lead ECG. The output is a set of statements for a
+        person to check, never an autonomous decision.</p>
+      <p><strong>Not a medical device.</strong> Not prospectively tested and not for clinical decisions. All PTB-XL records come from
+        one German institution, recorded 1989–1996 on Schiller devices. The labels are the reference standard PTB-XL provides,
+        which contains known errors. Hosted readings send the image to a GPU server. The model itself can run locally.</p>
+      <p class="slot">To write: subgroups, label noise, what a "yes" on a blank page means, model card link.</p>
+    </section>
+
+    <section id="reproduce"><h3>How to reproduce</h3>
+      <p class="slot">To write: the eval command (3 seeds), the training command, the fresh-item generator command, minutes and GPU for each.</p>
+    </section>
+
+    <section id="third-party"><h3>Third-party materials</h3>
+      <ul>
+        <li>Muse Glimmer 30B, revision 1297fd7 (Apache-2.0)</li>
+        <li>PTB-XL 1.0.3 and PTB-XL+ 1.0.1 (CC BY 4.0)</li>
+        <li>ecg-image-kit, commit <span class="slot-inline">to fill</span> (BSD-3-Clause)</li>
+        <li>Halo, base commit <span class="slot-inline">to fill</span>; vLLM 0.32.0 in <code>halo:vllm-0.32.0-1.3.0</code></li>
+        <li><span class="slot-inline">to fill if used: G12EC (CC BY 4.0), CODE-test (CC BY 4.0), ECG-Image-Database (CC BY-ND 4.0, evaluation only, never republished), PULSE-7B (Apache-2.0), each with version</span></li>
+      </ul>
+    </section>
+
+    <section id="platforms"><h3>Platforms used</h3>
+      <div class="table-wrap">
+      <table class="platforms">
+        <thead><tr><th scope="col">Platform</th><th scope="col">What ran there and why</th><th scope="col">How much</th><th scope="col">Code</th></tr></thead>
+        <tbody>
+          <tr><td>Modal</td><td>Rendering, LoRA training on B200, eval runs and this demo's GPU backend (vLLM, scale to zero)</td><td><span class="slot-inline">GPU hours, $</span></td><td><a href="#todo-code" data-slot="modal-code">inek3/modal/, demo backend</a></td></tr>
+          <tr><td>Hugging Face</td><td>Model, dataset and this Space</td><td>—</td><td><a href="#todo-code" data-slot="hf-code">links</a></td></tr>
+          <tr><td>OpenRouter</td><td>Base-model probe before training</td><td><span class="slot-inline">tokens, $</span></td><td><a href="#todo-code" data-slot="or-code">exp/ecg-baseline</a></td></tr>
+          <tr><td><span class="slot-inline">others if used</span></td><td></td><td></td><td></td></tr>
+        </tbody>
+      </table>
+      </div>
+    </section>
+
+    <section id="team"><h3>Team</h3>
+      <p class="slot">To write: names and roles.</p>
+    </section>
+  </article>
+
+  <footer class="foot">
+    <p>Built for the White Circle Halo Competition and trained with Halo. Base model: Muse Glimmer 30B (Apache-2.0).
+      Data: PTB-XL 1.0.3 and PTB-XL+ 1.0.1 (CC BY 4.0), rendered with ecg-image-kit (BSD-3-Clause).</p>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>

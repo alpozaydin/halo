@@ -1,0 +1,273 @@
+{
+ "note": "Real PTB-XL fold-10 renders. Selection, render seeds and file hashes recorded for reproduction.",
+ "pool": "66 fold-10 records available locally (convenience subset)",
+ "items": [
+  {
+   "id": "norm-14170-clean",
+   "title": "Normal ECG, sinus rhythm",
+   "kind": "clean",
+   "ecg_id": 14170,
+   "fold": 10,
+   "model_input": "gallery/model/clean/14170.jpg",
+   "sha256": "b5f84155dc56ec6d1c7145ac2bd01034ea876965f3656b053fd500012d4d6fc7",
+   "render": {
+    "script": "inek3/ecg/render.py (+ r2-generator seeding patch 0001)",
+    "variant": "clean",
+    "seed": 14170,
+    "size": [
+     2016,
+     1568
+    ]
+   },
+   "selection": {
+    "stratum": "norm",
+    "candidates": 19,
+    "seed": 20261208
+   },
+   "reference": {
+    "rhythms": [
+     "SR"
+    ],
+    "superclasses": [
+     "NORM"
+    ],
+    "heart_rate": 76,
+    "source": "PTB-XL 1.0.3 statements; heart rate PTB-XL+ 1.0.1 12SL"
+   },
+   "display": "gallery/display/14170-clean.jpg",
+   "thumb": "gallery/thumb/14170-clean.jpg"
+  },
+  {
+   "id": "afib-318-clean",
+   "title": "Atrial fibrillation",
+   "kind": "clean",
+   "ecg_id": 318,
+   "fold": 10,
+   "model_input": "gallery/model/clean/318.jpg",
+   "sha256": "360035d859e702c224815d2a664e9975fa6e2c342fa9725f8075f80d223c9436",
+   "render": {
+    "script": "inek3/ecg/render.py (+ r2-generator seeding patch 0001)",
+    "variant": "clean",
+    "seed": 318,
+    "size": [
+     2016,
+     1568
+    ]
+   },
+   "selection": {
+    "stratum": "afib",
+    "candidates": 3,
+    "seed": 20261208
+   },
+   "reference": {
+    "rhythms": [
+     "AFIB"
+    ],
+    "superclasses": [
+     "STTC"
+    ],
+    "heart_rate": 93,
+    "source": "PTB-XL 1.0.3 statements; heart rate PTB-XL+ 1.0.1 12SL"
+   },
+   "display": "gallery/display/318-clean.jpg",
+   "thumb": "gallery/thumb/318-clean.jpg"
+  },
+  {
+   "id": "multi-14937-clean",
+   "title": "Several diagnostic classes",
+   "kind": "clean",
+   "ecg_id": 14937,
+   "fold": 10,
+   "model_input": "gallery/model/clean/14937.jpg",
+   "sha256": "3e221f0c594dc19c9d8a0303d729fb3d380ff234043e01d0fec64cf34a3d4e18",
+   "render": {
+    "script": "inek3/ecg/render.py (+ r2-generator seeding patch 0001)",
+    "variant": "clean",
+    "seed": 14937,
+    "size": [
+     2016,
+     1568
+    ]
+   },
+   "selection": {
+    "stratum": "multi",
+    "candidates": 14,
+    "seed": 20261208
+   },
+   "reference": {
+    "rhythms": [],
+    "superclasses": [
+     "CD",
+     "MI"
+    ],
+    "heart_rate": 81,
+    "source": "PTB-XL 1.0.3 statements; heart rate PTB-XL+ 1.0.1 12SL"
+   },
+   "display": "gallery/display/14937-clean.jpg",
+   "thumb": "gallery/thumb/14937-clean.jpg"
+  },
+  {
+   "id": "tachy-892-photo",
+   "title": "Sinus tachycardia",
+   "kind": "photo",
+   "ecg_id": 892,
+   "fold": 10,
+   "model_input": "gallery/model/photo/892.jpg",
+   "sha256": "6f34f023626e16755311a8f3dd1459f2824ab1f4fc0ccac500125285012da38a",
+   "render": {
+    "script": "inek3/ecg/render.py (+ r2-generator seeding patch 0001)",
+    "variant": "photo",
+    "seed": 892,
+    "size": [
+     2016,
+     1568
+    ]
+   },
+   "selection": {
+    "stratum": "tachy",
+    "candidates": 5,
+    "seed": 20261208
+   },
+   "reference": {
+    "rhythms": [
+     "STACH"
+    ],
+    "superclasses": [
+     "NORM"
+    ],
+    "heart_rate": 106,
+    "source": "PTB-XL 1.0.3 statements; heart rate PTB-XL+ 1.0.1 12SL"
+   },
+   "display": "gallery/display/892-photo.jpg",
+   "thumb": "gallery/thumb/892-photo.jpg"
+  },
+  {
+   "id": "brady-5915-photo",
+   "title": "Sinus bradycardia",
+   "kind": "photo",
+   "ecg_id": 5915,
+   "fold": 10,
+   "model_input": "gallery/model/photo/5915.jpg",
+   "sha256": "e1946cce852e2d39ea7c8ef48631cf2baa97e5404d79281db29ef10f912bcb6f",
+   "render": {
+    "script": "inek3/ecg/render.py (+ r2-generator seeding patch 0001)",
+    "variant": "photo",
+    "seed": 5915,
+    "size": [
+     2016,
+     1568
+    ]
+   },
+   "selection": {
+    "stratum": "brady",
+    "candidates": 2,
+    "seed": 20261208
+   },
+   "reference": {
+    "rhythms": [
+     "SBRAD"
+    ],
+    "superclasses": [
+     "NORM"
+    ],
+    "heart_rate": 54,
+    "source": "PTB-XL 1.0.3 statements; heart rate PTB-XL+ 1.0.1 12SL"
+   },
+   "display": "gallery/display/5915-photo.jpg",
+   "thumb": "gallery/thumb/5915-photo.jpg"
+  },
+  {
+   "id": "mi-5826-photo",
+   "title": "Myocardial infarction",
+   "kind": "photo",
+   "ecg_id": 5826,
+   "fold": 10,
+   "model_input": "gallery/model/photo/5826.jpg",
+   "sha256": "4a21b2006206f39a5a4be9d85220b50b53d00f5e6dc3ec66d2808122b592121f",
+   "render": {
+    "script": "inek3/ecg/render.py (+ r2-generator seeding patch 0001)",
+    "variant": "photo",
+    "seed": 5826,
+    "size": [
+     2016,
+     1568
+    ]
+   },
+   "selection": {
+    "stratum": "mi",
+    "candidates": 14,
+    "seed": 20261208
+   },
+   "reference": {
+    "rhythms": [
+     "SR"
+    ],
+    "superclasses": [
+     "CD",
+     "MI"
+    ],
+    "heart_rate": 56,
+    "source": "PTB-XL 1.0.3 statements; heart rate PTB-XL+ 1.0.1 12SL"
+   },
+   "display": "gallery/display/5826-photo.jpg",
+   "thumb": "gallery/thumb/5826-photo.jpg"
+  },
+  {
+   "id": "hard-5826",
+   "title": "Blurred, dim, cropped photo",
+   "kind": "hard",
+   "ecg_id": 5826,
+   "fold": 10,
+   "model_input": "gallery/model/hard/5826.jpg",
+   "sha256": "e3ecb633091277f7e38c7d500f996681d3aaccb19107e35a1861a1681e7453c8",
+   "render": {
+    "script": "photo render above, then tools/build_gallery.py degrade()",
+    "blur_radius_px": 5.04,
+    "brightness": 0.426,
+    "contrast": 0.7,
+    "crop_box": [
+     362,
+     188,
+     2016,
+     1568
+    ],
+    "seed": 20267034
+   },
+   "selection": {
+    "stratum": "degraded copy of mi",
+    "seed": 20261208
+   },
+   "reference": {
+    "rhythms": [
+     "SR"
+    ],
+    "superclasses": [
+     "CD",
+     "MI"
+    ],
+    "heart_rate": 56,
+    "source": "PTB-XL 1.0.3 statements; heart rate PTB-XL+ 1.0.1 12SL"
+   },
+   "display": "gallery/display/5826-hard.jpg",
+   "thumb": "gallery/thumb/5826-hard.jpg"
+  },
+  {
+   "id": "blank",
+   "title": "Blank page (no ECG)",
+   "kind": "blank",
+   "ecg_id": null,
+   "fold": null,
+   "model_input": "gallery/model/blank/blank.jpg",
+   "sha256": "f97513c9d893535bebf6f58fec0dbb0d00ed42cbd1431e95d44e8c016eae7fe7",
+   "render": {
+    "script": "white 2016x1568 JPEG q92, as predict.py's blank control"
+   },
+   "selection": {
+    "stratum": "eval control"
+   },
+   "reference": null,
+   "display": "gallery/display/blank.jpg",
+   "thumb": "gallery/thumb/blank.jpg"
+  }
+ ]
+}

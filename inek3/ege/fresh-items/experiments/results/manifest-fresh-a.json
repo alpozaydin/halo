@@ -1,0 +1,72 @@
+{
+ "generator": "fresh-0.1",
+ "command": "python -m inek3.ecg.fresh --seed 4242 --n 8 --out /private/tmp/claude-501/s/393081859589/scratchpad/r2gen/out/fresh-a --cache ../dl-r2-fresh-cache --workers 8",
+ "seed": 4242,
+ "split": "test",
+ "folds": [
+  10
+ ],
+ "n_records": 8,
+ "n_patients": 8,
+ "n_rows": 16,
+ "variants": {
+  "clean": 8,
+  "photo": 8
+ },
+ "prompt_variant": "train",
+ "training_prompt_sha256": "a28362c9c6412e2590183f3ca8221eb9f6d0fe78a11f3f10117e2c77d7636245",
+ "with_heart_rate": false,
+ "heart_rate_column": null,
+ "label_counts_per_record": {
+  "SR": 6,
+  "AFIB": 0,
+  "STACH": 1,
+  "SBRAD": 1,
+  "NORM": 3,
+  "MI": 4,
+  "STTC": 1,
+  "CD": 3,
+  "HYP": 1
+ },
+ "draw_sha256": "b4b0c4a695717f0a9384fb85e92015b90c2b38cae91f984c252d9cf522d8a7eb",
+ "items_portable_sha256": "43999c7abc44b02ba8b2681b8def0bebfc343ce817cc8be0964e700a54de9a0c",
+ "images_sha256_list_sha256": "ea955eead49c999aec1fabda116e4ec84f780b8e05da7273a002c5610835b297",
+ "excluded_ecg_ids": null,
+ "patients_shared_with_folds_1_8": 0,
+ "overlap": null,
+ "inputs": {
+  "ptb-xl": "PTB-XL 1.0.3 (CC BY 4.0), https://physionet.org/files/ptb-xl/1.0.3/",
+  "metadata_sha256": {
+   "SHA256SUMS.txt": "b7224b92b341511ec3ceb13dc6652079b2c36a06504bcb49506f157f51dc695d",
+   "ptbxl_database.csv": "7600de9c1b27d181d850b3c6038a35d7c3ddb6bb33b702e3a20252a6859d216b",
+   "scp_statements.csv": "ad05b0b1fcae83bb1230755ad9cfc7c96f303feddc08a4a9ad5bdc9ca63bac8f"
+  },
+  "ecg-image-kit": "27b90f56896c9fc78b05a83ca14844ea2637aa0b (fetched and SHA-256 checked)",
+  "render_seeding_patch": true
+ },
+ "environment": {
+  "python": "3.10.18",
+  "machine": "arm64",
+  "system": "Darwin",
+  "packages": {
+   "numpy": "1.26.4",
+   "pillow": "10.3.0",
+   "opencv-python-headless": null,
+   "opencv-python": "4.6.0.66",
+   "matplotlib": "3.10.9",
+   "scipy": "1.15.3",
+   "imgaug": "0.4.0",
+   "scikit-image": "0.21.0",
+   "wfdb": "4.1.2",
+   "pandas": "2.2.2"
+  }
+ },
+ "timings": {
+  "metadata_and_draw_s": 184.3,
+  "record_fetch_s": 2.9,
+  "kit_s": 9.0,
+  "render_s": 18.4,
+  "total_s": 215.0,
+  "workers": 8
+ }
+}

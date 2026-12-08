@@ -1,0 +1,81 @@
+# DRAFT (inek[3], research/04-training). Pilot LoRA SFT: Muse Glimmer 30B on ~2k ECG photo rows, one B200.
+# Derived from examples/sft/muse_glimmer/muse-glimmer-30b-ultrachat-lora.yaml (Halo competition branch d1828363).
+# Changes vs the stock recipe, each for a reason:
+#   - dataset: one pre-mixed image dataset (messages + images columns); a dataset: list keeps only the columns
+#     every source shares (halo/data/sources/corpus.py:200-222), which can drop `images` beside a text source.
+#   - effective batch 16 and fractional warmup: at the stock 64 / warmup_steps 32, 2k rows give 31 steps and the
+#     run would never leave warmup.
+#   - max_length sized to the image grid: rows over max_length are dropped (sft.md:13) and a VLM batch over it
+#     raises (sft.md:113). Images are pre-rendered at 1008x1344 px = 36x48 = 1,728 image tokens; the row is
+#     ~1.95k tokens with the system line, the question and the answer.
+#   - report_to none, explicit seeds.
+# Launch (inside the Halo image, repo root mounted at /workspace):
+#   PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True python scripts/training/sft.py <this config> \
+#     --output_dir=/mnt/runs/pilot-a --seed=1234 --data_seed=1234
+
+# --- Model ---
+model_name_or_path: meta-models/Muse-Glimmer-30B
+model_revision: 1297fd7dfeac4598948a5d15886968435c81c2b7
+use_liger_kernel: false
+
+# --- Dataset ---
+# save_to_disk copy of the HF dataset at a pinned commit (modal_train.py fetch_dataset); Halo loads a local
+# directory only if save_to_disk wrote it (halo/data/sources/loading.py:88-100). For the jury's recipe, replace this
+# with the public hub id. Train and validation splits are shipped in the dataset itself. test_size is left unset so the curated split is kept
+# (dataset-formats.md:13-19).
+dataset:
+- /mnt/data/ecg-sft-pilot
+conversation_field: messages
+images_field: images
+
+# --- Loss masking ---
+train_on_completions_only: true
+assistant_message_template: "<|start|>assistant"
+
+# --- LoRA (stock targets: the 7 projections of the 52 language-model layers; 383.4M params at r 64) ---
+use_peft: true
+lora_r: 64
+lora_alpha: 128
+lora_dropout: 0.05
+lora_target_modules: '.*language_model\.layers\.\d+\.(self_attn\.(original_attention\.)?(q_proj|k_proj|v_proj|o_proj)|mlp\.(gate_proj|up_proj|down_proj))'
+
+# --- Training ---
+seed: 1234
+data_seed: 1234
+per_device_train_batch_size: 4
+per_device_eval_batch_size: 4
+gradient_accumulation_steps: 4          # effective batch 16 -> 2,000 rows x 2 epochs = 250 optimizer steps
+num_train_epochs: 2.0
+gradient_checkpointing: true
+gradient_checkpointing_kwargs:
+  use_reentrant: false
+learning_rate: 1.0e-04
+lr_scheduler_type: cosine
+warmup_steps: 0.05                      # below 1 = fraction of the run (sft.md:86)
+weight_decay: 0.0
+max_grad_norm: 1.0
+
+# --- Sequence length (no packing: the VLM path refuses it) ---
+max_length: 2304
+packing: false
+
+# --- Output ---
+output_dir: /mnt/runs/pilot
+eval_strategy: steps
+eval_steps: 50
+save_strategy: steps
+save_steps: 125
+save_total_limit: 2
+save_only_model: true
+
+# --- Logging ---
+logging_steps: 1
+logging_first_step: true
+report_to: none
+
+# --- Data loading ---
+dataloader_num_workers: 8
+
+# --- Chat template ---
+chat_template: jinja-templates/muse-glimmer/muse-glimmer-reasoning-effort.jinja
+force_chat_template: true

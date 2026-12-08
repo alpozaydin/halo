@@ -1,0 +1,84 @@
+{
+ "generator": "fresh-0.1",
+ "command": "python -m inek3.ecg.fresh --seed 4243 --n 30 --variants clean --prompt paraphrase --out /private/tmp/claude-501/s/393081859589/scratchpad/r2gen/out/fresh-para --cache ../dl-r2-fresh-cache --workers 8 --train-rows /private/tmp/claude-501/s/393081859589/scratchpad/r2gen/out/fresh-a/items.jsonl",
+ "seed": 4243,
+ "split": "test",
+ "folds": [
+  10
+ ],
+ "n_records": 30,
+ "n_patients": 30,
+ "n_rows": 30,
+ "variants": {
+  "clean": 30
+ },
+ "prompt_variant": "paraphrase",
+ "training_prompt_sha256": "a28362c9c6412e2590183f3ca8221eb9f6d0fe78a11f3f10117e2c77d7636245",
+ "with_heart_rate": false,
+ "heart_rate_column": null,
+ "label_counts_per_record": {
+  "SR": 23,
+  "AFIB": 4,
+  "STACH": 0,
+  "SBRAD": 1,
+  "NORM": 15,
+  "MI": 7,
+  "STTC": 5,
+  "CD": 7,
+  "HYP": 4
+ },
+ "draw_sha256": "2760dcb2ae8e34cbb1e2efd28acbc1d2f6bc7ea3768d993ac6fc00e09c8a26dc",
+ "items_portable_sha256": "d648a8e487eecf2e7008032e9e2337303c7167f97f0adaa5d6b0833cbb025388",
+ "images_sha256_list_sha256": "932500ab72dd7144167c73c6ace72f2fd59bc9392bbe96895acf5639c017f539",
+ "excluded_ecg_ids": null,
+ "patients_shared_with_folds_1_8": 0,
+ "overlap": {
+  "train_files": [
+   "/private/tmp/claude-501/s/393081859589/scratchpad/r2gen/out/fresh-a/items.jsonl"
+  ],
+  "train_rows": 16,
+  "shared_ecg_ids": [
+   4245
+  ],
+  "shared_patients": 1,
+  "question_identical_to_a_training_question": 0,
+  "question_8gram_share_max": 0.3620689655172414,
+  "answer_identical_to_a_training_answer": 16,
+  "note": "The primary slice reuses the training prompt on purpose and answers come from a closed label set, so identical question and answer text is expected; freshness is the record, the patient and the render."
+ },
+ "inputs": {
+  "ptb-xl": "PTB-XL 1.0.3 (CC BY 4.0), https://physionet.org/files/ptb-xl/1.0.3/",
+  "metadata_sha256": {
+   "SHA256SUMS.txt": "b7224b92b341511ec3ceb13dc6652079b2c36a06504bcb49506f157f51dc695d",
+   "ptbxl_database.csv": "7600de9c1b27d181d850b3c6038a35d7c3ddb6bb33b702e3a20252a6859d216b",
+   "scp_statements.csv": "ad05b0b1fcae83bb1230755ad9cfc7c96f303feddc08a4a9ad5bdc9ca63bac8f"
+  },
+  "ecg-image-kit": "27b90f56896c9fc78b05a83ca14844ea2637aa0b (fetched and SHA-256 checked)",
+  "render_seeding_patch": true
+ },
+ "environment": {
+  "python": "3.10.18",
+  "machine": "arm64",
+  "system": "Darwin",
+  "packages": {
+   "numpy": "1.26.4",
+   "pillow": "10.3.0",
+   "opencv-python-headless": null,
+   "opencv-python": "4.6.0.66",
+   "matplotlib": "3.10.9",
+   "scipy": "1.15.3",
+   "imgaug": "0.4.0",
+   "scikit-image": "0.21.0",
+   "wfdb": "4.1.2",
+   "pandas": "2.2.2"
+  }
+ },
+ "timings": {
+  "metadata_and_draw_s": 0.5,
+  "record_fetch_s": 6.1,
+  "kit_s": 0.0,
+  "render_s": 16.2,
+  "total_s": 23.4,
+  "workers": 8
+ }
+}

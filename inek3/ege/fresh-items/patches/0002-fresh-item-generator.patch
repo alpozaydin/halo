@@ -1,0 +1,757 @@
+diff --git a/inek3/ecg/fresh.py b/inek3/ecg/fresh.py
+new file mode 100644
+index 0000000..ba440e0
+--- /dev/null
++++ b/inek3/ecg/fresh.py
+@@ -0,0 +1,390 @@
++"""Fresh ECG eval items for the jury: a new seeded draw of held-out PTB-XL records, rendered and written exactly as
++``build_dataset`` writes training and eval rows, so ``predict.py`` and ``evaluate.py`` score them unchanged.
++
++Everything that decides what a row looks like is imported from ``build_dataset``, ``report``, ``labels`` and
++``render``; this module only fetches inputs, checks them and writes a manifest. Usage (from the repo root):
++
++    python -m inek3.ecg.fresh --seed 4242 --n 300 --out /tmp/ecg-fresh
++    python -m inek3.ecg.predict --rows /tmp/ecg-fresh/items.jsonl --out /tmp/ecg-fresh/preds.jsonl --base-url ... --model ...
++    python -m inek3.ecg.evaluate --rows /tmp/ecg-fresh/items.jsonl --preds /tmp/ecg-fresh/preds.jsonl --variant clean --out ...
++
++Inputs come from public, pinned sources and are SHA-256 checked: PTB-XL 1.0.3 metadata and the drawn records from
++PhysioNet (or ``--ptbxl`` for a local copy), the ecg-image-kit files at one commit from GitHub (or ``--kit``).
++"""
++
++from __future__ import annotations
++
++import argparse
++import hashlib
++import importlib.metadata
++import json
++import logging
++import os
++import platform
++import re
++import sys
++import time
++import urllib.request
++from collections import Counter
++from concurrent.futures import ThreadPoolExecutor
++from pathlib import Path
++
++from inek3.ecg import render
++from inek3.ecg.build_dataset import _read_ecg_ids, build_jobs, build_row, select_records
++from inek3.ecg.kit_files import KIT_COMMIT, KIT_FILES
++from inek3.ecg.labels import RHYTHMS, SPLIT_FOLDS, SUPERCLASSES, load_heart_rates, load_records
++from inek3.ecg.report import build_question
++
++logger = logging.getLogger(__name__)
++
++VERSION = "fresh-0.1"
++PTBXL_URL = "https://physionet.org/files/ptb-xl/1.0.3/"
++PTBXL_PLUS_URL = "https://physionet.org/files/ptb-xl-plus/1.0.1/features/"
++KIT_URL = f"https://raw.githubusercontent.com/alphanumericslab/ecg-image-kit/{KIT_COMMIT}/codes/ecg-image-generator/"
++PINNED = {  # file -> SHA-256, checked against PhysioNet's SHA256SUMS.txt on 8 Dec 2026
++    "SHA256SUMS.txt": "b7224b92b341511ec3ceb13dc6652079b2c36a06504bcb49506f157f51dc695d",
++    "ptbxl_database.csv": "7600de9c1b27d181d850b3c6038a35d7c3ddb6bb33b702e3a20252a6859d216b",
++    "scp_statements.csv": "ad05b0b1fcae83bb1230755ad9cfc7c96f303feddc08a4a9ad5bdc9ca63bac8f",
++    "12sl_features.csv": "cd805ec672c305d0d5079bb87c83d629b91cf3534ce18d3717a960998d5e8b29",
++}
++# Seeds the team's own builds use; a fresh draw must not repeat them (build_dataset's default is 0).
++TEAM_SEEDS = frozenset({0})
++FETCH_WORKERS = 16
++ATTEMPTS = 6
++
++# Secondary slice only: the primary fresh items use the training prompt unchanged (report.build_question). These
++# rewordings keep the answer protocol that report.parse_answer reads, so the same scorer applies.
++PARAPHRASES = (
++    "Look at the 12-lead ECG in the image. For every statement listed below, reply yes or no on its own line, written "
++    "'<NAME>: yes' or '<NAME>: no', keeping the listed order. {rate}Finish with the diagnostic superclasses that are "
++    "present, in the listed order, inside \\boxed{{...}}.\n",
++    "Here is an ECG printout. Go through the statements below in order and mark each one, one line per statement, "
++    "as '<NAME>: yes' or '<NAME>: no'. {rate}Close with \\boxed{{...}} holding the diagnostic superclasses you find, "
++    "in the order they are listed.\n",
++    "Interpret the 12-lead ECG shown. Keep the order of the list below and answer every item on a separate line as "
++    "'<NAME>: yes' or '<NAME>: no'. {rate}End with the superclasses that apply, listed in order, in \\boxed{{...}}.\n",
++)
++PARAPHRASE_RATE = "After that, state the heart rate as 'Heart rate: <n> bpm'. "
++
++
++def sha256_file(path: Path) -> str:
++    h = hashlib.sha256()
++    with open(path, "rb") as f:
++        for block in iter(lambda: f.read(1 << 20), b""):
++            h.update(block)
++    return h.hexdigest()
++
++
++def fetch(url: str, dest: Path, sha256: str | None) -> Path:
++    """Download ``url`` to ``dest`` unless a copy with the right hash is there; retry, follow redirects, check."""
++    if dest.exists() and (sha256 is None or sha256_file(dest) == sha256):
++        return dest
++    dest.parent.mkdir(parents=True, exist_ok=True)
++    error = None
++    for attempt in range(ATTEMPTS):
++        try:
++            req = urllib.request.Request(url, headers={"User-Agent": "inek3-fresh-items"})
++            with urllib.request.urlopen(req, timeout=60) as resp:
++                data = resp.read()
++            if sha256 is not None and hashlib.sha256(data).hexdigest() != sha256:
++                raise ValueError(f"SHA-256 mismatch for {url}")
++            part = dest.with_suffix(dest.suffix + ".part")
++            part.write_bytes(data)
++            part.rename(dest)
++            return dest
++        except Exception as exc:  # network errors and 5xx: PhysioNet answers 502 now and then
++            error = exc
++            time.sleep(min(2**attempt, 20))
++    raise RuntimeError(f"could not fetch {url} after {ATTEMPTS} attempts: {error}")
++
++
++def ensure_metadata(ptbxl: Path) -> dict[str, str]:
++    """PTB-XL metadata fetched into ``ptbxl`` (a folder of our cache); returns the record checksums."""
++    for name in ("SHA256SUMS.txt", "ptbxl_database.csv", "scp_statements.csv"):
++        fetch(PTBXL_URL + name, ptbxl / name, PINNED[name])
++    sums = {}
++    for line in (ptbxl / "SHA256SUMS.txt").read_text().splitlines():
++        digest, _, name = line.partition(" ")
++        sums[name.strip()] = digest
++    return sums
++
++
++def check_local_metadata(ptbxl: Path, pinned: dict[str, str] = PINNED) -> None:
++    """Verify a user-supplied PTB-XL folder (e.g. Alp's ``ptb-xl-1.0.3/``, possibly a read-only mount) without
++    writing to it: the two metadata files must exist and match the pinned SHA-256."""
++    for name in ("ptbxl_database.csv", "scp_statements.csv"):
++        path = ptbxl / name
++        if not path.is_file():
++            raise FileNotFoundError(f"--ptbxl {ptbxl} has no {name}")
++        if sha256_file(path) != pinned[name]:
++            raise ValueError(f"{path} is not PTB-XL 1.0.3's {name} (SHA-256 differs from the pinned value)")
++
++
++def resolve_heart_rate_table(path: Path | None, cache: Path, pinned: dict[str, str] = PINNED) -> Path:
++    """The PTB-XL+ 12SL table: ``path`` if given (checked, never written), else fetched into the cache."""
++    if path is not None:
++        if sha256_file(path) != pinned["12sl_features.csv"]:
++            raise ValueError(f"{path} is not PTB-XL+ 1.0.1's 12sl_features.csv (SHA-256 differs from the pinned value)")
++        return path
++    return fetch(PTBXL_PLUS_URL + "12sl_features.csv", cache / "ptb-xl-plus" / "12sl_features.csv",
++                 pinned["12sl_features.csv"])
++
++
++def ensure_records(ptbxl: Path, record_paths: list[str], sums: dict[str, str], workers: int) -> None:
++    """Fetch the .hea/.dat of each drawn record from PhysioNet in parallel, each checked against SHA256SUMS.txt."""
++    files = [f"{rec}.{ext}" for rec in record_paths for ext in ("hea", "dat")]
++    with ThreadPoolExecutor(max_workers=workers) as pool:
++        list(pool.map(lambda name: fetch(PTBXL_URL + name, ptbxl / name, sums[name]), files))
++
++
++def ensure_kit(kit: Path) -> Path:
++    """The ecg-image-kit files the renderer reads, at the pinned commit, laid out as a checkout."""
++    gen = kit / "codes" / "ecg-image-generator"
++    with ThreadPoolExecutor(max_workers=8) as pool:
++        list(pool.map(lambda item: fetch(KIT_URL + item[0], gen / item[0], item[1]), KIT_FILES))
++    return kit
++
++
++def check_kit(kit: Path) -> list[str]:
++    """Paths of the pinned kit files that are missing or differ in ``kit`` (a user-supplied checkout)."""
++    gen = kit / "codes" / "ecg-image-generator"
++    return [rel for rel, digest in KIT_FILES if not (gen / rel).exists() or sha256_file(gen / rel) != digest]
++
++
++def dhash(path: Path, size: int = 16) -> str:
++    """Difference hash (``size``**2 bits) of the image, for near-duplicate checks across renders."""
++    from PIL import Image
++
++    img = Image.open(path).convert("L").resize((size + 1, size), Image.Resampling.LANCZOS)
++    px = list(img.getdata())
++    bits = [px[r * (size + 1) + c] > px[r * (size + 1) + c + 1] for r in range(size) for c in range(size)]
++    return f"{int(''.join('1' if b else '0' for b in bits), 2):0{size * size // 4}x}"
++
++
++def ngrams(text: str, n: int = 8) -> set[tuple[str, ...]]:
++    words = re.findall(r"\w+", text.lower())
++    return {tuple(words[i : i + n]) for i in range(len(words) - n + 1)}
++
++
++def overlap_report(rows: list[dict], train_paths: list[Path]) -> dict:
++    """What a training-vs-fresh overlap check finds: shared records and patients, identical prompts and answers."""
++    train_ids, train_patients, train_questions, train_answers = set(), set(), Counter(), Counter()
++    for path in train_paths:
++        for line in path.read_text().splitlines():
++            if not line.strip():
++                continue
++            row = json.loads(line)
++            train_ids.add(row["ecg_id"])
++            train_patients.add(row["patient_id"])
++            conv = json.loads(row["prompt"]) if isinstance(row["prompt"], str) else row["prompt"]
++            train_questions[conv[0]["content"][1]["text"]] += 1
++            train_answers[conv[1]["content"]] += 1
++    fresh_q = [json.loads(r["prompt"])[0]["content"][1]["text"] for r in rows]
++    fresh_a = [json.loads(r["prompt"])[1]["content"] for r in rows]
++    train_grams = set().union(*(ngrams(q) for q in train_questions)) if train_questions else set()
++    return {
++        "train_files": [str(p) for p in train_paths],
++        "train_rows": sum(train_answers.values()),
++        "shared_ecg_ids": sorted({r["ecg_id"] for r in rows} & train_ids),
++        "shared_patients": len({r["patient_id"] for r in rows} & train_patients),
++        "question_identical_to_a_training_question": sum(q in train_questions for q in fresh_q),
++        "question_8gram_share_max": max((len(ngrams(q) & train_grams) / max(len(ngrams(q)), 1) for q in fresh_q), default=0.0),
++        "answer_identical_to_a_training_answer": sum(a in train_answers for a in fresh_a),
++        "note": "The primary slice reuses the training prompt on purpose and answers come from a closed label set, so "
++        "identical question and answer text is expected; freshness is the record, the patient and the render.",
++    }
++
++
++def package_versions() -> dict[str, str | None]:
++    out = {}
++    for name in ("numpy", "pillow", "opencv-python-headless", "opencv-python", "matplotlib", "scipy", "imgaug",
++                 "scikit-image", "wfdb", "pandas"):
++        try:
++            out[name] = importlib.metadata.version(name)
++        except importlib.metadata.PackageNotFoundError:
++            out[name] = None
++    return out
++
++
++def resolve_question(with_heart_rate: bool, variant: str, index: int) -> str:
++    base = build_question(with_heart_rate)
++    if variant == "train":
++        return base
++    statements = base.split("\n", 1)[1]
++    return PARAPHRASES[index % len(PARAPHRASES)].format(rate=PARAPHRASE_RATE if with_heart_rate else "") + statements
++
++
++def main() -> None:
++    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
++    ap.add_argument("--seed", type=int, required=True, help="draws the records and every render; not a team seed")
++    ap.add_argument("--n", type=int, required=True, help="number of records (rows = n x variants)")
++    ap.add_argument("--out", type=Path, required=True, help="output folder, outside the repo")
++    ap.add_argument("--split", choices=("test", "val"), default="test", help="test = fold 10 (default), val = fold 9")
++    ap.add_argument("--variants", default="clean,photo", help="comma list; every record is rendered in each")
++    ap.add_argument("--photo-share", type=float, help="instead one image per record, photo with this chance")
++    ap.add_argument("--size", choices=sorted(render.IMAGE_SIZES), default="full")
++    ap.add_argument("--heart-rate-column", help="add the heart-rate line, as training did; 12SL column, e.g. HR_Ventr_Global")
++    ap.add_argument("--exclude-ecg-ids", type=Path, action="append", default=[],
++                    help="drop these ECGs (JSONL with ecg_id or one id per line), e.g. the frozen eval rows; repeatable")
++    ap.add_argument("--train-rows", type=Path, action="append", default=[],
++                    help="training JSONL from build_dataset; the overlap check runs against it; repeatable")
++    ap.add_argument("--prompt", choices=("train", "paraphrase"), default="train",
++                    help="train = the exact training prompt (primary); paraphrase = robustness slice")
++    ap.add_argument("--ptbxl", type=Path, help="local PTB-XL 1.0.3 folder holding every record that can be drawn; "
++                    "read only, metadata SHA-256 checked; otherwise the draw is fetched into --cache")
++    ap.add_argument("--heart-rates", type=Path, help="local PTB-XL+ 12sl_features.csv (read only, SHA-256 checked); "
++                    "otherwise fetched into --cache when --heart-rate-column is set")
++    ap.add_argument("--kit", type=Path, help="local ecg-image-kit checkout at the pinned commit; otherwise fetched")
++    ap.add_argument("--cache", type=Path, default=Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "inek3-fresh")
++    ap.add_argument("--workers", type=int, default=os.cpu_count() or 1)
++    ap.add_argument("--allow-team-seed", action="store_true", help=argparse.SUPPRESS)
++    args = ap.parse_args()
++    logging.basicConfig(level=logging.INFO, format="%(message)s")
++    t0 = time.time()
++    if args.seed in TEAM_SEEDS and not args.allow_team_seed:
++        ap.error(f"seed {args.seed} is one the team's own builds use; pick another")
++    variants = args.variants.split(",")
++    if set(variants) - set(render.VARIANTS):
++        ap.error(f"unknown variants; choose from {render.VARIANTS}")
++    if "photo" in variants or args.photo_share:
++        if not hasattr(render, "_seed_all"):
++            ap.error("inek3/ecg/render.py lacks the seeding fix (patch 0001); photo renders would not be reproducible")
++    out = args.out.resolve()
++    if (out / "items.jsonl").exists():
++        ap.error(f"{out}/items.jsonl exists; use a new --out")
++
++    timings = {}
++    if args.heart_rates is not None and args.heart_rate_column is None:
++        ap.error("--heart-rates needs --heart-rate-column")
++    cache = args.cache.resolve()
++    if args.ptbxl is None:
++        ptbxl = cache / "ptb-xl-1.0.3"
++        sums = ensure_metadata(ptbxl)
++    else:  # never write into a user-supplied tree; its records must already be there (build_jobs checks)
++        ptbxl = args.ptbxl.resolve()
++        check_local_metadata(ptbxl)
++        sums = None
++    heart_rates = None
++    if args.heart_rate_column:
++        table = resolve_heart_rate_table(args.heart_rates and args.heart_rates.resolve(), cache)
++        heart_rates = load_heart_rates(table, args.heart_rate_column)
++    records = load_records(ptbxl, heart_rates)
++    train_patients = {r.patient_id for r in records if r.fold in SPLIT_FOLDS["train"]}
++    exclude = None
++    if args.exclude_ecg_ids:
++        ids = set().union(*(_read_ecg_ids(p) for p in args.exclude_ecg_ids))
++        exclude = out / "excluded_ecg_ids.txt"
++        out.mkdir(parents=True, exist_ok=True)
++        exclude.write_text("".join(f"{i}\n" for i in sorted(ids)))
++    select_args = argparse.Namespace(split=args.split, only_ecg_ids=None, exclude_ecg_ids=exclude,
++                                     heart_rates=args.heart_rate_column, limit=args.n, seed=args.seed)
++    chosen = select_records(records, select_args)
++    if len(chosen) < args.n:
++        logger.warning(f"only {len(chosen)} records are eligible; writing that many")
++    leaked = [r.ecg_id for r in chosen if r.patient_id in train_patients]
++    if leaked:
++        raise RuntimeError(f"{len(leaked)} drawn records share a patient with folds 1-8, e.g. {leaked[0]}")
++    timings["metadata_and_draw_s"] = round(time.time() - t0, 1)
++
++    t = time.time()
++    if args.ptbxl is None:
++        ensure_records(ptbxl, [r.record for r in chosen], sums, FETCH_WORKERS)
++    timings["record_fetch_s"] = round(time.time() - t, 1)
++    t = time.time()
++    if args.kit is None:
++        kit = ensure_kit(cache / f"ecg-image-kit-{KIT_COMMIT[:7]}")
++        kit_check = "fetched and SHA-256 checked"
++    else:
++        kit = args.kit.resolve()
++        bad = check_kit(kit)
++        if bad:
++            raise RuntimeError(f"--kit differs from commit {KIT_COMMIT[:7]} in {len(bad)} files, e.g. {bad[0]}")
++        kit_check = "local checkout, SHA-256 checked"
++    timings["kit_s"] = round(time.time() - t, 1)
++
++    job_args = argparse.Namespace(out=out, split=args.split, seed=args.seed, photo_share=args.photo_share,
++                                  variants=variants, ptbxl=ptbxl, size=args.size)
++    jobs = build_jobs(chosen, job_args)
++    by_id = {r.ecg_id: r for r in chosen}
++    t = time.time()
++    rows, image_hashes = [], {}
++    rel = {}  # absolute image path -> path relative to --out
++    for n, (job, path) in enumerate(zip(jobs, render.render_all(jobs, kit, args.workers), strict=True)):
++        record = by_id[int(job.dest.stem)]
++        row = build_row(record, job, heart_rates is not None)
++        if args.prompt != "train":
++            conv = json.loads(row["prompt"])
++            conv[0]["content"][1]["text"] = resolve_question(heart_rates is not None, args.prompt, n)
++            row["prompt"] = json.dumps(conv)
++        row["prompt_variant"] = args.prompt
++        rows.append(row)
++        key = str(path.relative_to(out))
++        image_hashes[key] = sha256_file(path)
++        rel[str(path)] = key
++        if (n + 1) % 100 == 0:
++            logger.info(f"  {n + 1}/{len(jobs)} images")
++    timings["render_s"] = round(time.time() - t, 1)
++
++    items_path = out / "items.jsonl"
++    with open(items_path.with_suffix(".part"), "w") as f:
++        for row in rows:
++            f.write(json.dumps(row) + "\n")
++    items_path.with_suffix(".part").rename(items_path)
++    (out / "images.sha256").write_text("".join(f"{h}  {k}\n" for k, h in sorted(image_hashes.items())))
++
++    # Portable content hash: the rows with each absolute image path replaced by its path relative to --out, so two
++    # runs in different folders or on different machines compare equal when they drew the same records, seeds, labels
++    # and text, whatever the pixels. Pixel identity is images_sha256_list_sha256, kept separate on purpose.
++    portable = hashlib.sha256()
++    for row in rows:
++        conv = json.loads(row["prompt"])
++        conv[0]["content"][0]["image"] = rel[conv[0]["content"][0]["image"]]  # only this row's own image
++        portable.update(json.dumps({**row, "prompt": json.dumps(conv)}, sort_keys=True).encode())
++    draw = hashlib.sha256(json.dumps([[j.record.name, j.variant, j.seed] for j in jobs]).encode()).hexdigest()
++
++    hashes = [dhash(out / k) for k in sorted(image_hashes)]
++    per_record = {r["ecg_id"]: r for r in rows}  # one count per record, whatever the variants or photo share
++    present = Counter(c for r in per_record.values() for c in r["superclasses"] + r["rhythms"])
++    manifest = {
++        "generator": VERSION,
++        "command": " ".join([Path(sys.executable).name, "-m", "inek3.ecg.fresh", *sys.argv[1:]]),
++        "seed": args.seed,
++        "split": args.split,
++        "folds": sorted(SPLIT_FOLDS[args.split]),
++        "n_records": len(chosen),
++        "n_patients": len({r.patient_id for r in chosen}),
++        "n_rows": len(rows),
++        "variants": dict(Counter(r["variant"] for r in rows)),
++        "prompt_variant": args.prompt,
++        "training_prompt_sha256": hashlib.sha256(build_question(heart_rates is not None).encode()).hexdigest(),
++        "with_heart_rate": heart_rates is not None,
++        "heart_rate_column": args.heart_rate_column,
++        "label_counts_per_record": {k: present.get(k, 0) for k in RHYTHMS + SUPERCLASSES},
++        "draw_sha256": draw,
++        "items_portable_sha256": portable.hexdigest(),
++        "images_sha256_list_sha256": hashlib.sha256((out / "images.sha256").read_bytes()).hexdigest(),
++        "excluded_ecg_ids": None if exclude is None else len(exclude.read_text().split()),
++        "patients_shared_with_folds_1_8": 0,
++        "overlap": overlap_report(rows, args.train_rows) if args.train_rows else None,
++        "image_dhash16": dict(zip(sorted(image_hashes), hashes, strict=True)),
++        "inputs": {
++            "ptb-xl": "PTB-XL 1.0.3 (CC BY 4.0), " + ("--ptbxl local copy" if args.ptbxl else PTBXL_URL),
++            "metadata_sha256": {k: v for k, v in PINNED.items()
++                                if (k != "12sl_features.csv" or heart_rates is not None)
++                                and (k != "SHA256SUMS.txt" or args.ptbxl is None)},
++            "heart_rate_table": None if heart_rates is None else ("--heart-rates local copy" if args.heart_rates
++                                                                  else PTBXL_PLUS_URL + "12sl_features.csv"),
++            "ecg-image-kit": f"{KIT_COMMIT} ({kit_check})",
++            "render_seeding_patch": hasattr(render, "_seed_all"),
++        },
++        "environment": {"python": platform.python_version(), "machine": platform.machine(),
++                        "system": platform.system(), "packages": package_versions()},
++        "timings": {**timings, "total_s": round(time.time() - t0, 1), "workers": args.workers},
++    }
++    (out / "manifest.json").write_text(json.dumps(manifest, indent=2))
++    logger.info(f"wrote {len(rows)} rows from {len(chosen)} records to {items_path} in {manifest['timings']['total_s']} s")
++    logger.info(f"items_portable_sha256 {manifest['items_portable_sha256']}")
++
++
++if __name__ == "__main__":
++    main()
+diff --git a/inek3/ecg/fresh.sh b/inek3/ecg/fresh.sh
+new file mode 100644
+index 0000000..dcad151
+--- /dev/null
++++ b/inek3/ecg/fresh.sh
+@@ -0,0 +1,55 @@
++#!/usr/bin/env bash
++# Fresh ECG eval items for the jury, in one command from a clean checkout:
++#
++#   bash inek3/ecg/fresh.sh <seed> <n> <outdir> [more inek3.ecg.fresh flags]
++#
++# Writes <outdir>/items.jsonl (the rows build_dataset writes, scored unchanged by inek3.ecg.predict and
++# inek3.ecg.evaluate), <outdir>/images/, <outdir>/images.sha256 and <outdir>/manifest.json.
++# The renderer gets its own virtualenv (the kit needs numpy 1.26 and imgaug 0.4.0; never install these into the
++# Halo image's own Python). Set INEK3_FRESH_PYTHON to an interpreter that already has the lock installed to skip it.
++# Downloads: PyPI wheels, PTB-XL 1.0.3 from PhysioNet, ecg-image-kit files from GitHub at a pinned commit; all
++# public, no token. Nothing is written inside the repo.
++set -euo pipefail
++if [ $# -lt 3 ]; then
++  echo "usage: bash inek3/ecg/fresh.sh <seed> <n> <outdir> [inek3.ecg.fresh flags]" >&2
++  exit 2
++fi
++SEED=$1; N=$2; OUT=$3; shift 3
++HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
++REPO=$(cd "$HERE/../.." && pwd)
++mkdir -p "$OUT"
++OUT=$(cd "$OUT" && pwd)
++CACHE=${INEK3_FRESH_CACHE:-$OUT/.cache}
++
++if [ -n "${INEK3_FRESH_PYTHON:-}" ]; then
++  PY=$INEK3_FRESH_PYTHON
++else
++  VENV=$CACHE/venv
++  if [ ! -x "$VENV/bin/python" ]; then
++    if command -v uv >/dev/null 2>&1; then
++      uv venv --quiet --python 3.11 "$VENV"            # uv fetches a CPython 3.11 build if none is installed
++    elif command -v python3.11 >/dev/null 2>&1; then
++      python3.11 -m venv "$VENV"
++    else
++      python3 -m venv "$VENV"
++    fi
++  fi
++  PY=$VENV/bin/python
++  MINOR=$("$PY" -c 'import sys; print(f"{sys.version_info[0]}{sys.version_info[1]}")')
++  LOCK=$HERE/requirements-fresh-py$MINOR.txt
++  if [ ! -f "$LOCK" ]; then
++    echo "no lock for Python $MINOR (have py311, py312); set INEK3_FRESH_PYTHON" >&2
++    exit 2
++  fi
++  if ! "$PY" -c 'import imgaug, cv2, wfdb, matplotlib' >/dev/null 2>&1; then
++    if [ -x "$VENV/bin/pip" ]; then
++      "$VENV/bin/pip" install --quiet --no-deps -r "$LOCK"
++    else
++      uv pip install --quiet --python "$PY" --no-deps -r "$LOCK"
++    fi
++  fi
++fi
++
++export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1
++cd "$REPO"
++PYTHONPATH="$REPO" exec "$PY" -m inek3.ecg.fresh --seed "$SEED" --n "$N" --out "$OUT" --cache "$CACHE" "$@"
+diff --git a/inek3/ecg/kit_files.py b/inek3/ecg/kit_files.py
+new file mode 100644
+index 0000000..d8027de
+--- /dev/null
++++ b/inek3/ecg/kit_files.py
+@@ -0,0 +1,46 @@
++# ecg-image-kit files the renderer reads, at commit 27b90f56896c9fc78b05a83ca14844ea2637aa0b (main, 2024-07-11), with SHA-256.
++# Generated from a verified checkout; path relative to codes/ecg-image-generator/.
++KIT_COMMIT = "27b90f56896c9fc78b05a83ca14844ea2637aa0b"
++KIT_FILES = (
++    ("CreasesWrinkles/__init__.py", "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"),
++    ("CreasesWrinkles/creases.py", "d416ae7e80957fd7ea0214b4b6fca6a349b1f6f672c7ddbc35675cd23f7db9c1"),
++    ("CreasesWrinkles/wrinkles-dataset/1.jpg", "ede9b0ad96d42e914b98f78042db53b2cd9266d1394f355f8c4ce017bc04c3a8"),
++    ("CreasesWrinkles/wrinkles-dataset/10.jpg", "680ef261514a11ac900968654dfd3cd52cc66ec82bda9d3c5fdf284aa2508b9e"),
++    ("CreasesWrinkles/wrinkles-dataset/11.jpg", "ed564559cc62e535cc712407b22d1cb5bb1b83156f56fed7fe6ea1c22fb025f4"),
++    ("CreasesWrinkles/wrinkles-dataset/12.jpg", "6e784ebf3573c30b12ec118d4546ad8a5854b2c42da778ddfb1ddfd64ccabc50"),
++    ("CreasesWrinkles/wrinkles-dataset/13.jpg", "3d11cbb33d767ec25ea8a79ad9ae6bcaecd25312602c81d3dfd1f1eb318aeec8"),
++    ("CreasesWrinkles/wrinkles-dataset/14.jpg", "43ea93c6b36f9be73d87d604399548c9c226b4821d9ead2342e6bc32befaa41d"),
++    ("CreasesWrinkles/wrinkles-dataset/15.jpg", "6d3ae793760667b28607958c7c0c0d5d1bfdbcb4a00d566bba33c2c06ae6e481"),
++    ("CreasesWrinkles/wrinkles-dataset/17.jpg", "7c536c6f19ae979dc778b721780c735edb90cec3e4b67a43d8b96b7b40dad22e"),
++    ("CreasesWrinkles/wrinkles-dataset/18.jpg", "e8dcea511d134f0ea87a2861e8d183d29587ada18c96aef4c853d75e5ae275b1"),
++    ("CreasesWrinkles/wrinkles-dataset/19.jpg", "7c11650ebb8ee0ba73b65c98776e0759bf68af121313d9c2563d120ed504ceb9"),
++    ("CreasesWrinkles/wrinkles-dataset/2.jpg", "0f05a01564c16d9c86b148494dadf2ebc3948e40526df70243f10f2a5aded23a"),
++    ("CreasesWrinkles/wrinkles-dataset/20.jpg", "8f2cd32aa0ead542a6523dca7eb87348c41c84237076dc6d517b40734eccde1f"),
++    ("CreasesWrinkles/wrinkles-dataset/3.jpg", "2e62a9099159483a40bfd56177a3bdcb0e77ab9e473043f78c2890c3a982b5f2"),
++    ("CreasesWrinkles/wrinkles-dataset/4.jpg", "f7f629380a74654d43f7fc1e94eca1795cb17dde363004700b638e537ffe8501"),
++    ("CreasesWrinkles/wrinkles-dataset/5.jpg", "ef354e3ed964d8bdfa4c4d9b7b5e17aa6a3c4d201cc435ccf21f7181d992d753"),
++    ("CreasesWrinkles/wrinkles-dataset/6.jpg", "d00e758efcfecd1ff4d8df22839be4c768e73eb48c9013e87c6bc99b4aa2b78f"),
++    ("CreasesWrinkles/wrinkles-dataset/7.jpg", "b55e79df46574b16bbf6dfebec60af6f31dc27121a3e6a16d08b9f776ab5823d"),
++    ("CreasesWrinkles/wrinkles-dataset/8.jpg", "3236f72f8a0d00834ae60a0a59d2b382da2c0eab17be41a3ce8d00dc6378a041"),
++    ("CreasesWrinkles/wrinkles-dataset/9.jpg", "f9e36f628cd8846ce76ec14c48086c6f51e062e6ba5d7c786a878d78c38e6a36"),
++    ("Fonts/Arial.ttf", "35c0f3559d8db569e36c31095b8a60d441643d95f59139de40e23fada819b833"),
++    ("Fonts/Arial_Bold.ttf", "4044aa6b5bebbc36980206b45b0aaaaa5681552a48bcadb41746d5d1d71fd7b4"),
++    ("Fonts/Arial_Bold_Italic.ttf", "2f371cd9d96b3ac544519d85c16dc43ceacdfcea35090ee8ddf3ec5857c50328"),
++    ("Fonts/Arial_Italic.ttf", "70ade233175a6a6675e4501461af9326e6f78b1ffdf787ca0da5ab0fc8c9cfd6"),
++    ("Fonts/Courier_New.ttf", "6715838c52f813f3821549d3f645db9a768bd6f3a43d8f85a89cb6875a546c61"),
++    ("Fonts/Times_New_Roman.ttf", "380142bc66332d09b0f24ddf4bcb74b359c93b686331d488a0f3154e2d7c26bb"),
++    ("Fonts/Verdana.ttf", "96ed14949ca4b7392cff235b9c41d55c125382abbe0c0d3c2b9dd66897cae0cb"),
++    ("Fonts/Verdana_Bold.ttf", "c8f5065ba91680f596af3b0378e2c3e713b95a523be3d56ae185ca2b8f5f0b23"),
++    ("Fonts/Verdana_Bold_Italic.ttf", "698e220f48f4a40e77af7eb34958c8fd02f1e18c3ba3f365d93bfa2ed4474c80"),
++    ("Fonts/Verdana_Italic.ttf", "91b59186656f52972531a11433c866fd56e62ec4e61e2621a2dba70c8f19a828"),
++    ("ImageAugmentation/__init__.py", "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"),
++    ("ImageAugmentation/augment.py", "7d9fcaa3df4be0febfca768c2a27deda8b569a124c8983904ed026fe25be31dc"),
++    ("TemplateFiles/TextFile1.txt", "66dc20cd464d50e1846c68e7240746a2e8fd2583abb5a20ac15bf6fdebdd244a"),
++    ("TemplateFiles/generate_template.py", "29808677c2a9a172866ec787e421fad47e35a274e20acf72ec11a36f6a755e35"),
++    ("TemplateFiles/template_text_file.txt", "821e69eb559b74bd04c0f0cd42d182c5d2beedb6e2d6c93b90f500d348d6d20c"),
++    ("config.yaml", "9e1c32b47cb7f88061c6c56ba975dbe7b73670e9351e41fe388acdabf188f289"),
++    ("ecg_plot.py", "4dc4bfaa9ba08243e0d699d4c0d144f5d33ac8545a156d8127445f82de1bca29"),
++    ("extract_leads.py", "18369691cd421368951d2c624a95f95c4d74833f0fd9a496a4dcc7769d6fcb28"),
++    ("gen_ecg_image_from_data.py", "132eca75e5b21431ca0207623bcd2f0dd1057a662bd5402d6eca5f2d28b96adc"),
++    ("helper_functions.py", "818bdb6046710d4590fcd79b779397e20156441a2ea6a48972362c2b6ffd3708"),
++)
+diff --git a/inek3/ecg/requirements-fresh-py311.txt b/inek3/ecg/requirements-fresh-py311.txt
+new file mode 100644
+index 0000000..addad23
+--- /dev/null
++++ b/inek3/ecg/requirements-fresh-py311.txt
+@@ -0,0 +1,41 @@
++# Full lock for the fresh-item renderer on CPython 3.11 (linux x86_64), install with: pip install --no-deps -r <this file>
++# From Alp's build_image pins (inek3/modal/ecg_pipeline.py:39-43), resolved with pip --dry-run --report.
++# opencv-python (pulled by imgaug 0.4.0) is left out on purpose: it would overwrite cv2/ from opencv-python-headless and needs libGL.
++certifi==2026.11.20
++cffi==2.1.1
++charset-normalizer==3.5.3
++contourpy==1.3.3
++cycler==0.12.1
++fonttools==4.69.1
++idna==3.21
++imageio==2.27.0
++imgaug==0.4.0
++imutils==0.5.4
++kiwisolver==1.5.1
++lazy-loader==0.6
++matplotlib==3.11.2
++networkx==3.6.1
++numpy==1.26.4
++opencv-python-headless==4.6.0.66
++packaging==26.4
++pandas==2.2.2
++pillow==10.3.0
++pycparser==3.12
++pyparsing==3.3.3
++pypng==0.20220715.0
++python-dateutil==4.0.0
++pytz==2026.6
++PyWavelets==1.9.0
++PyYAML==6.0.4
++qrcode==7.4.2
++requests==2.34.2
++scikit-image==0.21.0
++scipy==1.17.1
++shapely==2.2.0
++six==1.17.0
++soundfile==0.14.0
++tifffile==2026.3.3
++typing_extensions==4.16.0
++tzdata==2026.6
++urllib3==2.8.0
++wfdb==4.1.2
+diff --git a/inek3/ecg/requirements-fresh-py312.txt b/inek3/ecg/requirements-fresh-py312.txt
+new file mode 100644
+index 0000000..cde57fd
+--- /dev/null
++++ b/inek3/ecg/requirements-fresh-py312.txt
+@@ -0,0 +1,40 @@
++# Full lock for the fresh-item renderer on CPython 3.12 (linux x86_64), install with: pip install --no-deps -r <this file>
++# From Alp's build_image pins (inek3/modal/ecg_pipeline.py:39-43), except scikit-image 0.21.0 -> 0.22.0 (0.21.0 has no cp312 wheel), resolved with pip --dry-run --report.
++# opencv-python (pulled by imgaug 0.4.0) is left out on purpose: it would overwrite cv2/ from opencv-python-headless and needs libGL.
++certifi==2026.11.20
++cffi==2.1.1
++charset-normalizer==3.5.3
++contourpy==1.3.3
++cycler==0.12.1
++fonttools==4.69.1
++idna==3.21
++imageio==2.27.0
++imgaug==0.4.0
++imutils==0.5.4
++kiwisolver==1.5.1
++lazy-loader==0.6
++matplotlib==3.11.2
++networkx==3.7
++numpy==1.26.4
++opencv-python-headless==4.6.0.66
++packaging==26.4
++pandas==2.2.2
++pillow==10.3.0
++pycparser==3.12
++pyparsing==3.3.3
++pypng==0.20220715.0
++python-dateutil==4.0.0
++pytz==2026.6
++PyYAML==6.0.4
++qrcode==7.4.2
++requests==2.34.2
++scikit-image==0.22.0
++scipy==1.17.1
++shapely==2.2.0
++six==1.17.0
++soundfile==0.14.0
++tifffile==2026.3.3
++typing_extensions==4.16.0
++tzdata==2026.6
++urllib3==2.8.0
++wfdb==4.1.2
+diff --git a/inek3/ecg/tests/test_fresh.py b/inek3/ecg/tests/test_fresh.py
+new file mode 100644
+index 0000000..5875230
+--- /dev/null
++++ b/inek3/ecg/tests/test_fresh.py
+@@ -0,0 +1,149 @@
++"""Offline tests of inek3.ecg.fresh: no network, no kit, no rendering."""
++
++import hashlib
++import json
++import os
++import stat
++import tempfile
++import unittest
++from pathlib import Path
++
++from inek3.ecg import fresh, render
++from inek3.ecg.build_dataset import build_row
++from inek3.ecg.labels import EcgRecord
++from inek3.ecg.report import STATEMENTS, build_answer, build_question, parse_answer
++
++
++def _record(ecg_id: int, patient_id: int, fold: int = 10) -> EcgRecord:
++    return EcgRecord(ecg_id=ecg_id, patient_id=patient_id, fold=fold, record=f"records500/00000/{ecg_id:05d}_hr",
++                     superclasses=frozenset({"MI", "CD"}), rhythms=frozenset({"SR"}), age=60.0, sex=0,
++                     device="CS-12", noisy=False, pacemaker=False, heart_rate=71.4)
++
++
++def _row(record: EcgRecord, path: str, with_rate: bool = False) -> dict:
++    job = render.RenderJob(record=Path(record.record), variant="clean", seed=1, dest=Path(path), size=(2016, 1568))
++    return build_row(record, job, with_rate)
++
++
++class TestQuestion(unittest.TestCase):
++    def test_primary_prompt_is_the_training_prompt(self):
++        for rate in (False, True):
++            self.assertEqual(fresh.resolve_question(rate, "train", 5), build_question(rate))
++
++    def test_paraphrases_differ_but_keep_the_protocol(self):
++        for rate in (False, True):
++            for i in range(len(fresh.PARAPHRASES)):
++                q = fresh.resolve_question(rate, "paraphrase", i)
++                self.assertNotEqual(q, build_question(rate))
++                self.assertIn("'<NAME>: yes'", q)
++                self.assertIn("\\boxed{...}", q)
++                self.assertEqual(q.split("\n", 1)[1], build_question(rate).split("\n", 1)[1])  # same statement list
++                self.assertEqual("Heart rate: <n> bpm" in q, rate)
++
++    def test_reference_answer_still_parses(self):
++        record = _record(9, 1)
++        parsed = parse_answer(build_answer(record, True))
++        self.assertTrue(parsed.complete)
++        self.assertEqual(parsed.boxed, frozenset({"MI", "CD"}))
++        self.assertEqual(set(parsed.statements), set(STATEMENTS))
++
++
++class TestOverlap(unittest.TestCase):
++    def test_shared_records_and_patients_are_reported(self):
++        with tempfile.TemporaryDirectory() as tmp:
++            train = Path(tmp) / "train.jsonl"
++            train.write_text(json.dumps(_row(_record(5, 50, fold=3), "/x/5.jpg")) + "\n")
++            rows = [_row(_record(9, 1), "/y/9.jpg"), _row(_record(5, 50), "/y/5.jpg")]
++            report = fresh.overlap_report(rows, [train])
++        self.assertEqual(report["shared_ecg_ids"], [5])
++        self.assertEqual(report["shared_patients"], 1)
++        self.assertEqual(report["question_identical_to_a_training_question"], 2)
++
++    def test_ngrams(self):
++        self.assertEqual(len(fresh.ngrams("a b c d e f g h i", 8)), 2)
++
++
++class TestHashes(unittest.TestCase):
++    def test_dhash_is_stable_and_sized(self):
++        from PIL import Image
++
++        with tempfile.TemporaryDirectory() as tmp:
++            path = Path(tmp) / "x.png"
++            img = Image.new("L", (64, 48))
++            img.putdata([(x * 7 + y * 3) % 256 for y in range(48) for x in range(64)])
++            img.save(path)
++            self.assertEqual(fresh.dhash(path), fresh.dhash(path))
++            self.assertEqual(len(fresh.dhash(path)), 64)
++
++    def test_kit_pin_list_is_complete(self):
++        names = {name for name, _ in fresh.KIT_FILES}
++        for needed in ("gen_ecg_image_from_data.py", "extract_leads.py", "ecg_plot.py", "helper_functions.py",
++                       "config.yaml", "CreasesWrinkles/creases.py", "ImageAugmentation/augment.py",
++                       "TemplateFiles/generate_template.py"):
++            self.assertIn(needed, names)
++        self.assertEqual(sum(n.startswith("Fonts/") for n in names), 10)  # random.choice draws over all ten
++        self.assertEqual(sum(n.startswith("CreasesWrinkles/wrinkles-dataset/") for n in names), 19)
++
++
++class TestReadOnlyInputs(unittest.TestCase):
++    """--ptbxl and --heart-rates name user trees (Alp's Modal volume, a read-only mount); nothing may be written there."""
++
++    def _tree(self, tmp: Path) -> tuple[Path, Path, dict]:
++        ptbxl, plus = tmp / "ptb-xl-1.0.3", tmp / "ptb-xl-plus"  # Alp's layout: ptb-xl-plus is a sibling
++        ptbxl.mkdir()
++        plus.mkdir()
++        pinned = {}
++        for folder, name in ((ptbxl, "ptbxl_database.csv"), (ptbxl, "scp_statements.csv"), (plus, "12sl_features.csv")):
++            data = f"fake {name}\n".encode()
++            (folder / name).write_bytes(data)
++            pinned[name] = hashlib.sha256(data).hexdigest()
++        for path in (ptbxl / "ptbxl_database.csv", ptbxl / "scp_statements.csv", plus / "12sl_features.csv", ptbxl, plus):
++            path.chmod(stat.S_IRUSR | stat.S_IXUSR if path.is_dir() else stat.S_IRUSR)
++        return ptbxl, plus, pinned
++
++    def _listing(self, *folders: Path) -> dict:
++        return {str(p): sorted(os.listdir(p)) for p in folders}
++
++    def test_local_tree_is_checked_and_never_written(self):
++        with tempfile.TemporaryDirectory() as tmp:
++            tmp = Path(tmp)
++            ptbxl, plus, pinned = self._tree(tmp)
++            cache = tmp / "cache"
++            try:
++                before = self._listing(ptbxl, plus)
++                fresh.check_local_metadata(ptbxl, pinned)  # no SHA256SUMS.txt needed for a local tree
++                table = fresh.resolve_heart_rate_table(plus / "12sl_features.csv", cache, pinned)
++                self.assertEqual(table, plus / "12sl_features.csv")
++                self.assertEqual(self._listing(ptbxl, plus), before)
++                self.assertFalse(cache.exists())  # a given table is not copied or fetched
++            finally:
++                for path in (ptbxl, plus):
++                    path.chmod(stat.S_IRWXU)
++
++    def test_wrong_or_missing_metadata_is_refused(self):
++        with tempfile.TemporaryDirectory() as tmp:
++            tmp = Path(tmp)
++            ptbxl, plus, pinned = self._tree(tmp)
++            try:
++                with self.assertRaises(ValueError):
++                    fresh.check_local_metadata(ptbxl, {**pinned, "scp_statements.csv": "0" * 64})
++                with self.assertRaises(ValueError):
++                    fresh.resolve_heart_rate_table(plus / "12sl_features.csv", tmp / "cache",
++                                                   {**pinned, "12sl_features.csv": "0" * 64})
++                with self.assertRaises(FileNotFoundError):
++                    fresh.check_local_metadata(plus, pinned)
++            finally:
++                for path in (ptbxl, plus):
++                    path.chmod(stat.S_IRWXU)
++
++
++class TestGuards(unittest.TestCase):
++    def test_render_module_has_the_seeding_fix(self):
++        self.assertTrue(hasattr(render, "_seed_all"), "apply patches/0001-render-seed-every-rng.patch")
++
++    def test_team_seed_is_reserved(self):
++        self.assertIn(0, fresh.TEAM_SEEDS)
++
++
++if __name__ == "__main__":
++    unittest.main()

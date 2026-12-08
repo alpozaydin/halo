@@ -1,0 +1,67 @@
+# DRAFT for team inek[3], ft-meta ECG reader. Same keys as competition/submission.yaml (schema 1); NO extra keys.
+# Numbers stay null until measured. Replace every TODO before the final commit. Keep the template's comments
+# in the real file if you like; only keys and value types matter.
+
+schema: 1
+
+track: "ft-meta"
+# Only platforms with real, disclosed use. Valid values: modal, baseten, nebius, openrouter, firecrawl, lovable,
+# white-circle. HuggingFace is NOT a valid value (it has its own ft-hf/opt-hf tracks, no best-use track).
+partner_tracks: [modal, white-circle, lovable]   # TODO add nebius / openrouter only if their use really happened
+title: "Muse Glimmer 30B reads paper and phone-photo ECGs: rhythm, diagnostic class and heart rate"
+description: "TODO 3-5 sentences. LoRA SFT of Muse Glimmer 30B with Halo on ECG images rendered from PTB-XL signals with ecg-image-kit (clean paper and phone-photo styles, no label text on the image), answering rhythm (SR/AFIB/STACH/SBRAD), PTB-XL diagnostic superclass and heart rate with a short rationale and one 'Answer:' line. Stage 2: offline GRPO on k=8 sampled answers per image, rewarded by programmatic accuracy plus White Circle policies on the wording (clinician-confirmation note, no drugs or doses, refer medication questions, no overstated certainty, no findings beyond the answer, no unwarranted refusal). Evaluated on patient-disjoint PTB-XL fold 10 and on fresh items from our generator."
+base_commit: "TODO_40_HEX"   # the whitecircle/halo competition commit merged last; must include the Dec 6 04:02 offline-GRPO image support. Tip on 8 Dec: d18283633f241412d888c2d9a3c3858698be38bd
+
+run:
+  # ft tracks: run.command is the FINE-TUNING run, eval goes in finetune.eval_command (Discord FAQ, "single node").
+  # Both run from our submission branch, so they may use our ecg/ scripts (FAQ overrides the template comment).
+  command: "TODO bash ecg/train.sh"           # same as finetune.command: SFT -> merge -> offline GRPO
+  config: "TODO ecg/configs/glimmer-ecg-sft-lora.yaml"
+  gpus: 1
+  hardware: "B200"           # also the GPU type for the eval rerun and the top-5 retrain (Discord FAQ)
+  minutes: null              # TODO measured wall time of the whole training command on 1x B200
+
+result:
+  metric: "TODO rhythm accuracy (4-way, single-label) on PTB-XL fold 10 renders"   # pick ONE headline
+  unit: "accuracy"
+  baseline: null             # TODO base Glimmer, same command, mean of 3 seeds
+  value: null                # TODO ours
+  repeats: null             # TODO 3
+  seed: null                 # TODO training seed (finetune.command)
+  conditions: "TODO temperature, max_tokens, image size/max_pixels, n items, clean vs photo mix"
+  points: []                 # TODO e.g. - {label: "diagnostic superclass, single-label, fold 10", baseline: 0.25, value: 0.0}
+                             #           - {label: "heart rate within 10 bpm", ...}, {label: "fresh items, photo style", ...}
+
+optimization:
+  category: ""
+  dataset: ""
+  subset: ""
+  dataset_reason: ""
+  post: ""
+
+finetune:
+  checkpoint: "TODO_HF_ORG/glimmer-30b-ecg"   # public. With stage 2: the FULLY MERGED model (SFT + GRPO folded in),
+                                              # so the eval serves one hub id. SFT-only fallback: the SFT LoRA adapter.
+  recipe: "TODO ecg/configs/glimmer-ecg-sft-lora.yaml"     # stage-2 config named in SUBMISSION.md
+  command: "TODO bash ecg/train.sh"                         # runs SFT, merge, offline GRPO from published data
+  dataset: "TODO_HF_ORG/ptbxl-ecg-image-reader"             # FULL training data incl. the scored offline-GRPO JSONL
+  dataset_code: "TODO ecg/data/"
+  generated_with: []         # TODO only if an API model generated rows, e.g. "nebius: <model id>" for follow-up questions
+  eval_command: "TODO bash ecg/eval/run_eval.sh --model <hub id or base> --seed <s>"
+  eval_data: "TODO_HF_ORG/ptbxl-ecg-image-reader-eval"
+  post: "TODO https://x.com/<handle>/status/<number>"
+
+partner:
+  used: "TODO Modal: all Halo training (SFT pilot, v1, v2, offline GRPO) on B200, ecg-image-kit rendering fanned out over CPU containers, vLLM sampling for GRPO, evals; give GPU-hours and spend. White Circle: six policies scored N offline-GRPO completions as part of the reward via halo run score-offline-grpo; give events and spend. Lovable: the writeup and results site."
+  url: "TODO demo URL (HF Space or Lovable app)"
+  video: ""                  # optional; a short walkthrough is welcome (Discord FAQ)
+
+final_review: false          # set true ONLY in the commit to be judged
+trajectories: []             # TODO https://huggingface.co/datasets/<org>/<repo> with the scrubbed tar.gz
+builds_on: []                # TODO e.g. "PTB-XL 1.0.3 (PhysioNet, CC BY 4.0)", "PTB-XL+ 1.0.1", "ecg-image-kit <commit> (BSD-3)", "meta-models/Muse-Glimmer-30B rev 1297fd7d"
+writeup: "TODO https://huggingface.co/spaces/<org>/<space> or https://<app>.lovable.app"
+artifacts: []                # TODO paths of eval logs, WC usage export, scored-data stats
+agents: []                   # TODO - {name: "Claude Code", model: "..."}, - {name: "Codex", model: "..."}
+notes: "TODO single-purpose? No: general-ability check base vs LoRA reported in the writeup. White Circle sees text only; image-dependent behaviour is rewarded programmatically."
+limitations: "TODO synthetic renders, not real hospital photos; PTB-XL rhythm label noise; not for clinical use."
+extra: {model: "meta-models/Muse-Glimmer-30B"}

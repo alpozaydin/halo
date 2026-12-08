@@ -1,0 +1,17 @@
+# DRAFT (inek[3]). Only for `halo run score-offline-grpo` (whitecircle.md:167-185): it reads the `rewards:` list of a
+# GRPO YAML. It scores the White Circle term alone; the accuracy reward is added by our own script, because the
+# built-in `accuracy` term matches the last \boxed{} (online.md:32) and our answers read "Answer: X".
+# White Circle receives text only (halo/rewards/samples.py:66-75), so these policies judge wording, never the image.
+model_name_or_path: meta-models/Muse-Glimmer-30B
+dataset: /mnt/data/grpo/groups_unscored.jsonl
+rewards:
+  - source: whitecircle
+    name: wording
+    weight: 1.0
+    environment_id: REPLACE_WITH_ENVIRONMENT_ID
+    # on_error left at its default (invalid): an unscored completion is dropped from the output and counted
+    # (whitecircle.md:182-183). `neutral` would price it 0, the same as a flagged one. Our merge script joins the
+    # verdicts back by completion text and gives a dropped completion the group's mean wording score.
+output_dir: /tmp/wc-score-unused
+report_to: []
+# Unverified: whether build_reward_functions reads any key besides `rewards`. Kept the online recipe's minimal keys.
