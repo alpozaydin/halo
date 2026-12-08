@@ -50,6 +50,10 @@ class AnswerRoundTripTest(unittest.TestCase):
         self.assertIsNone(parsed.statements["MI"])
         self.assertFalse(parsed.complete)
 
+    def test_rhythm_names_in_the_box_are_dropped(self):
+        self.assertEqual(parse_answer("\\boxed{SR, STTC, HYP}").boxed, frozenset({"STTC", "HYP"}))
+        self.assertEqual(parse_answer("\\boxed{AFIB}").boxed, frozenset())
+
     def test_last_line_per_statement_and_last_box_count(self):
         parsed = parse_answer("MI: yes\nMI: no\n\\boxed{MI}\nfinal \\boxed{STTC}")
         self.assertFalse(parsed.statements["MI"])

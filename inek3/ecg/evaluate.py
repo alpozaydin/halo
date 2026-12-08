@@ -26,6 +26,7 @@ from inek3.ecg.metrics import (
     paired_cluster_bootstrap,
     per_class_auroc,
 )
+from inek3.ecg.report import parse_answer
 
 logger = logging.getLogger(__name__)
 
@@ -34,6 +35,16 @@ N_BOOT = 2000
 
 def read_jsonl(path: Path) -> list[dict]:
     return [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
+
+
+def read_predictions(path: Path) -> list[dict]:
+    """Saved predictions with the decisions, heart rate and box parsed again from ``content`` by the current parser."""
+    preds = read_jsonl(path)
+    for pred in preds:
+        parsed = parse_answer(pred["content"])
+        pred["statements"], pred["heart_rate"] = parsed.statements, parsed.heart_rate
+        pred["boxed"] = None if parsed.boxed is None else sorted(parsed.boxed)
+    return preds
 
 
 def _statement_score(pred: dict, name: str) -> float:
@@ -168,13 +179,13 @@ def main() -> None:
     if args.exclude_ecg_ids:
         drop = {r["ecg_id"] for r in read_jsonl(args.exclude_ecg_ids)}
         rows = [r for r in rows if r["ecg_id"] not in drop]
-    preds = read_jsonl(args.preds)
+    preds = read_predictions(args.preds)
     report = {"rows": str(args.rows), "variant": args.variant, "n_ecgs": len(rows), "conditions": {}}
     for condition in args.conditions.split(","):
         table = build_table(rows, preds, condition)
         entry = {"model": summarize(table)}
         if args.base_preds:
-            entry["vs_base"] = compare(build_table(rows, read_jsonl(args.base_preds), condition), table)
+            entry["vs_base"] = compare(build_table(rows, read_predictions(args.base_preds), condition), table)
         report["conditions"][condition] = entry
         model = entry["model"]
         logger.info(f"{condition}: superclass macro-AUROC {model['superclass']['macro_auroc']['estimate']:.3f} "

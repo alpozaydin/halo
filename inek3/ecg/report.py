@@ -74,7 +74,8 @@ class ParsedRead:
 
 def parse_answer(text: str) -> ParsedRead:
     """Parse a model answer. The last line for each statement counts, since any reasoning comes before the final
-    read; an unknown label voids the boxed set."""
+    read. Rhythm names in the box are dropped (the base model adds them though asked for superclasses); any other
+    label outside the statements voids the boxed set."""
     statements: dict[str, bool | None] = dict.fromkeys(STATEMENTS)
     for name, value in STATEMENT_LINE.findall(text):
         key = name.upper()
@@ -85,5 +86,5 @@ def parse_answer(text: str) -> ParsedRead:
     boxed = None
     if boxes:
         labels = {part.strip().upper() for part in boxes[-1].split(",") if part.strip()}
-        boxed = frozenset(labels) if labels <= set(SUPERCLASSES) else None
+        boxed = frozenset(labels - set(RHYTHMS)) if labels <= set(STATEMENTS) else None
     return ParsedRead(statements=statements, heart_rate=float(rates[-1]) if rates else None, boxed=boxed)
