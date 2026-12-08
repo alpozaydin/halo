@@ -42,6 +42,7 @@ PTBXL_PLUS_URL = "https://physionet.org/files/ptb-xl-plus/1.0.1/features/"
 PTBXL_PLUS_FILES = ("12sl_features.csv", "feature_description.csv")
 PTBXL_DIR = MOUNT / "ecg" / "raw" / "ptb-xl-1.0.3"
 BUILD_CPUS = 32
+B200_USD_PER_HOUR = 7.49  # Modal's list price on Dec 8, 2026; the cost line in the training log uses it
 
 app = modal.App("inek3-ecg")
 volume = modal.Volume.from_name("halo-runs", create_if_missing=True, version=2)
@@ -128,19 +129,34 @@ def build(name: str, split: str, extra: str = "") -> None:
         volume.commit()  # keep the images already rendered if the build dies
 
 
-@app.function(image=train_image, gpu="B200", volumes={str(MOUNT): volume}, timeout=8 * 3600)
-def train(config: str, overrides: str = "", env: str = "") -> None:
+# Modal can preempt a GPU function and then reruns it on the same input, so the timeout covers a full-resolution
+# run of 1.5 epochs (about 10.7 h) and every launch resumes.
+@app.function(image=train_image, gpu="B200", volumes={str(MOUNT): volume}, timeout=24 * 3600)
+def train(config: str, overrides: str = "", env: str = "", seed: int = -1, card: str = "") -> None:
     """Run Halo's SFT script on ``config`` (a repo-relative YAML) with optional ``--key=value`` overrides and
-    ``KEY=VALUE`` environment variables, comma separated (e.g. ``HALO_MASK_TURN_START_ROUTE=76976``)."""
+    ``KEY=VALUE`` environment variables, comma separated (e.g. ``HALO_MASK_TURN_START_ROUTE=76976``).
+
+    ``seed`` (0 or more) sets both ``seed`` and ``data_seed``; ``card`` is the run's result card id, printed in the
+    log. Every launch passes ``resume_from_checkpoint=true``: Halo resumes from the newest complete checkpoint in
+    ``output_dir`` and starts fresh when there is none, so a new run needs a new ``output_dir``."""
     extra_env = dict(kv.split("=", 1) for kv in env.split(",") if kv.strip())
-    print(f"[train] extra env: {extra_env}", flush=True)
+    seed_flags = [f"--seed={seed}", f"--data_seed={seed}"] if seed >= 0 else []
+    resume = "--resume_from_checkpoint=true"
+    cmd = ["python", "scripts/training/sft.py", config, *shlex.split(overrides), *seed_flags, resume]
+    logger.info(f"[train] card: {card or 'none'}; extra env: {extra_env}; command: {shlex.join(cmd)}")
     for sub in ("hf", "hf/datasets", "checkpoints"):
         (MOUNT / sub).mkdir(parents=True, exist_ok=True)
     subprocess.run(["nvidia-smi", "--query-gpu=name,memory.total", "--format=csv"], check=False)
+    started = time.monotonic()
     try:
-        subprocess.run(["python", "scripts/training/sft.py", config, *shlex.split(overrides)], cwd="/repo", check=True,
-                       env={**os.environ, **extra_env})
+        subprocess.run(cmd, cwd="/repo", check=True, env={**os.environ, **extra_env})
     finally:
+        hours = (time.monotonic() - started) / 3600
+        # Wall time of the training process only: container start and the image pull are billed on top.
+        logger.info(
+            f"[train] card: {card or 'none'}; wall time {hours * 60:.1f} min; "
+            f"about ${hours * B200_USD_PER_HOUR:.2f} at ${B200_USD_PER_HOUR}/h for one B200"
+        )
         volume.commit()
 
 
