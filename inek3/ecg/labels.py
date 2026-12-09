@@ -10,13 +10,22 @@ from __future__ import annotations
 import ast
 import csv
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 SUPERCLASSES = ("NORM", "MI", "STTC", "CD", "HYP")
 RHYTHMS = ("SR", "AFIB", "STACH", "SBRAD")
 SPLIT_FOLDS = {"train": frozenset(range(1, 9)), "val": frozenset({9}), "test": frozenset({10})}
 NOISE_COLUMNS = ("static_noise", "burst_noise", "baseline_drift", "electrodes_problems")
+
+# Rate-consistent rhythm labels (``rate_consistent_rhythms``). The question defines SBRAD and STACH as sinus brady- and
+# tachycardia, read at the clinical 60 / 100 bpm limits on the same rounded rate the answer's heart-rate line states.
+BRADY_BELOW, TACHY_ABOVE = 60, 100
+SINUS_ARRHYTHMIA = "SARRH"  # a sinus rhythm with phasic variation: scored as SR
+# PTB-XL rhythm statements outside our four: such an ECG is correctly "no" on all four lines.
+OTHER_RHYTHMS = frozenset({"SVARR", "SVTAC", "AFLT", "BIGU", "PSVT", "PACE", "TRIGU"})
+TWELVE_SL_BRADY = frozenset({"SBRAD", "MSBRAD"})  # GE 12SL statements in PTB-XL+ 12sl_statements.csv
+TWELVE_SL_TACHY = frozenset({"STACH"})
 
 
 @dataclass(frozen=True)
@@ -35,6 +44,7 @@ class EcgRecord:
     noisy: bool
     pacemaker: bool
     heart_rate: float | None = None
+    scp_codes: frozenset[str] = frozenset()
 
     @property
     def split(self) -> str:
@@ -88,6 +98,61 @@ def load_records(ptbxl_dir: Path, heart_rates: dict[int, float] | None = None) -
                     noisy=any(row[c].strip() for c in NOISE_COLUMNS),
                     pacemaker=bool(row["pacemaker"].strip()),
                     heart_rate=(heart_rates or {}).get(ecg_id),
+                    scp_codes=frozenset(codes),
                 )
             )
     return records
+
+
+def load_12sl_statements(statements_csv: Path) -> dict[int, frozenset[str]]:
+    """The GE 12SL statements of each ECG from PTB-XL+ ``12sl_statements.csv``, keyed by ``ecg_id``."""
+    with open(statements_csv, newline="") as f:
+        reader = csv.DictReader(f)
+        if reader.fieldnames is None or not {"ecg_id", "statements"} <= set(reader.fieldnames):
+            raise KeyError(f"{statements_csv} has no 'ecg_id' or 'statements' column")
+        return {int(float(row["ecg_id"])): frozenset(ast.literal_eval(row["statements"])) for row in reader}
+
+
+def rate_consistent_rhythms(record: EcgRecord, twelve_sl: frozenset[str]) -> frozenset[str] | None:
+    """The record's rhythm set made consistent with its own heart-rate line, or ``None`` to leave the record out.
+
+    PTB-XL keeps SR on most sinus ECGs under 60 bpm (its SBRAD is about < 52 bpm), so a row could read "SR: yes,
+    SBRAD: no, Heart rate: 55 bpm" though the question defines SBRAD as sinus bradycardia. Rules, on the rounded
+    12SL rate the answer states:
+    - no rhythm statement: SARRH counts as SR; another PTB-XL rhythm (``OTHER_RHYTHMS``) keeps all four "no";
+      none at all leaves the record out (every answer has rhythm lines, and Halo SFT cannot mask one line);
+    - SR under 60 becomes SBRAD and SR over 100 becomes STACH where 12SL agrees; where it does not, the record is
+      left out;
+    - SBRAD at 60 or more, or STACH at 100 or less, is left out (the label and the rate contradict each other);
+    - AFIB and every superclass are kept as PTB-XL has them.
+    """
+    rhythms = set(record.rhythms)
+    if not rhythms:
+        if SINUS_ARRHYTHMIA in record.scp_codes:  # checked first: SARRH + BIGU (2 PTB-XL records) count as SR
+            rhythms = {"SR"}
+        elif record.scp_codes & OTHER_RHYTHMS:
+            return frozenset()
+        else:
+            return None
+    if record.heart_rate is None:
+        return frozenset(rhythms)
+    rate = round(record.heart_rate)  # the number build_answer writes
+    if rhythms == {"SR"} and rate < BRADY_BELOW:
+        return frozenset({"SBRAD"}) if twelve_sl & TWELVE_SL_BRADY else None
+    if rhythms == {"SR"} and rate > TACHY_ABOVE:
+        return frozenset({"STACH"}) if twelve_sl & TWELVE_SL_TACHY else None
+    if "SBRAD" in rhythms and rate >= BRADY_BELOW:
+        return None
+    if "STACH" in rhythms and rate <= TACHY_ABOVE:
+        return None
+    return frozenset(rhythms)
+
+
+def relabel_rhythms(records: list[EcgRecord], twelve_sl: dict[int, frozenset[str]]) -> list[EcgRecord]:
+    """``records`` with rate-consistent rhythm sets; records the rules leave out are dropped."""
+    out = []
+    for record in records:
+        rhythms = rate_consistent_rhythms(record, twelve_sl.get(record.ecg_id, frozenset()))
+        if rhythms is not None:
+            out.append(replace(record, rhythms=rhythms))
+    return out

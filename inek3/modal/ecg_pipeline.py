@@ -46,6 +46,9 @@ MOUNT = Path("/mnt/halo")
 PTBXL_URL = "https://physionet.org/static/published-projects/ptb-xl/ptb-xl-a-large-publicly-available-electrocardiography-dataset-1.0.3.zip"
 PTBXL_PLUS_URL = "https://physionet.org/files/ptb-xl-plus/1.0.1/features/"
 PTBXL_PLUS_FILES = ("12sl_features.csv", "feature_description.csv")
+# The 12SL statements for build_dataset --twelve-sl (rate-consistent rhythm labels); sha256 1199e5cf…0199 in the
+# release's SHA256SUMS.txt.
+PTBXL_PLUS_STATEMENTS_URL = "https://physionet.org/files/ptb-xl-plus/1.0.1/labels/12sl_statements.csv"
 PTBXL_DIR = MOUNT / "ecg" / "raw" / "ptb-xl-1.0.3"
 BUILD_CPUS = 32
 B200_USD_PER_HOUR = 7.49  # Modal's list price on Dec 8, 2026; the cost line in the training log uses it
@@ -118,6 +121,9 @@ def fetch() -> None:
         if not dest.exists():
             dest.parent.mkdir(parents=True, exist_ok=True)
             subprocess.run(["curl", "-fL", "--retry", "5", "-o", str(dest), PTBXL_PLUS_URL + name], check=True)
+    statements = raw / "ptb-xl-plus" / "12sl_statements.csv"
+    if not statements.exists():
+        subprocess.run(["curl", "-fL", "--retry", "5", "-o", str(statements), PTBXL_PLUS_STATEMENTS_URL], check=True)
     volume.commit()
     logger.info(sorted(p.name for p in PTBXL_DIR.iterdir()))
 

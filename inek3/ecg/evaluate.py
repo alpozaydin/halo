@@ -55,6 +55,20 @@ def _statement_score(pred: dict, name: str) -> float:
     return 0.5 if decision is None else float(decision)
 
 
+def select_truth(rows: list[dict], field: str) -> list[dict]:
+    """Rows scored against the rhythm set in ``field``; rows whose ``field`` is null (left out by that rule) drop."""
+    if field == "rhythms":
+        return rows
+    missing = [r["ecg_id"] for r in rows if field not in r]
+    if missing:
+        raise KeyError(f"{len(missing)} rows have no '{field}' field, e.g. ECG {missing[0]}; rebuild with --twelve-sl")
+    kept = [{**r, "rhythms": r[field]} for r in rows if r[field] is not None]
+    # Every metric of this run (superclasses and heart rate too) covers only the kept rows; report superclass and
+    # heart-rate numbers from the run with the default field, which keeps every row.
+    logger.info(f"truth rhythms from '{field}': {len(kept)} of {len(rows)} rows kept")
+    return kept
+
+
 def build_table(rows: list[dict], preds: list[dict], condition: str) -> dict:
     """Align predictions for ``condition`` with the reference rows, keyed by (ecg_id, variant); every row must have one."""
     by_key = {(p["ecg_id"], p["variant"]): p for p in preds if p["condition"] == condition}
@@ -171,16 +185,19 @@ def main() -> None:
     ap.add_argument("--conditions", default="image")
     ap.add_argument("--variant", default="clean", help="score only rows of this image variant")
     ap.add_argument("--exclude-ecg-ids", type=Path, help="drop these ECGs (JSONL with ecg_id), e.g. the probed ones")
+    ap.add_argument("--truth-rhythms", choices=("rhythms", "rhythms_ptbxl", "rhythms_rate"), default="rhythms",
+                    help="row field holding the reference rhythm set; rows where it is null are left out")
     ap.add_argument("--out", type=Path, required=True, help="JSON report")
     args = ap.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(message)s")
 
-    rows = [r for r in read_jsonl(args.rows) if r["variant"] == args.variant]
+    rows = select_truth([r for r in read_jsonl(args.rows) if r["variant"] == args.variant], args.truth_rhythms)
     if args.exclude_ecg_ids:
         drop = {r["ecg_id"] for r in read_jsonl(args.exclude_ecg_ids)}
         rows = [r for r in rows if r["ecg_id"] not in drop]
     preds = read_predictions(args.preds)
-    report = {"rows": str(args.rows), "variant": args.variant, "n_ecgs": len(rows), "conditions": {}}
+    report = {"rows": str(args.rows), "variant": args.variant, "truth_rhythms": args.truth_rhythms,
+              "n_ecgs": len(rows), "conditions": {}}
     for condition in args.conditions.split(","):
         table = build_table(rows, preds, condition)
         entry = {"model": summarize(table)}
