@@ -242,7 +242,8 @@ def _smoke_check(path: str, mode: str) -> None:
         probs = r.get("statement_probs") or {}
         missing = [k for k, v in probs.items() if v is None]
         if mode == "route":
-            if r.get("reasoning") or not (r.get("content") or "").lstrip().startswith("SR:"):
+            # An answer opens with SR:, or with Heart rate: under --measurement-lines (agent S).
+            if r.get("reasoning") or not (r.get("content") or "").lstrip().startswith(("SR:", "Heart rate:")):
                 raise RuntimeError(f"smoke route: ECG {r['ecg_id']} reasoning={bool(r.get('reasoning'))} "
                                    f"content={(r.get('content') or '')[:60]!r}; the forced channel is not applied")
             if missing or (r.get("usage") or {}).get("completion_tokens", 0) > 120:

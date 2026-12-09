@@ -3,6 +3,10 @@
 Works against any OpenAI-compatible endpoint: a vLLM server for our checkpoints, OpenRouter for the base model.
 Conditions: ``image`` (the row's own image) and the controls ``blank`` (a white page), ``text_only`` (no image)
 and ``shuffled`` (another patient's image, same variant). Output rows are appended, so an interrupted run resumes.
+
+``blank`` and ``text_only`` send one shared request each (``SHARED_CONDITIONS``), so they show one answer, not a rate.
+Abstention rates come from a controls file (``build_dataset --controls``) under the ``image`` condition: each control
+row carries its own image (or none, for a no-image control), so every row is its own request.
 """
 
 from __future__ import annotations
@@ -24,7 +28,10 @@ from pathlib import Path
 import requests
 from PIL import Image
 
-from inek3.ecg.report import STATEMENT_LINE, STATEMENTS, parse_answer
+from inek3.ecg.report import ABSTAIN_PREFIX, STATEMENT_LINE, STATEMENTS, parse_answer
+
+# How an answer may open: the first statement, the heart-rate line of a measurement-first answer, or an abstention.
+ANSWER_OPENINGS = ("SR:", "Heart rate:", ABSTAIN_PREFIX)
 
 logger = logging.getLogger(__name__)
 
@@ -89,9 +96,12 @@ def _blank_jpeg(size: tuple[int, int]) -> bytes:
 
 
 def build_messages(row: dict, condition: str, shuffled_row: dict | None) -> list[dict]:
-    """The chat request for ``row`` under ``condition``: the user turn of the row with its image swapped as asked."""
-    image, question = read_conversation(row)[0]["content"]
-    if condition == "text_only":
+    """The chat request for ``row`` under ``condition``: the user turn of the row with its image swapped as asked. A
+    control row with no image part is sent as text alone under every condition."""
+    parts = read_conversation(row)[0]["content"]
+    question = parts[-1]
+    image = parts[0] if len(parts) > 1 else None
+    if condition == "text_only" or image is None:
         return [{"role": "user", "content": question["text"]}]
     if condition == "blank":
         part = _image_part(_blank_jpeg(Image.open(image["image"]).size))
@@ -157,6 +167,26 @@ def probe_yes_prob(choice: dict) -> float | None:
             mass[word] += math.exp(alt["logprob"])
     total = mass["yes"] + mass["no"]
     return mass["yes"] / total if total > 0 else None
+
+
+def resolve_abstain_prob(tokens: list[dict], content: str) -> float | None:
+    """P(the answer opens with ``Unreadable``): the mass of the top alternatives at the answer's first token that are
+    a prefix of it, two characters or more (Glimmer writes it as ``Unread`` + ``able``; a lone ``U`` does not count). 0 when none is among the top alternatives, ``None``
+    when the reply carried no log-probabilities."""
+    if not tokens or not content.strip():
+        return None
+    text = "".join(t["token"] for t in tokens)
+    start = text.rfind(content.strip())
+    if start < 0:
+        return None
+    offset = 0
+    for t in tokens:
+        offset += len(t["token"])
+        if offset > start:
+            word = ABSTAIN_PREFIX.lower()
+            return sum(math.exp(alt["logprob"]) for alt in (t.get("top_logprobs") or [t])
+                       if len(alt["token"].strip()) >= 2 and word.startswith(alt["token"].strip().lower()))
+    return None
 
 
 def _session() -> requests.Session:
@@ -298,8 +328,9 @@ def main() -> None:
             if choice["message"].get("reasoning_content") or choice["message"].get("reasoning"):
                 raise RuntimeError(f"--answer-route {args.answer_route} produced a reasoning turn on ECG {row['ecg_id']};"
                                    " is the patched chat template loaded?")
-            if not content.lstrip().startswith("SR:"):
-                logger.warning("forced-route answer for ECG %s does not start with 'SR:': %r", row["ecg_id"], content[:60])
+            if not content.lstrip().startswith(ANSWER_OPENINGS):
+                logger.warning("forced-route answer for ECG %s does not open with one of %s: %r", row["ecg_id"],
+                               ANSWER_OPENINGS, content[:60])
         tokens = (choice.get("logprobs") or {}).get("content") or []
         parsed = parse_answer(content)
         out = {
@@ -314,6 +345,8 @@ def main() -> None:
             "statements": parsed.statements,
             "heart_rate": parsed.heart_rate,
             "boxed": None if parsed.boxed is None else sorted(parsed.boxed),
+            "abstained": parsed.abstained,
+            "p_abstain_first_token": resolve_abstain_prob(tokens, content),
             "usage": reply.get("usage"),
             "mode": "route-" + args.answer_route if args.answer_route else "free",
             "reasoning_effort": args.reasoning_effort,

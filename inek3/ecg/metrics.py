@@ -2,7 +2,7 @@
 
 from collections.abc import Callable, Iterator
 from fractions import Fraction
-from math import comb, nan
+from math import comb, nan, sqrt
 from typing import TypeVar
 
 import numpy as np
@@ -195,3 +195,13 @@ def jaccard(true_set: set[T], pred_set: set[T]) -> float:
     """Return intersection over union, assigning identical empty sets a score of one."""
     union = true_set | pred_set
     return len(true_set & pred_set) / len(union) if union else 1.0
+
+
+def wilson_interval(successes: int, n: int, z: float = 1.959964) -> dict[str, float | int]:
+    """A proportion with its Wilson score 95% interval; sound at 0/n and n/n, where the normal interval collapses."""
+    if not n:
+        return {"rate": nan, "low": nan, "high": nan, "k": 0, "n": 0}
+    p = successes / n
+    centre = (p + z * z / (2 * n)) / (1 + z * z / n)
+    half = z * sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / (1 + z * z / n)
+    return {"rate": p, "low": max(0.0, centre - half), "high": min(1.0, centre + half), "k": successes, "n": n}

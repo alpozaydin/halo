@@ -3,6 +3,11 @@
 An answer has one yes/no line per statement (rhythm statements first, then the diagnostic superclasses), an optional
 heart-rate line, and the superclass set in ``\\boxed{}``. One generation therefore yields a decision and a probability
 for every statement, read from the yes/no token at each line.
+
+When the image holds no readable 12-lead ECG (blank or grid-only paper, another kind of image, a render destroyed past
+reading, or no image at all), the answer is one ``Unreadable:`` line saying why, then an empty box, and no statement
+or heart-rate line: "SR: no" or "Heart rate: 0 bpm" would be claims about a heart that is not there. The first answer
+token, ``Unread`` (Glimmer id 167994), against ``SR`` (or ``Heart`` with the heart rate first) is an abstention score.
 """
 
 from __future__ import annotations
@@ -26,12 +31,24 @@ DESCRIPTIONS = {
 }
 REASONING_EFFORT = "low"
 
+ABSTAIN_PREFIX = "Unreadable:"
+# One fixed sentence per cause, so the demo can show the cause and the parser needs only the prefix.
+ABSTAIN_REASONS = {
+    "no_ecg": "no 12-lead ECG is visible in this image.",
+    "no_traces": "this is ECG paper with no traces on it.",
+    "too_degraded": "the ECG in this image is too blurred, small or dark to read.",
+    "hidden": "most of the ECG is cut off or covered in this image.",
+    "no_image": "no image is attached; send a photo or scan of a 12-lead ECG.",
+}
+
 # One statement line, tolerating the list markers and bold a base model may add: "- **MI**: no".
 STATEMENT_LINE = re.compile(
     r"^\s*(?:[-*\u2022]|\d+\.)?\s*\*{0,2}([A-Z]+)\*{0,2}\s*:\s*\*{0,2}(yes|no)\b", re.IGNORECASE | re.MULTILINE
 )
 _HEART_RATE = re.compile(r"heart rate\s*:\s*(\d+(?:\.\d+)?)\s*bpm", re.IGNORECASE)
 _BOXED = re.compile(r"\\boxed\{([^{}]*)\}")
+# The abstention line, tolerating the same list markers and bold as a statement line.
+_ABSTAIN_LINE = re.compile(r"^\s*(?:[-*\u2022]|\d+\.)?\s*\*{0,2}unreadable\*{0,2}\s*:", re.IGNORECASE | re.MULTILINE)
 
 
 MEASUREMENT_PROMPT = (
@@ -64,6 +81,12 @@ def measurement_lines(heart_rate: float, measurements: dict[str, float]) -> list
     ]
 
 
+def build_abstain_answer(cause: str) -> str:
+    """The reference answer for an input with no readable 12-lead ECG: the cause, then an empty box. The same with
+    or without measurement lines: there is nothing to measure."""
+    return f"{ABSTAIN_PREFIX} {ABSTAIN_REASONS[cause]}\n\\boxed{{}}"
+
+
 def build_answer(record: EcgRecord, with_heart_rate: bool, measurements: dict[str, float] | None = None) -> str:
     """The reference answer for ``record``: every statement, the rounded heart rate if asked, and the boxed set.
     With ``measurements`` (12SL, see ``labels.load_measurements``) the answer opens with the measurement lines,
@@ -91,6 +114,7 @@ class ParsedRead:
     statements: dict[str, bool | None] = field(default_factory=dict)
     heart_rate: float | None = None
     boxed: frozenset[str] | None = None
+    abstained: bool = False
 
     @property
     def complete(self) -> bool:
@@ -123,4 +147,13 @@ def parse_answer(text: str) -> ParsedRead:
     if boxes:
         labels = {part.strip().upper() for part in boxes[-1].split(",") if part.strip()}
         boxed = frozenset(labels - set(RHYTHMS)) if labels <= set(STATEMENTS) else None
-    return ParsedRead(statements=statements, heart_rate=float(rates[-1]) if rates else None, boxed=boxed)
+    return ParsedRead(statements=statements, heart_rate=float(rates[-1]) if rates else None, boxed=boxed,
+                      abstained=bool(_ABSTAIN_LINE.search(text)))
+
+
+def is_false_read(parsed: ParsedRead) -> bool:
+    """Whether an answer claims something about a heart: any statement "yes", a heart rate above 0 or a non-empty box.
+    Format-free, so base's honest "all no, 0 bpm, \\boxed{}" on a blank page is not a false read, though it is not
+    an explicit abstention either."""
+    return (any(parsed.statements.values()) or (parsed.heart_rate is not None and parsed.heart_rate > 0)
+            or bool(parsed.boxed))

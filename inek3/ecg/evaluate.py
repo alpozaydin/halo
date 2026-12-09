@@ -4,6 +4,13 @@ Statement scores are P(yes) where the answer carried log-probabilities, else the
 to a single-threshold ROC). Confidence intervals resample patients. ``gate`` repeats the Dec 7 probe's single-label
 accuracy so the pilot can be checked against decision D7; the probe was class-balanced, so balanced accuracy (mean
 per-class recall) is its comparable figure on a split with natural prevalence.
+
+Abstention. On real ECGs an ``Unreadable:`` answer has no statement lines, so it counts as "no" on every statement
+(score 0.5 where no probability was read) and its box is empty; its share is reported as ``false_abstain_rate``. On
+inputs with no readable ECG (the ``blank`` and ``text_only`` conditions, or a controls file from
+``build_dataset --controls``) each answer is one of: an explicit abstention, a false read (any "yes", a heart rate
+above 0 or a non-empty box) or silent (neither, as base's "all no, 0 bpm, \\boxed{}"). The rates are format-free on
+the false-read side, so base and our model are scored by the same rule.
 """
 
 from __future__ import annotations
@@ -25,8 +32,9 @@ from inek3.ecg.metrics import (
     mae_with_coverage,
     paired_cluster_bootstrap,
     per_class_auroc,
+    wilson_interval,
 )
-from inek3.ecg.report import parse_answer
+from inek3.ecg.report import is_false_read, parse_answer
 
 logger = logging.getLogger(__name__)
 
@@ -44,6 +52,7 @@ def read_predictions(path: Path) -> list[dict]:
         parsed = parse_answer(pred["content"])
         pred["statements"], pred["heart_rate"] = parsed.statements, parsed.heart_rate
         pred["boxed"] = None if parsed.boxed is None else sorted(parsed.boxed)
+        pred["abstained"], pred["false_read"] = parsed.abstained, is_false_read(parsed)
     return preds
 
 
@@ -93,6 +102,7 @@ def build_table(rows: list[dict], preds: list[dict], condition: str) -> dict:
         "hr_true": np.array([np.nan if r["heart_rate"] is None else r["heart_rate"] for r in rows], dtype=float),
         "hr_pred": np.array([np.nan if p["heart_rate"] is None else p["heart_rate"] for p in aligned], dtype=float),
         "groups": np.array([r["patient_id"] for r in rows]),
+        "abstained": np.array([bool(p.get("abstained")) for p in aligned]),
         "rows": rows,
     }
 
@@ -163,6 +173,48 @@ def summarize(table: dict) -> dict:
     if not np.all(np.isnan(table["hr_true"])):
         out["heart_rate"] = mae_with_coverage(table["hr_true"], table["hr_pred"])
     out["gate"] = resolve_gate(table)
+    out["false_abstain_rate"] = wilson_interval(int(table["abstained"].sum()), len(groups))
+    return out
+
+
+def outcome(pred: dict) -> str:
+    """``abstain``, ``false_read`` or ``silent`` for an answer to an input with no readable ECG. An answer that both
+    abstains and reads counts as a false read: the reader would still see the claims."""
+    if pred["false_read"]:
+        return "false_read"
+    return "abstain" if pred["abstained"] else "silent"
+
+
+def summarize_no_ecg(preds: list[dict]) -> dict:
+    """Abstention on inputs that hold no readable ECG, with Wilson intervals, and how many distinct answers lie
+    behind them (a shared blank or text-only request is one answer copied to every row)."""
+    kinds = [outcome(p) for p in preds]
+    n = len(kinds)
+    return {
+        "n": n,
+        "n_distinct_answers": len({p["content"] for p in preds}),
+        **{f"{k}_rate": wilson_interval(kinds.count(k), n) for k in ("abstain", "false_read", "silent")},
+    }
+
+
+def summarize_controls(rows: list[dict], preds: list[dict]) -> dict:
+    """Per control kind and per ``expect`` group of a controls file: the abstention outcomes and the false-abstention
+    rate. The gate reads ``abstain`` (abstention) and ``read`` (false abstention); ``abstain_heldout`` and ``report``
+    are reported only."""
+    by_key = {(p["ecg_id"], p["variant"]): p for p in preds if p["condition"] == "image"}
+    missing = [(r["ecg_id"], r["variant"]) for r in rows if (r["ecg_id"], r["variant"]) not in by_key]
+    if missing:
+        raise KeyError(f"{len(missing)} control rows have no 'image' prediction, e.g. {missing[0]}")
+    out: dict = {"by_kind": {}, "by_expect": {}}
+    groups: dict[tuple[str, str], list[dict]] = {}
+    for r in rows:
+        groups.setdefault((r["expect"], r["control_kind"]), []).append(by_key[(r["ecg_id"], r["variant"])])
+        groups.setdefault((r["expect"], "*"), []).append(by_key[(r["ecg_id"], r["variant"])])
+    for (expect, kind), group in sorted(groups.items()):
+        entry = summarize_no_ecg(group)
+        entry["false_abstain_rate"] = wilson_interval(sum(p["abstained"] for p in group), len(group))
+        (out["by_expect"] if kind == "*" else out["by_kind"])[expect if kind == "*" else kind] = {
+            "expect": expect, **entry}
     return out
 
 
@@ -188,8 +240,19 @@ def main() -> None:
     ap.add_argument("--truth-rhythms", choices=("rhythms", "rhythms_ptbxl", "rhythms_rate"), default="rhythms",
                     help="row field holding the reference rhythm set; rows where it is null are left out")
     ap.add_argument("--out", type=Path, required=True, help="JSON report")
+    ap.add_argument("--controls", action="store_true", help="--rows is a controls file: report abstention only")
     args = ap.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(message)s")
+
+    if args.controls:
+        report = summarize_controls(read_jsonl(args.rows), read_predictions(args.preds))
+        args.out.parent.mkdir(parents=True, exist_ok=True)
+        args.out.write_text(json.dumps(report, indent=2, default=float))
+        for name, entry in report["by_expect"].items():
+            logger.info(f"controls expecting {name}: n={entry['n']} abstain {entry['abstain_rate']['rate']:.3f} "
+                        f"false read {entry['false_read_rate']['rate']:.3f}")
+        logger.info(f"wrote {args.out}")
+        return
 
     rows = select_truth([r for r in read_jsonl(args.rows) if r["variant"] == args.variant], args.truth_rhythms)
     if args.exclude_ecg_ids:
@@ -201,6 +264,10 @@ def main() -> None:
     for condition in args.conditions.split(","):
         table = build_table(rows, preds, condition)
         entry = {"model": summarize(table)}
+        if condition in ("blank", "text_only"):
+            keys = {(r["ecg_id"], r["variant"]) for r in rows}
+            entry["no_ecg"] = summarize_no_ecg([p for p in preds if p["condition"] == condition
+                                                and (p["ecg_id"], p["variant"]) in keys])
         if args.base_preds:
             entry["vs_base"] = compare(build_table(rows, read_predictions(args.base_preds), condition), table)
         report["conditions"][condition] = entry
