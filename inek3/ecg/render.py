@@ -1,13 +1,20 @@
 """Render PTB-XL records to ECG paper images with ecg-image-kit, in parallel worker processes.
 
 ``clean`` is a plain 12-lead print (3x4 plus a lead II strip, no header, so no patient text reaches the image).
-``photo`` adds creases, wrinkles, up to 5 degrees of rotation, noise and colour temperature. Each image is resized
-to the training size and stored as JPEG; the kit's own PNGs run to 8 MB for the photo variant.
+``photo`` adds creases, wrinkles, up to 5 degrees of rotation, noise and colour temperature. ``phone`` takes the clean
+print and photographs it with our own seeded pipeline (``negatives.photograph``: tilt and keystone onto a desk, uneven
+light, sensor noise) plus a little defocus and a phone-grade JPEG, the artefacts the kit does not draw. Each image is
+resized to the training size and stored as JPEG; the kit's own PNGs run to 8 MB for the photo variant.
+
+The kit seeds only Python's ``random`` from ``-se``; its wrinkle quilting and bernoulli draws use numpy's global
+generator and its ``--augment`` uses imgaug's, which round 1 measured as not reproducible under one seed
+(``research/02-rendering/exp_kit_checks.out.json``). Both are seeded here from the job's seed.
 """
 
 from __future__ import annotations
 
 import importlib
+import io
 import os
 import random
 import sys
@@ -18,15 +25,17 @@ from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 
-from PIL import Image
+import numpy as np
+from PIL import Image, ImageFilter
 
-VARIANTS = ("clean", "photo")
+VARIANTS = ("clean", "photo", "phone")
 # Width x height; both are multiples of 28 px, one image token each, so 2016x1568 is 4,032 tokens (Glimmer's cap
 # is 4,096) and 1120x868 is 1,240.
 IMAGE_SIZES = {"full": (2016, 1568), "low": (1120, 868)}
 JPEG_QUALITY = 92
 
 generator = None
+imgaug = None  # imported once per worker in _install_generator, so the first job is seeded too
 
 
 @dataclass(frozen=True)
@@ -56,6 +65,11 @@ def _install_generator(kit_dir: Path) -> None:
     sys.path.insert(0, str(gen_dir))
     os.chdir(gen_dir)  # the kit reads config.yaml, Fonts/ and TemplateFiles/ relative to the working directory
     generator = importlib.import_module("gen_ecg_image_from_data")  # importable only after the path and cwd above
+    global imgaug
+    try:  # whether the kit imports it at module level or lazily inside augment, seed the one module object
+        imgaug = importlib.import_module("imgaug")
+    except ImportError:
+        imgaug = None
 
 
 def _render(job: RenderJob) -> Path:
@@ -67,6 +81,9 @@ def _render(job: RenderJob) -> Path:
             argv += ["--wrinkles", "--augment", "-rot", "5", "--store_config", "1"]  # the kit's augment path needs a config dict
         args = generator.get_parser().parse_args(argv)
         random.seed(args.seed)
+        np.random.seed(job.seed % 2**32)  # the kit's quilting and bernoulli draws
+        if imgaug is not None:  # the kit's --augment draws from imgaug's global generator
+            imgaug.random.seed(job.seed % 2**32)
         generator.run_single_file(args)
         pngs = sorted(Path(tmp).glob("*.png"))
         if not pngs:
@@ -74,11 +91,28 @@ def _render(job: RenderJob) -> Path:
         page = Image.open(pngs[-1]).convert("RGBA")
         flat = Image.new("RGB", page.size, "white")
         flat.paste(page, mask=page.getchannel("A"))
+        if job.variant == "phone":
+            flat = _phone(flat, job.seed)
         job.dest.parent.mkdir(parents=True, exist_ok=True)
         partial = job.dest.with_suffix(".part")
         flat.resize(job.size, Image.Resampling.LANCZOS).save(partial, "JPEG", quality=JPEG_QUALITY)
         partial.rename(job.dest)
     return job.dest
+
+
+def _phone(page: Image.Image, seed: int) -> Image.Image:
+    """The clean print as a phone photo: our seeded desk/tilt/light/noise pipeline, defocus up to 0.25 mm on paper
+    (the round-1 readable limit for morphology is 0.5 mm), and a JPEG round trip at quality 55 to 90."""
+    from inek3.ecg.negatives import PAGE_WIDTH_MM, photograph  # local: render workers import the kit first
+
+    rng = np.random.default_rng([seed, 7])
+    blur_mm = rng.uniform(0.0, 0.25)
+    if blur_mm > 0.02:
+        page = page.filter(ImageFilter.GaussianBlur(radius=blur_mm * page.width / PAGE_WIDTH_MM))
+    shot = photograph(page, rng)
+    buffer = io.BytesIO()
+    shot.save(buffer, "JPEG", quality=int(rng.integers(55, 91)))
+    return Image.open(io.BytesIO(buffer.getvalue())).convert("RGB")
 
 
 def render_all(jobs: list[RenderJob], kit_dir: Path, workers: int) -> Iterator[Path]:

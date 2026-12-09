@@ -441,6 +441,8 @@ def main() -> None:
     ap.add_argument("--limit", type=int, default=0, help="sample this many records (0: all)")
     ap.add_argument("--variants", default="clean", help="comma list; every record is rendered in each")
     ap.add_argument("--photo-share", type=float, help="instead render one image per record, photo with this chance")
+    ap.add_argument("--phone-share", type=float, default=0.0,
+                    help="with --photo-share: this chance of the 'phone' variant (our photo pipeline) instead of clean")
     ap.add_argument("--size", choices=sorted(IMAGE_SIZES), default="full")
     ap.add_argument("--heart-rates", type=Path, help="PTB-XL+ feature CSV; adds the heart-rate line")
     ap.add_argument("--heart-rate-column", help="column of --heart-rates holding the ventricular rate")

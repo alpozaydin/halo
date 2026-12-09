@@ -206,5 +206,13 @@ class AbstainTests(unittest.TestCase):
                   {"token": "nreadable:", "logprob": 0.0}]
         self.assertEqual(resolve_abstain_prob(lone_u, "Unreadable:"), 0.0)
 
+    def test_phone_variant_is_seeded(self):
+        from inek3.ecg.render import _phone
+
+        page = Image.new("RGB", (1100, 850), (250, 220, 220))
+        a, b, c = _phone(page, 11), _phone(page, 11), _phone(page, 12)
+        self.assertEqual(a.tobytes(), b.tobytes())
+        self.assertNotEqual(a.tobytes(), c.tobytes())
+
 if __name__ == "__main__":
     unittest.main()
