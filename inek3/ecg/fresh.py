@@ -39,10 +39,11 @@ from inek3.ecg.labels import (
     SUPERCLASSES,
     load_12sl_statements,
     load_heart_rates,
+    load_measurements,
     load_records,
     rate_consistent_rhythms,
 )
-from inek3.ecg.report import build_question
+from inek3.ecg.report import MEASUREMENT_PROMPT, build_question
 
 logger = logging.getLogger(__name__)
 
@@ -231,12 +232,19 @@ def package_versions() -> dict[str, str | None]:
     return out
 
 
-def resolve_question(with_heart_rate: bool, variant: str, index: int) -> str:
-    base = build_question(with_heart_rate)
+def resolve_question(with_heart_rate: bool, variant: str, index: int, with_measurements: bool = False) -> str:
+    """The question of a fresh row: the training question (``train``) or a paraphrase of it. With measurement lines
+    (answer format (b)) the heart rate is one of the measurements, so the paraphrase asks for them first."""
+    base = build_question(with_heart_rate, with_measurements=with_measurements)
     if variant == "train":
         return base
     statements = base.split("\n", 1)[1]
-    return PARAPHRASES[index % len(PARAPHRASES)].format(rate=PARAPHRASE_RATE if with_heart_rate else "") + statements
+    rate = PARAPHRASE_RATE if with_heart_rate and not with_measurements else ""
+    text = PARAPHRASES[index % len(PARAPHRASES)].format(rate=rate)
+    if with_measurements:
+        first, rest = text.split(". ", 1)
+        text = f"{first}. {MEASUREMENT_PROMPT}{rest}"
+    return text + statements
 
 
 def main() -> None:
@@ -252,6 +260,10 @@ def main() -> None:
                     help="12SL column for the heart-rate line, as training has it (default HR_Ventr_Global)")
     ap.add_argument("--no-heart-rate", action="store_true",
                     help="leave out the heart-rate line and the rate-consistent labels (training never did)")
+    ap.add_argument("--measurement-lines", action=argparse.BooleanOptionalAction, default=False,
+                    help="ask for and answer with the measurement lines first (heart rate, P waves, QRS duration, QRS "
+                    "axis from the 12SL table), as build_dataset --measurement-lines does; must match the format the "
+                    "adapter was trained on (fresh.sh sets it, --no-measurement-lines turns it off)")
     ap.add_argument("--twelve-sl", type=Path, help="local PTB-XL+ 12sl_statements.csv (read only, SHA-256 checked); "
                     "otherwise fetched. Gives every row rhythms_rate, the label set training uses")
     ap.add_argument("--pool", choices=("fold", "fresh"), default="fold",
@@ -291,6 +303,8 @@ def main() -> None:
         args.heart_rate_column = None
         if args.heart_rates is not None or args.twelve_sl is not None:
             ap.error("--no-heart-rate leaves no use for --heart-rates or --twelve-sl")
+    if args.measurement_lines and args.heart_rate_column is None:
+        ap.error("--measurement-lines reads the 12SL table and opens with the heart rate; drop --no-heart-rate")
     if args.pool == "fresh" and args.split != "test":
         ap.error("--pool fresh draws from fold 10 (--split test)")
     cache = args.cache.resolve()
@@ -305,6 +319,7 @@ def main() -> None:
     if args.heart_rate_column:
         table = resolve_heart_rate_table(args.heart_rates and args.heart_rates.resolve(), cache)
         heart_rates = load_heart_rates(table, args.heart_rate_column)
+    measurements = load_measurements(table) if args.measurement_lines else None
     records = load_records(ptbxl, heart_rates)
     rate = None
     if heart_rates is not None:
@@ -323,6 +338,13 @@ def main() -> None:
         only = out / "fresh_pool_ecg_ids.txt"
         out.mkdir(parents=True, exist_ok=True)
         only.write_text("".join(f"{i}\n" for i in sorted(split["fresh"])))
+    if measurements is not None:  # as build_dataset: a record without all three 12SL measurements cannot be answered
+        eligible = {r.ecg_id for r in records if r.ecg_id in measurements}
+        if only is not None:
+            eligible &= {int(x) for x in only.read_text().split()}
+        out.mkdir(parents=True, exist_ok=True)
+        only = out / "drawable_ecg_ids.txt"
+        only.write_text("".join(f"{i}\n" for i in sorted(eligible)))
     exclude = None
     if args.exclude_ecg_ids:
         ids = set().union(*(_read_ecg_ids(p) for p in args.exclude_ecg_ids))
@@ -367,10 +389,13 @@ def main() -> None:
     for n, (job, path) in enumerate(zip(jobs, render.render_all(jobs, kit, args.workers), strict=True)):
         record = by_id[_ecg_id(job)]
         label_args = {} if rate is None else {"rate_rhythms": rate[record.ecg_id]}  # rhythms_rate, as eval rows carry
+        if measurements is not None:
+            label_args["measurements"] = measurements[record.ecg_id]
         row = build_row(record, job, heart_rates is not None, **label_args)
         if args.prompt != "train":
             conv = json.loads(row["prompt"])
-            conv[0]["content"][1]["text"] = resolve_question(heart_rates is not None, args.prompt, n)
+            conv[0]["content"][1]["text"] = resolve_question(heart_rates is not None, args.prompt, n,
+                                                              measurements is not None)
             row["prompt"] = json.dumps(conv)
         key = str(path.relative_to(out))
         # The image path is relative to --out, so the items file is the same bytes wherever it was written and
@@ -414,7 +439,9 @@ def main() -> None:
         "n_rows": len(rows),
         "variants": dict(Counter(r["variant"] for r in rows)),
         "prompt_variant": args.prompt,
-        "training_prompt_sha256": hashlib.sha256(build_question(heart_rates is not None).encode()).hexdigest(),
+        "training_prompt_sha256": hashlib.sha256(
+            build_question(heart_rates is not None, with_measurements=measurements is not None).encode()).hexdigest(),
+        "measurement_lines": measurements is not None,
         "with_heart_rate": heart_rates is not None,
         "heart_rate_column": args.heart_rate_column,
         "label_counts_per_record": {k: present.get(k, 0) for k in RHYTHMS + SUPERCLASSES},

@@ -40,6 +40,25 @@ class TestQuestion(unittest.TestCase):
                 self.assertEqual(q.split("\n", 1)[1], build_question(rate).split("\n", 1)[1])  # same statement list
                 self.assertEqual("Heart rate: <n> bpm" in q, rate)
 
+    def test_measurement_format_asks_the_training_question(self):
+        # format (b): the training rows ask for the measurement lines first; fresh items must ask the same question
+        train = build_question(True, with_measurements=True)
+        self.assertEqual(fresh.resolve_question(True, "train", 3, True), train)
+        for i in range(len(fresh.PARAPHRASES)):
+            q = fresh.resolve_question(True, "paraphrase", i, True)
+            self.assertNotEqual(q, train)
+            self.assertIn("'QRS axis: <n> deg'", q)
+            self.assertNotIn("After that, state the heart rate", q)  # the rate is a measurement line here
+            self.assertEqual(q.split("\n", 1)[1], train.split("\n", 1)[1])
+
+    def test_measurement_answer_parses(self):
+        record = _record(9, 1)
+        answer = build_answer(record, True, {"p_found": 1.0, "qrs_ms": 96.0, "axis_deg": 30.0})
+        self.assertTrue(answer.startswith("Heart rate:"))
+        parsed = parse_answer(answer)
+        self.assertTrue(parsed.complete)
+        self.assertEqual(parsed.heart_rate, round(record.heart_rate))  # the answer states a whole bpm
+
     def test_reference_answer_still_parses(self):
         record = _record(9, 1)
         parsed = parse_answer(build_answer(record, True))

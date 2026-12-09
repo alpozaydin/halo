@@ -53,6 +53,9 @@ fi
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1
 cd "$REPO"
 # The jury's fresh items come from the fresh half of the frozen fold-10 split (never a patient of the final eval), at
-# the training image size, with the heart-rate line and both rhythm label sets. Later flags override these.
+# the training image size, with the heart-rate line and both rhythm label sets. The question must be the one the
+# adapter trained on: FRESH_FORMAT_FLAGS follows the full run's build (format (b), build_dataset --measurement-lines);
+# change it here if the shipped adapter was built without measurement lines. Later flags override these.
+FRESH_FORMAT_FLAGS="--measurement-lines"
 PYTHONPATH="$REPO" exec "$PY" -m inek3.ecg.fresh --seed "$SEED" --n "$N" --out "$OUT" --cache "$CACHE" \
-  --pool fresh --size full --heart-rate-column HR_Ventr_Global "$@"
+  --pool fresh --size full --heart-rate-column HR_Ventr_Global $FRESH_FORMAT_FLAGS "$@"
