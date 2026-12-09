@@ -61,6 +61,17 @@ def _install_generator(kit_dir: Path) -> None:
     stub_mod.get_handwritten = _no_handwriting
     sys.modules["HandwrittenText"] = stub_pkg
     sys.modules["HandwrittenText.generate"] = stub_mod
+    # The kit draws a font (unused without a header) and a wrinkle texture with random.choice(os.listdir(...)). Directory
+    # order differs between filesystems (APFS, ext4, overlayfs), so the same seed would pick another texture elsewhere
+    # (patch 0001, ege/research). Only this worker process sees the sorted listdir.
+    if not getattr(os.listdir, "_inek3_sorted", False):
+        unsorted_listdir = os.listdir
+
+        def sorted_listdir(path="."):
+            return sorted(unsorted_listdir(path))
+
+        sorted_listdir._inek3_sorted = True
+        os.listdir = sorted_listdir
     gen_dir = kit_dir / "codes" / "ecg-image-generator"
     sys.path.insert(0, str(gen_dir))
     os.chdir(gen_dir)  # the kit reads config.yaml, Fonts/ and TemplateFiles/ relative to the working directory

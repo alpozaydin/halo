@@ -41,9 +41,12 @@ ABSTAIN_REASONS = {
     "no_image": "no image is attached; send a photo or scan of a 12-lead ECG.",
 }
 
-# One statement line, tolerating the list markers and bold a base model may add: "- **MI**: no".
+# One statement line, tolerating the list markers and bold a base model may add ("- **MI**: no") and the long name the
+# base model writes after the short one under the forced answer route ("SR (sinus rhythm): yes"). Both readers use it
+# (``parse_answer`` and ``predict.resolve_statement_probs``).
 STATEMENT_LINE = re.compile(
-    r"^\s*(?:[-*\u2022]|\d+\.)?\s*\*{0,2}([A-Z]+)\*{0,2}\s*:\s*\*{0,2}(yes|no)\b", re.IGNORECASE | re.MULTILINE
+    r"^\s*(?:[-*\u2022]|\d+\.)?\s*\*{0,2}([A-Z]+)\*{0,2}(?:\s*\([^()\n]*\))?\*{0,2}\s*:\s*\*{0,2}(yes|no)\b",
+    re.IGNORECASE | re.MULTILINE,
 )
 _HEART_RATE = re.compile(r"heart rate\s*:\s*(\d+(?:\.\d+)?)\s*bpm", re.IGNORECASE)
 _BOXED = re.compile(r"\\boxed\{([^{}]*)\}")
@@ -119,17 +122,6 @@ class ParsedRead:
     @property
     def complete(self) -> bool:
         return self.boxed is not None and all(v is not None for v in self.statements.values())
-
-
-# The base model under the forced answer route writes the long name after the short one on every line:
-# "SR (sinus rhythm): yes". The pattern above does not match that, and such a read then counts as nine missing
-# statements. This wider pattern replaces it for both readers (``parse_answer`` and
-# ``predict.resolve_statement_probs``). It sits here, away from the first definition, so that the round-4 patches,
-# which carry those lines as context, still apply; fold the two into one once they are merged.
-STATEMENT_LINE = re.compile(
-    r"^\s*(?:[-*\u2022]|\d+\.)?\s*\*{0,2}([A-Z]+)\*{0,2}(?:\s*\([^()\n]*\))?\*{0,2}\s*:\s*\*{0,2}(yes|no)\b",
-    re.IGNORECASE | re.MULTILINE,
-)
 
 
 def parse_answer(text: str) -> ParsedRead:
