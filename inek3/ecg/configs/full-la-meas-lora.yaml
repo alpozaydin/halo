@@ -17,7 +17,9 @@ use_liger_kernel: false
 # --- Dataset ---
 dataset:
 - /mnt/halo/ecg/full/train-la-meas.jsonl
-- /mnt/halo/replay/replay-full/replay.jsonl   # 6,900 fresh replay rows, 26.0% of this mix
+# The 6,900 fresh replay rows, 26.0% of this mix, in shuffled order. replay.jsonl holds the same rows ordered by
+# source with the tool rows last; the JSON loader then types `tools` as null from the first 10 MB and fails.
+- /mnt/halo/replay/replay-full/train-mix.jsonl
 conversation_field: prompt
 reasoning_effort_field: reasoning_effort
 tools_field: tools                            # declared, so Halo keeps it when it mixes the two datasets
