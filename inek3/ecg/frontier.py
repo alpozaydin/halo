@@ -110,6 +110,9 @@ def main() -> None:
     ap.add_argument("--price-in", type=float, default=0.0, help="$/M input tokens, if the endpoint reports no cost")
     ap.add_argument("--price-out", type=float, default=0.0, help="$/M output tokens, if the endpoint reports no cost")
     ap.add_argument("--no-confidence", action="store_true", help="send the question exactly as our model gets it")
+    ap.add_argument("--provider", default="",
+                    help="OpenRouter provider slug to pin (e.g. anthropic, openai, google-ai-studio): no fallbacks, "
+                         "and every sent parameter must be supported, so all rows see the same serving stack")
     args = ap.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(message)s")
 
@@ -147,6 +150,8 @@ def main() -> None:
             body.update(effort_body(args.effort_field, args.effort))
         if args.effort_field == "openrouter":
             body["usage"] = {"include": True}
+        if args.provider:
+            body["provider"] = {"only": [args.provider], "allow_fallbacks": False, "require_parameters": True}
         started = time.time()
         error = None
         try:
