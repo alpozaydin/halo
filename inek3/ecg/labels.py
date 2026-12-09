@@ -71,6 +71,25 @@ def load_heart_rates(features_csv: Path, column: str) -> dict[int, float]:
         return rates
 
 
+MEASUREMENT_COLUMNS = {"p_found": "P_Found_Global", "qrs_ms": "QRS_Dur_Global", "axis_deg": "R_AxisFrontal_Global"}
+
+
+def load_measurements(features_csv: Path) -> dict[int, dict[str, float]]:
+    """The 12SL global measurements the measurement lines state, keyed by ``ecg_id``: P waves found (0/1), QRS
+    duration (ms) and frontal R axis (degrees). A record missing any of the three is left out."""
+    with open(features_csv, newline="") as f:
+        reader = csv.DictReader(f)
+        missing = [c for c in ("ecg_id", *MEASUREMENT_COLUMNS.values()) if c not in (reader.fieldnames or [])]
+        if missing:
+            raise KeyError(f"{features_csv} lacks {missing}; check feature_description.csv")
+        out = {}
+        for row in reader:
+            values = {k: row[c].strip() for k, c in MEASUREMENT_COLUMNS.items()}
+            if all(v and math.isfinite(float(v)) for v in values.values()):
+                out[int(float(row["ecg_id"]))] = {k: float(v) for k, v in values.items()}
+        return out
+
+
 def _optional_float(value: str) -> float | None:
     return float(value) if value.strip() else None
 

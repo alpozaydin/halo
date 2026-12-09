@@ -34,24 +34,49 @@ _HEART_RATE = re.compile(r"heart rate\s*:\s*(\d+(?:\.\d+)?)\s*bpm", re.IGNORECAS
 _BOXED = re.compile(r"\\boxed\{([^{}]*)\}")
 
 
-def build_question(with_heart_rate: bool) -> str:
-    """The user instruction that goes after the image."""
+MEASUREMENT_PROMPT = (
+    "First give the measurements, one per line: 'Heart rate: <n> bpm', 'P waves: present' or 'P waves: absent', "
+    "'QRS duration: <n> ms', 'QRS axis: <n> deg'. "
+)
+
+
+def build_question(with_heart_rate: bool, with_measurements: bool = False) -> str:
+    """The user instruction that goes after the image. With measurements, the heart rate moves into the
+    measurement lines that open the answer."""
     lines = "\n".join(f"{name} ({DESCRIPTIONS[name]})" for name in STATEMENTS)
-    rate = "the heart rate as 'Heart rate: <n> bpm', then " if with_heart_rate else ""
+    rate = "the heart rate as 'Heart rate: <n> bpm', then " if with_heart_rate and not with_measurements else ""
     return (
-        "Read this 12-lead ECG. Answer each statement below with yes or no, one per line as '<NAME>: yes' or "
+        "Read this 12-lead ECG. "
+        + (MEASUREMENT_PROMPT if with_measurements else "")
+        + "Answer each statement below with yes or no, one per line as '<NAME>: yes' or "
         f"'<NAME>: no', in this order. Then give {rate}the diagnostic superclasses present, in the order listed, "
         "as \\boxed{...}.\n" + lines
     )
 
 
-def build_answer(record: EcgRecord, with_heart_rate: bool) -> str:
-    """The reference answer for ``record``: every statement, the rounded heart rate if asked, and the boxed set."""
+def measurement_lines(heart_rate: float, measurements: dict[str, float]) -> list[str]:
+    """The lines that open a measurement-first answer, from 12SL: rate, P waves, QRS duration, frontal R axis."""
+    return [
+        f"Heart rate: {round(heart_rate)} bpm",
+        f"P waves: {'present' if measurements['p_found'] else 'absent'}",
+        f"QRS duration: {round(measurements['qrs_ms'])} ms",
+        f"QRS axis: {round(measurements['axis_deg'])} deg",
+    ]
+
+
+def build_answer(record: EcgRecord, with_heart_rate: bool, measurements: dict[str, float] | None = None) -> str:
+    """The reference answer for ``record``: every statement, the rounded heart rate if asked, and the boxed set.
+    With ``measurements`` (12SL, see ``labels.load_measurements``) the answer opens with the measurement lines,
+    heart rate first, so each statement line is written after the evidence it rests on."""
     if not record.superclasses:
         raise ValueError(f"ECG {record.ecg_id} has no diagnostic superclass; such records are excluded")
     present = record.rhythms | record.superclasses
     lines = [f"{name}: {'yes' if name in present else 'no'}" for name in STATEMENTS]
-    if with_heart_rate:
+    if measurements is not None:
+        if record.heart_rate is None:
+            raise ValueError(f"ECG {record.ecg_id} has no reference heart rate")
+        lines = measurement_lines(record.heart_rate, measurements) + lines
+    elif with_heart_rate:
         if record.heart_rate is None:
             raise ValueError(f"ECG {record.ecg_id} has no reference heart rate")
         lines.append(f"Heart rate: {round(record.heart_rate)} bpm")

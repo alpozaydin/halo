@@ -21,6 +21,7 @@ from inek3.ecg.labels import (
     EcgRecord,
     load_12sl_statements,
     load_heart_rates,
+    load_measurements,
     load_records,
     rate_consistent_rhythms,
 )
@@ -161,7 +162,12 @@ _UNSET = object()
 
 
 def build_row(
-    record: EcgRecord, job: RenderJob, with_heart_rate: bool, rhythm_labels: str = "ptbxl", rate_rhythms=_UNSET
+    record: EcgRecord,
+    job: RenderJob,
+    with_heart_rate: bool,
+    rhythm_labels: str = "ptbxl",
+    rate_rhythms=_UNSET,
+    measurements: dict[str, float] | None = None,
 ) -> dict:
     """A Halo SFT-VLM row for ``record`` rendered by ``job``, with the evaluation's labels alongside.
 
@@ -169,10 +175,10 @@ def build_row(
     own rhythm statements. ``rhythms_rate`` (only when 12SL statements were given) holds the rate-consistent set, or
     ``None`` where that rule leaves the record out. An eval split built with ``ptbxl`` labels and ``--twelve-sl``
     therefore keeps every row and can be scored under either label set."""
-    question = build_question(with_heart_rate)
+    question = build_question(with_heart_rate, with_measurements=measurements is not None)
     conversation = [
         {"role": "user", "content": [{"type": "image", "image": str(job.dest)}, {"type": "text", "text": question}]},
-        {"role": "assistant", "content": build_answer(record, with_heart_rate)},
+        {"role": "assistant", "content": build_answer(record, with_heart_rate, measurements)},
     ]
     row = {
         # A JSON string: the user turn's content is a list and the assistant's a string, which one Arrow column
@@ -219,6 +225,8 @@ def main() -> None:
                     help="PTB-XL+ 12sl_statements.csv; also adds a rhythms_rate column to every row")
     ap.add_argument("--oversample", action="store_true",
                     help="train only: extra renders of rare-class and rate-tail records (REPEAT_FACTORS)")
+    ap.add_argument("--measurement-lines", action="store_true",
+                    help="open each answer with heart rate, P waves, QRS duration and axis from --heart-rates (12SL)")
     ap.add_argument("--only-ecg-ids", type=Path, help="keep only these ECGs (JSONL with ecg_id, or one id per line)")
     ap.add_argument("--exclude-ecg-ids", type=Path, help="drop these ECGs, e.g. the records probed on Dec 7")
     ap.add_argument("--workers", type=int, default=os.cpu_count() or 1)
@@ -233,6 +241,8 @@ def main() -> None:
         ap.error("--heart-rates and --heart-rate-column go together")
     if args.rhythm_labels == "rate" and (args.twelve_sl is None or args.heart_rates is None):
         ap.error("--rhythm-labels rate needs --twelve-sl and --heart-rates")
+    if args.measurement_lines and args.heart_rates is None:
+        ap.error("--measurement-lines reads the 12SL table given by --heart-rates")
     if args.oversample and args.split != "train":
         ap.error("--oversample is for the train split only; eval splits keep one image per record and variant")
 
@@ -257,6 +267,12 @@ def main() -> None:
         logger.info(f"rate-consistent rhythms: kept {len(kept)} of {len(records)} records")
         records = kept
         jobs = [j for j in jobs if rate[_ecg_id(j)] is not None]
+    measurements = load_measurements(args.heart_rates) if args.measurement_lines else None
+    if measurements is not None:
+        kept = [r for r in records if r.ecg_id in measurements]
+        logger.info(f"--measurement-lines: {len(records) - len(kept)} records without all three 12SL measurements dropped")
+        records = kept
+        jobs = [j for j in jobs if _ecg_id(j) in measurements]
     if args.oversample:
         extra = build_repeat_jobs(records, jobs, args)
         logger.info(f"oversample: {len(extra)} extra renders on top of {len(jobs)}")
@@ -269,6 +285,8 @@ def main() -> None:
         for n, (job, _) in enumerate(zip(jobs, render_all(jobs, args.kit, args.workers), strict=True), start=1):
             record = by_id[_ecg_id(job)]
             extra = {"rate_rhythms": rate[record.ecg_id]} if rate else {}
+            if measurements is not None:
+                extra["measurements"] = measurements[record.ecg_id]
             row = build_row(record, job, heart_rates is not None, args.rhythm_labels, **extra)
             f.write(json.dumps(row) + "\n")
             if n % PROGRESS_EVERY == 0 or n == len(jobs):
