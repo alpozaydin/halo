@@ -126,7 +126,8 @@ def main() -> None:
     if args.out.exists():
         for r in read_jsonl_tolerant(args.out):
             if r.get("model") == args.model and r.get("effort") == args.effort:
-                done.add((r["ecg_id"], r["variant"]))
+                if not r.get("error"):  # a failed request is asked again; evaluate.py keeps the last row per ECG
+                    done.add((r["ecg_id"], r["variant"]))
                 spent += r.get("cost_usd") or 0.0
     todo = [r for r in rows if (r["ecg_id"], r["variant"]) not in done]
     logger.info(f"{args.model} at effort {args.effort}: {len(todo)} rows to answer, {len(done)} done, ${spent:.2f} spent")
