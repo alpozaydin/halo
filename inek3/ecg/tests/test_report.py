@@ -100,6 +100,14 @@ class StatementProbabilityTest(unittest.TestCase):
     def test_empty_answer_gives_no_probabilities(self):
         self.assertTrue(all(v is None for v in resolve_statement_probs([{"token": "x", "logprob": 0.0}], "").values()))
 
+    def test_yes_probability_is_found_after_a_long_name(self):
+        text = "\n".join(f"{n} (long name): no" for n in STATEMENTS) + "\n\\boxed{}"
+        cd = STATEMENTS.index("CD")
+        tokens = _tokens(text, {4 * cd + 2: [(" no", math.log(0.5)), (" yes", math.log(0.3))]})
+        probs = resolve_statement_probs(tokens, text)
+        self.assertAlmostEqual(probs["CD"], 0.375)
+        self.assertEqual(probs["SR"], 0.0)
+
 
 class MarkdownAnswerTest(unittest.TestCase):
     def test_bulleted_bold_lines_parse(self):
@@ -107,6 +115,35 @@ class MarkdownAnswerTest(unittest.TestCase):
         self.assertTrue(parsed.statements["SR"])
         self.assertFalse(parsed.statements["AFIB"])
         self.assertFalse(parsed.statements["MI"])
+
+
+class LongNameAnswerTest(unittest.TestCase):
+    def test_base_forced_route_answer_parses(self):
+        # A reply of the base model under the forced answer route (card 2026-12-09-forced-route-base-r-m).
+        answer = (
+            "SR (sinus rhythm): yes\nAFIB (atrial fibrillation): no\nSTACH (sinus tachycardia): no\n"
+            "SBRAD (sinus bradycardia): no\nNORM (normal ECG): no\nMI (myocardial infarction): no\n"
+            "STTC (ST/T change): yes\nCD (conduction disturbance): yes\nHYP (hypertrophy): no\n"
+            "Heart rate: 50 bpm\n\\boxed{STTC, CD}"
+        )
+        parsed = parse_answer(answer)
+        self.assertTrue(parsed.complete)
+        self.assertEqual({n for n, v in parsed.statements.items() if v}, {"SR", "STTC", "CD"})
+        self.assertEqual(parsed.heart_rate, 50.0)
+        self.assertEqual(parsed.boxed, frozenset({"STTC", "CD"}))
+
+    def test_bold_and_bullets_with_a_long_name_parse(self):
+        parsed = parse_answer(
+            "- **MI** (myocardial infarction): **yes**\n**CD (conduction disturbance)**: no\n"
+            "2. HYP(hypertrophy): yes"
+        )
+        self.assertTrue(parsed.statements["MI"])
+        self.assertFalse(parsed.statements["CD"])
+        self.assertTrue(parsed.statements["HYP"])
+
+    def test_other_text_before_the_colon_is_not_a_statement(self):
+        parsed = parse_answer("MI is unlikely (no Q waves): yes\nNORM (normal ECG) probably: yes\nSTTC (a)(b): yes")
+        self.assertTrue(all(v is None for v in parsed.statements.values()))
 
 
 class ShuffleTest(unittest.TestCase):
