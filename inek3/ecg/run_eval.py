@@ -29,7 +29,27 @@ from pathlib import Path
 from inek3.ecg.fold10_split import load_split
 
 SPLIT_FILE = Path(__file__).resolve().parent / "splits" / "fold10-v1.json"
+HF_PREFIX = "hf:"
 LABEL_SETS = ("rhythms", "rhythms_rate")
+
+
+def resolve_data(spec: str, cache: Path) -> Path:
+    """A rows or controls file given as a local path, or as ``hf:<org>/<dataset>@<revision>:<path in the repo>`` (the
+    eval data on the Hub; the jury's rerun has no /mnt/halo volume). A Hub file comes down with the repo snapshot at
+    that revision, images included, so relative image paths resolve under the snapshot's folder."""
+    if not spec.startswith(HF_PREFIX):
+        return Path(spec)
+    repo_rev, _, inner = spec[len(HF_PREFIX):].partition(":")
+    repo, _, revision = repo_rev.partition("@")
+    if not repo or not inner:
+        raise SystemExit(f"bad Hub data spec {spec!r}; expected hf:<org>/<dataset>@<revision>:<path>")
+    from huggingface_hub import snapshot_download  # in the Halo image; only needed for Hub data
+
+    folder = Path(inner).parent.as_posix()
+    patterns = [inner] if folder == "." else [inner, f"{folder}/**"]
+    local = snapshot_download(repo_id=repo, repo_type="dataset", revision=revision or None,
+                              allow_patterns=patterns + ["images/**"], cache_dir=str(cache))
+    return Path(local) / inner
 
 
 def _run(module: str, *args: str) -> None:
@@ -150,7 +170,8 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--base-url", default=os.environ.get("VLLM_SERVER_URL", "http://localhost:8000/v1"))
     ap.add_argument("--model", required=True, help="served model name: the base model or the LoRA's name")
-    ap.add_argument("--rows", type=Path, required=True, help="eval rows written by build_dataset or fresh.sh")
+    ap.add_argument("--rows", required=True,
+                    help="eval rows written by build_dataset or fresh.sh: a path, or hf:<org>/<dataset>@<rev>:<path>")
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--seeds", default="0,1,2")
     ap.add_argument("--image-root", type=Path, help="default: the folder of --rows")
@@ -165,14 +186,19 @@ def main() -> None:
     ap.add_argument("--max-tokens", type=int, default=1536)
     ap.add_argument("--conditions", default="image,blank,text_only",
                     help="add 'shuffled' for the another-patient's-image control")
-    ap.add_argument("--controls", type=Path, help="controls file from build_dataset --controls")
+    ap.add_argument("--controls", help="controls file from build_dataset --controls: a path or an hf: spec")
+    ap.add_argument("--data-cache", type=Path, default=Path("~/.cache/inek3-eval").expanduser(),
+                    help="where Hub eval data is downloaded")
     ap.add_argument("--base-out", type=Path, help="a finished run_eval --out of base on the same rows and seeds")
     ap.add_argument("--prevalence", type=Path, help="training prevalence JSON: adds the prevalence decision rule")
-    ap.add_argument("--workers", type=int, default=8)
+    ap.add_argument("--workers", type=int, default=32,
+                    help="parallel requests; every measured predict rate used 32 (the jury allows 2 h per seed)")
     ap.add_argument("--api-key-env", default="")
     args = ap.parse_args()
 
     seeds = [int(s) for s in args.seeds.split(",")]
+    args.rows = resolve_data(args.rows, args.data_cache)
+    args.controls = None if args.controls is None else resolve_data(args.controls, args.data_cache)
     image_root = (args.image_root or args.rows.parent).resolve()
     rows = [json.loads(line) for line in args.rows.read_text().splitlines() if line.strip()]
     if not args.variant:  # evaluate scores one image variant at a time; run once per variant on a mixed file

@@ -13,6 +13,7 @@ from inek3.ecg.fold10_split import EXCLUDED_FILE, SPLITS_DIR, load_split, read_e
 from inek3.ecg.labels import read_ecg_ids
 from inek3.ecg.predict import resolve_image
 from inek3.ecg.prevalence import training_prevalence
+from inek3.ecg import run_eval
 from inek3.ecg.run_eval import select_rows
 
 SPLIT = SPLITS_DIR / "fold10-v1.json"
@@ -79,6 +80,32 @@ class TestReadEcgIds(unittest.TestCase):
             bad.write_text("5\nseven\n")
             with self.assertRaises(ValueError):
                 read_ecg_ids(bad)
+
+
+class TestHubData(unittest.TestCase):
+    def test_local_path_and_hub_spec(self):
+        self.assertEqual(run_eval.resolve_data("runs/test.jsonl", Path("/c")), Path("runs/test.jsonl"))
+        calls = []
+
+        def fake_snapshot(**kwargs):
+            calls.append(kwargs)
+            return "/snap"
+
+        import huggingface_hub
+
+        real = huggingface_hub.snapshot_download
+        huggingface_hub.snapshot_download = fake_snapshot
+        try:
+            path = run_eval.resolve_data("hf:inek3/ecg-eval@abc123:test.jsonl", Path("/c"))
+        finally:
+            huggingface_hub.snapshot_download = real
+        self.assertEqual(path, Path("/snap/test.jsonl"))
+        self.assertEqual(calls[0]["repo_id"], "inek3/ecg-eval")
+        self.assertEqual(calls[0]["revision"], "abc123")
+        self.assertEqual(calls[0]["repo_type"], "dataset")
+        self.assertIn("images/**", calls[0]["allow_patterns"])
+        with self.assertRaises(SystemExit):
+            run_eval.resolve_data("hf:inek3/ecg-eval", Path("/c"))
 
 
 class TestImagePaths(unittest.TestCase):
