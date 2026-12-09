@@ -145,7 +145,9 @@ def main() -> None:
         messages = build_messages(row, "image", None)
         if not args.no_confidence:
             messages[0]["content"][-1]["text"] += CONFIDENCE_INSTRUCTION
-        body = {"model": args.model, "messages": messages, "max_tokens": args.max_tokens}
+        # OpenAI's own endpoint refuses max_tokens on reasoning models; it takes max_completion_tokens.
+        budget_field = "max_completion_tokens" if args.effort_field == "openai" else "max_tokens"
+        body = {"model": args.model, "messages": messages, budget_field: args.max_tokens}
         if args.effort != "none":
             body.update(effort_body(args.effort_field, args.effort))
         if args.effort_field == "openrouter":
