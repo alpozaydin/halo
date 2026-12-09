@@ -83,7 +83,10 @@ def make_split(ptbxl: Path, excluded: dict[int, str], fresh_records: int = FRESH
 
     fresh = sorted(r.ecg_id for r in pool if r.patient_id in fresh_patients)
     frozen = sorted(r.ecg_id for r in pool if r.patient_id not in fresh_patients)
-    assert not {r.patient_id for r in pool if r.ecg_id in set(fresh)} & {r.patient_id for r in pool if r.ecg_id in set(frozen)}
+    fresh_set, frozen_set = set(fresh), set(frozen)
+    fresh_pids = {r.patient_id for r in pool if r.ecg_id in fresh_set}
+    if fresh_pids & {r.patient_id for r in pool if r.ecg_id in frozen_set}:
+        raise AssertionError("a patient has records in both halves")
 
     def summary(ids: list[int]) -> dict:
         recs = [r for r in pool if r.ecg_id in set(ids)]
@@ -139,8 +142,8 @@ def main() -> None:
         return
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(text)
-    print(json.dumps({k: split[k] for k in ("counts", "frozen", "fresh")} | {"ecgbench": split.get("ecgbench_overlap")},
-                     indent=1))
+    shown = {k: split[k] for k in ("counts", "frozen", "fresh")} | {"ecgbench": split.get("ecgbench_overlap")}
+    print(json.dumps(shown, indent=1))
 
 
 def load_split(path: Path) -> dict:
