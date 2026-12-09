@@ -38,6 +38,10 @@ generator = None
 imgaug = None  # imported once per worker in _install_generator, so the first job is seeded too
 
 
+# What _render seeds before each image: fresh.py refuses photo renders from a module without it.
+RENDER_SEEDING = ("random", "numpy", "imgaug", "sorted-listdir")
+
+
 @dataclass(frozen=True)
 class RenderJob:
     """One image to render: the WFDB record path without extension, the variant, its seed and the output file."""

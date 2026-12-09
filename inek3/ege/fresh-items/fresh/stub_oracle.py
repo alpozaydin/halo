@@ -42,7 +42,7 @@ class Oracle:
         for line in open(args.items):
             if line.strip():
                 row = json.loads(line)
-                path = json.loads(row["prompt"])[0]["content"][0]["image"]
+                path = json.loads(row["prompt"])[0]["content"][0]["image"]  # relative paths: run from the items folder
                 with open(path, "rb") as f:
                     self.by_image[hashlib.sha256(f.read()).hexdigest()] = row
         self.count = 0
@@ -97,6 +97,8 @@ class Oracle:
         reasoning = f"Checking the rhythm strip and the twelve leads. Draft {draft}. Now the final answer."
         truncated = self.args.truncate_every and n % self.args.truncate_every == 0
         raw = f" to=self<|message|>{reasoning}<|eom|><|start|>assistant to=user<|message|>{content}<|eot|>"
+        if (req.get("chat_template_kwargs") or {}).get("answer_route") == "user":  # forced route: no reasoning turn
+            raw, reasoning = f" to=user<|message|>{content}<|eot|>", None
         if truncated:
             raw, content = f" to=self<|message|>{reasoning}", ""
         tokens = []
