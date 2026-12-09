@@ -9,7 +9,8 @@ from pathlib import Path
 import numpy as np
 
 from inek3.ecg import evaluate
-from inek3.ecg.fold10_split import SPLITS_DIR, load_split, read_excluded
+from inek3.ecg.fold10_split import EXCLUDED_FILE, SPLITS_DIR, load_split, read_excluded
+from inek3.ecg.labels import read_ecg_ids
 from inek3.ecg.predict import resolve_image
 from inek3.ecg.prevalence import training_prevalence
 from inek3.ecg.run_eval import select_rows
@@ -43,6 +44,14 @@ class TestSplit(unittest.TestCase):
         self.assertEqual(set(read_excluded()), split["excluded"])
         self.assertEqual(data["counts"]["excluded"], 288)
 
+    def test_halves_share_no_patient(self):
+        # fresh.sh refuses any drawn record whose patient is in the final eval: no fresh record can trip that guard.
+        split = load_split(SPLIT)
+        self.assertFalse(split["frozen_patients"] & split["fresh_patients"])
+        data = json.loads(SPLIT.read_text())
+        self.assertEqual(len(split["frozen_patients"]), data["frozen"]["patients"])
+        self.assertEqual(len(split["fresh_patients"]), data["fresh"]["patients"])
+
     def test_select_rows_keeps_one_half(self):
         split = load_split(SPLIT)
         frozen_id, fresh_id, excluded_id = min(split["frozen"]), min(split["fresh"]), min(split["excluded"])
@@ -52,6 +61,24 @@ class TestSplit(unittest.TestCase):
         self.assertEqual(len(select_rows(rows, "all", SPLIT)), 3)
         with self.assertRaises(SystemExit):
             select_rows([_row(excluded_id, ["NORM"], ["SR"])], "frozen", SPLIT)
+
+
+class TestReadEcgIds(unittest.TestCase):
+    def test_every_id_file_format(self):
+        self.assertEqual(read_ecg_ids(EXCLUDED_FILE), set(read_excluded()))  # TSV with a header line
+        with tempfile.TemporaryDirectory() as tmp:
+            for name, text, ids in (
+                ("a.jsonl", '{"ecg_id": 5, "x": 1}\n\n{"ecg_id": 7}\n', {5, 7}),
+                ("b.txt", "5\n7\n", {5, 7}),
+                ("c.csv", "ecg_id,reason\n5,probe\n", {5}),
+            ):
+                path = Path(tmp) / name
+                path.write_text(text)
+                self.assertEqual(read_ecg_ids(path), ids)
+            bad = Path(tmp) / "bad.txt"
+            bad.write_text("5\nseven\n")
+            with self.assertRaises(ValueError):
+                read_ecg_ids(bad)
 
 
 class TestImagePaths(unittest.TestCase):
@@ -113,6 +140,8 @@ class TestScores(unittest.TestCase):
         self.assertEqual(table["decision_prevalence"][1, mi], table["decision"][1, mi])
         summary = evaluate.summarize(table)
         self.assertIn("prevalence_rule", summary)
+        paired = evaluate.compare(table, table)  # the rule on both sides gives paired rule differences of zero
+        self.assertAlmostEqual(paired["prevalence_rule_superclass_balanced_accuracy"]["diff"], 0.0)
         self.assertGreater(summary["prevalence_rule"]["superclass"]["balanced_accuracy"]["estimate"],
                            summary["superclass"]["balanced_accuracy"]["estimate"])
 

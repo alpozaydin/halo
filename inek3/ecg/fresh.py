@@ -30,7 +30,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from inek3.ecg import render
-from inek3.ecg.build_dataset import _read_ecg_ids, build_jobs, build_row, select_records
+from inek3.ecg.build_dataset import _ecg_id, _read_ecg_ids, build_jobs, build_row, select_records
 from inek3.ecg.kit_files import KIT_COMMIT, KIT_FILES
 from inek3.ecg.fold10_split import load_split
 from inek3.ecg.labels import (
@@ -181,7 +181,7 @@ def dhash(path: Path, size: int = 16) -> str:
     from PIL import Image
 
     img = Image.open(path).convert("L").resize((size + 1, size), Image.Resampling.LANCZOS)
-    px = list(img.getdata())
+    px = list(img.get_flattened_data() if hasattr(img, "get_flattened_data") else img.getdata())
     bits = [px[r * (size + 1) + c] > px[r * (size + 1) + c + 1] for r in range(size) for c in range(size)]
     return f"{int(''.join('1' if b else '0' for b in bits), 2):0{size * size // 4}x}"
 
@@ -317,7 +317,9 @@ def main() -> None:
     if args.pool == "fresh":
         split = load_split(SPLIT_FILE)
         by_id_all = {r.ecg_id: r for r in records}
-        frozen_patients = {by_id_all[i].patient_id for i in split["frozen"] | split["excluded"]}
+        # Only the final eval's patients are off limits. The excluded records (Dec 7 probe, demo) are left out by
+        # record, as E0.3 sets it: 30 fresh-half patients also have an excluded record, which no model trained on.
+        frozen_patients = {by_id_all[i].patient_id for i in split["frozen"]}
         only = out / "fresh_pool_ecg_ids.txt"
         out.mkdir(parents=True, exist_ok=True)
         only.write_text("".join(f"{i}\n" for i in sorted(split["fresh"])))
@@ -337,8 +339,7 @@ def main() -> None:
         raise RuntimeError(f"{len(leaked)} drawn records share a patient with folds 1-8, e.g. {leaked[0]}")
     shared = [r.ecg_id for r in chosen if r.patient_id in frozen_patients]
     if shared:
-        raise RuntimeError(f"{len(shared)} drawn records share a patient with the final eval or the excluded records, "
-                           f"e.g. {shared[0]}")
+        raise RuntimeError(f"{len(shared)} drawn records share a patient with the final eval, e.g. {shared[0]}")
     timings["metadata_and_draw_s"] = round(time.time() - t0, 1)
 
     t = time.time()
@@ -364,7 +365,7 @@ def main() -> None:
     t = time.time()
     rows, image_hashes = [], {}
     for n, (job, path) in enumerate(zip(jobs, render.render_all(jobs, kit, args.workers), strict=True)):
-        record = by_id[int(job.dest.stem)]
+        record = by_id[_ecg_id(job)]
         label_args = {} if rate is None else {"rate_rhythms": rate[record.ecg_id]}  # rhythms_rate, as eval rows carry
         row = build_row(record, job, heart_rates is not None, **label_args)
         if args.prompt != "train":

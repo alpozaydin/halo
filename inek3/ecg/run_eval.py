@@ -116,11 +116,15 @@ def block(model: str, seed: int, setting: dict, reports: dict, controls: dict | 
         share = rule["share_of_lines_with_p_yes"]
         lines.append(f"PREVALENCE RULE (secondary, labelled; P(yes) on {share:.0%} of lines)")
         lines.append(f"  superclass macro balanced accuracy   {_fmt(rule['superclass']['balanced_accuracy'])}")
-        lines.append(f"  rhythm macro balanced accuracy       {_fmt(rule['rhythm']['balanced_accuracy'])}")
+        for label_set, report in reports.items():
+            ruled = report["conditions"]["image"]["model"]["prevalence_rule"]["rhythm"]["balanced_accuracy"]
+            lines.append(f"  rhythm macro balanced accuracy       {_fmt(ruled)}   ({label_set})")
     vs = main["conditions"]["image"].get("vs_base")
     if vs:
         lines.append("VS BASE (ours minus base, paired by patient)")
-        for key in ("superclass_balanced_accuracy", "rhythm_balanced_accuracy", "jaccard"):
+        keys = ["superclass_balanced_accuracy", "rhythm_balanced_accuracy", "jaccard",
+                "prevalence_rule_superclass_balanced_accuracy", "prevalence_rule_rhythm_balanced_accuracy"]
+        for key in [k for k in keys if k in vs]:
             d = vs[key]
             lines.append(f"  {key:30s} {d['diff']:+.3f} [{d['diff_low']:+.3f}, {d['diff_high']:+.3f}]")
     return "\n".join(lines)
@@ -136,8 +140,9 @@ def headline(report: dict) -> dict:
         "heart_rate_mae": (image.get("heart_rate") or {}).get("mae"),
     }
     if "prevalence_rule" in image:
-        out["prevalence_rule_superclass_balanced_accuracy"] = (
-            image["prevalence_rule"]["superclass"]["balanced_accuracy"]["estimate"])
+        for task in ("superclass", "rhythm"):
+            out[f"prevalence_rule_{task}_balanced_accuracy"] = (
+                image["prevalence_rule"][task]["balanced_accuracy"]["estimate"])
     return out
 
 
@@ -170,6 +175,8 @@ def main() -> None:
     seeds = [int(s) for s in args.seeds.split(",")]
     image_root = (args.image_root or args.rows.parent).resolve()
     rows = [json.loads(line) for line in args.rows.read_text().splitlines() if line.strip()]
+    if not args.variant:  # evaluate scores one image variant at a time; run once per variant on a mixed file
+        ap.error("--variant must name one variant (clean, photo or phone)")
     rows = [r for r in rows if r["variant"] == args.variant]
     rows = select_rows(rows, args.part, args.split_file)
     args.out.mkdir(parents=True, exist_ok=True)
@@ -214,11 +221,13 @@ def main() -> None:
         print(text, flush=True)
         summary["seeds"][seed] = {label_set: headline(r) for label_set, r in reports.items()}
 
-    keys = summary["seeds"][seeds[0]]["rhythms"].keys()
     summary["over_seeds"] = {
-        k: {"mean": sum(v) / len(v), "min": min(v), "max": max(v)}
-        for k in keys
-        if None not in (v := [summary["seeds"][s]["rhythms"][k] for s in seeds])
+        label_set: {
+            k: {"mean": sum(v) / len(v), "min": min(v), "max": max(v)}
+            for k in summary["seeds"][seeds[0]][label_set]
+            if None not in (v := [summary["seeds"][s][label_set][k] for s in seeds])
+        }
+        for label_set in label_sets
     }
     (args.out / "summary.json").write_text(json.dumps(summary, indent=1, default=float) + "\n")
     print(json.dumps(summary["over_seeds"], indent=1))

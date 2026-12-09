@@ -88,6 +88,8 @@ def make_split(ptbxl: Path, excluded: dict[int, str], fresh_records: int = FRESH
     if fresh_pids & {r.patient_id for r in pool if r.ecg_id in frozen_set}:
         raise AssertionError("a patient has records in both halves")
 
+    excluded_patients = {r.patient_id for r in records if r.ecg_id in excluded}
+
     def summary(ids: list[int]) -> dict:
         recs = [r for r in pool if r.ecg_id in set(ids)]
         return {
@@ -109,12 +111,18 @@ def make_split(ptbxl: Path, excluded: dict[int, str], fresh_records: int = FRESH
         },
         "counts": counts | {"pool_patients": len(by_patient),
                             "pool_patients_with_2plus_records": sum(len(v) > 1 for v in by_patient.values()),
-                            "excluded_reasons": dict(Counter(excluded.values()))},
+                            "excluded_reasons": dict(Counter(excluded.values())),
+                            # Exclusion is by record (E0.3): these patients keep their other records in the pool.
+                            "frozen_patients_with_an_excluded_record": len(
+                                {r.patient_id for r in pool if r.ecg_id in frozen_set} & excluded_patients),
+                            "fresh_patients_with_an_excluded_record": len(fresh_pids & excluded_patients)},
         "frozen": summary(frozen),
         "fresh": summary(fresh),
         "frozen_ids": frozen,
         "fresh_ids": fresh,
         "excluded_ids": sorted(excluded),
+        "frozen_patient_ids": sorted({r.patient_id for r in pool if r.ecg_id in frozen_set}),
+        "fresh_patient_ids": sorted(fresh_pids),
     }
 
 
@@ -147,9 +155,12 @@ def main() -> None:
 
 
 def load_split(path: Path) -> dict:
-    """The committed split, for ``run_eval`` and ``fresh``: frozen, fresh and excluded ids as sets."""
+    """The committed split, for ``run_eval`` and ``fresh``: frozen, fresh and excluded ECG ids and the frozen and fresh
+    patient ids, as sets."""
     data = json.loads(Path(path).read_text())
-    return {k: set(data[f"{k}_ids"]) for k in ("frozen", "fresh", "excluded")}
+    out = {k: set(data[f"{k}_ids"]) for k in ("frozen", "fresh", "excluded")}
+    out |= {f"{k}_patients": set(data[f"{k}_patient_ids"]) for k in ("frozen", "fresh")}
+    return out
 
 
 if __name__ == "__main__":

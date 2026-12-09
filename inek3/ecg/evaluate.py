@@ -22,7 +22,7 @@ from pathlib import Path
 
 import numpy as np
 
-from inek3.ecg.labels import RHYTHMS, SUPERCLASSES
+from inek3.ecg.labels import RHYTHMS, SUPERCLASSES, read_ecg_ids
 from inek3.ecg.metrics import (
     binary_rates,
     cluster_bootstrap,
@@ -293,6 +293,11 @@ def compare(base: dict, tuned: dict) -> dict:
         out[f"{task}_balanced_accuracy"] = paired_cluster_bootstrap(
             _balanced_accuracy_on(base, names), _balanced_accuracy_on(tuned, names), base["groups"], n_boot=N_BOOT)
     out["jaccard"] = paired_cluster_bootstrap(_jaccard_on(base), _jaccard_on(tuned), base["groups"], n_boot=N_BOOT)
+    if "decision_prevalence" in base and "decision_prevalence" in tuned:  # the rule applied to both sides alike
+        for task, names in (("superclass", SUPERCLASSES), ("rhythm", RHYTHMS)):
+            out[f"prevalence_rule_{task}_balanced_accuracy"] = paired_cluster_bootstrap(
+                _balanced_accuracy_on(base, names, "decision_prevalence"),
+                _balanced_accuracy_on(tuned, names, "decision_prevalence"), base["groups"], n_boot=N_BOOT)
     return out
 
 
@@ -303,7 +308,9 @@ def main() -> None:
     ap.add_argument("--base-preds", type=Path, help="predictions of the base model, for the paired comparison")
     ap.add_argument("--conditions", default="image")
     ap.add_argument("--variant", default="clean", help="score only rows of this image variant")
-    ap.add_argument("--exclude-ecg-ids", type=Path, help="drop these ECGs (JSONL with ecg_id), e.g. the probed ones")
+    ap.add_argument("--exclude-ecg-ids", type=Path,
+                    help="drop these ECGs: JSONL with ecg_id, one id per line, or a TSV such as "
+                    "splits/fold10-excluded.tsv")
     ap.add_argument("--truth-rhythms", choices=("rhythms", "rhythms_ptbxl", "rhythms_rate"), default="rhythms",
                     help="row field holding the reference rhythm set; rows where it is null are left out")
     ap.add_argument("--out", type=Path, required=True, help="JSON report")
@@ -326,7 +333,7 @@ def main() -> None:
 
     rows = select_truth([r for r in read_jsonl(args.rows) if r["variant"] == args.variant], args.truth_rhythms)
     if args.exclude_ecg_ids:
-        drop = {r["ecg_id"] for r in read_jsonl(args.exclude_ecg_ids)}
+        drop = read_ecg_ids(args.exclude_ecg_ids)
         rows = [r for r in rows if r["ecg_id"] not in drop]
     preds = read_predictions(args.preds)
     prevalence = None if args.prevalence is None else json.loads(args.prevalence.read_text())["prevalence"]
@@ -342,7 +349,10 @@ def main() -> None:
             entry["no_ecg"] = summarize_no_ecg([p for p in preds if p["condition"] == condition
                                                 and (p["ecg_id"], p["variant"]) in keys])
         if args.base_preds:
-            entry["vs_base"] = compare(build_table(rows, read_predictions(args.base_preds), condition), table)
+            base_table = build_table(rows, read_predictions(args.base_preds), condition)
+            if prevalence is not None:
+                base_table = with_prevalence_rule(base_table, prevalence)
+            entry["vs_base"] = compare(base_table, table)
         report["conditions"][condition] = entry
         model = entry["model"]
         logger.info(f"{condition}: superclass macro-AUROC {model['superclass']['macro_auroc']['estimate']:.3f} "
