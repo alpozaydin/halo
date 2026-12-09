@@ -27,10 +27,16 @@ logger = logging.getLogger(__name__)
 logging.basicConfig(level=logging.INFO, format="%(message)s")
 
 HALO_IMAGE = "public.ecr.aws/whitecircle/halo:blackwell-1.3.0"
-VLLM_IMAGE = "public.ecr.aws/whitecircle/halo:vllm-0.32.0"
+# Pinned to the release tag (r4-win, measured 9 Dec): the floating "vllm-0.32.0" tag moved to the Halo 1.3.1 build
+# (sha256:6494286c...); the stored pilot/R/M predictions ran on the 1.3.0 build. Expected digest of this tag:
+# sha256:d52223b873a9e58f281591b1fb1f149d8fd5a75da2ed44ddb6cf18c729f930db (a tag@digest reference is untested on Modal).
+VLLM_IMAGE = "public.ecr.aws/whitecircle/halo:vllm-0.32.0-1.3.0"
 GLIMMER = "meta-models/Muse-Glimmer-30B"
 GLIMMER_REVISION = "1297fd7dfeac4598948a5d15886968435c81c2b7"
 TEMPLATE = "jinja-templates/muse-glimmer/muse-glimmer-reasoning-effort.jinja"
+# ECG serving template: Halo's plus the optional answer_route kwarg; byte-identical render when the kwarg is unset.
+# serve_image ships inek3/ to /repo/inek3, so it is in the container without another add_local_file.
+ECG_ROUTE_TEMPLATE = "inek3/ecg/muse-glimmer-ecg-route.jinja"
 SERVER_START_TIMEOUT_S = 900
 # Inside the container Modal imports this file from /root, where parents[2] does not exist.
 REPO_ROOT = Path(__file__).resolve().parents[2] if modal.is_local() else Path("/repo")
@@ -195,7 +201,8 @@ def predict(rows: str, out_dir: str, model: str = "base", model_path: str = "", 
     source = ["--revision", GLIMMER_REVISION] if not model_path else []
     cmd = [
         "vllm", "serve", model_path or GLIMMER, *source, "--served-model-name", model,
-        "--chat-template", f"/repo/{TEMPLATE}", "--max-model-len", "8192", "--limit-mm-per-prompt", '{"image": 1}',
+        # ECG serving template (Halo's + optional answer_route); identical render when the kwarg is unset.
+        "--chat-template", f"/repo/{ECG_ROUTE_TEMPLATE}", "--max-model-len", "8192", "--limit-mm-per-prompt", '{"image": 1}',
         # Without both parsers the " to=user" recipient header and any reasoning leak into the answer text.
         "--reasoning-parser", "muse_glimmer", "--tool-call-parser", "muse_glimmer", "--port", "8000",
     ]
@@ -214,5 +221,84 @@ def predict(rows: str, out_dir: str, model: str = "base", model_path: str = "", 
             )
     finally:
         volume.commit()  # keep every answer written so far; predict resumes from them
+        server.terminate()
+        server.wait(timeout=120)
+
+
+def _smoke_check(path: str, mode: str) -> None:
+    """Fail fast on the first rows of a pass, before the long passes spend GPU time. ``mode``: route or probe."""
+    import json
+
+    rows = [json.loads(x) for x in Path(path).read_text().splitlines() if x.strip()]
+    if not rows:
+        raise RuntimeError(f"smoke {mode}: no rows written to {path}")
+    for r in rows:
+        probs = r.get("statement_probs") or {}
+        missing = [k for k, v in probs.items() if v is None]
+        if mode == "route":
+            if r.get("reasoning") or not (r.get("content") or "").lstrip().startswith("SR:"):
+                raise RuntimeError(f"smoke route: ECG {r['ecg_id']} reasoning={bool(r.get('reasoning'))} "
+                                   f"content={(r.get('content') or '')[:60]!r}; the forced channel is not applied")
+            if missing or (r.get("usage") or {}).get("completion_tokens", 0) > 120:
+                raise RuntimeError(f"smoke route: ECG {r['ecg_id']} P(yes) missing for {missing} or answer too long "
+                                   f"({(r.get('usage') or {}).get('completion_tokens')} tokens)")
+        elif missing or len(probs) != 9:
+            raise RuntimeError(f"smoke probe: ECG {r['ecg_id']} P(yes) missing for {missing or 'all'}; probe reply "
+                               "shape is not what predict.probe_yes_prob reads")
+    print(f"[smoke] {mode} ok on {len(rows)} rows: {path}", flush=True)
+
+
+@app.function(image=serve_image, gpu="B200", volumes={str(MOUNT): volume}, timeout=3 * 3600)
+def predict_lora(rows: str, out_dir: str, loras: str, passes: str, smoke_model: str = "M") -> None:
+    """One base server with LoRA adapters attached (no merged 60 GB copies), several predict passes on it.
+
+    ``loras``: comma list NAME=ADAPTER_DIR (served as model NAME; the base model is served as ``base``).
+    ``passes``: ``;``-separated ``OUT_NAME|MODEL|PREDICT FLAGS``; each pass writes ``<out_dir>/<OUT_NAME>.jsonl``
+    (a separate file per pass, so a pass is never skipped as "already done" by another pass's rows).
+    Before the passes, a 3-row smoke (forced route and probe on ``smoke_model``, and probe on base) must pass
+    ``_smoke_check``; otherwise the run stops within minutes of the server start. Empty ``smoke_model`` skips it.
+    """
+    modules = [kv for kv in loras.split(",") if kv.strip()]
+    cmd = [
+        "vllm", "serve", GLIMMER, "--revision", GLIMMER_REVISION, "--served-model-name", "base",
+        "--chat-template", f"/repo/{ECG_ROUTE_TEMPLATE}", "--max-model-len", "8192",
+        "--limit-mm-per-prompt", '{"image": 1}',
+        "--reasoning-parser", "muse_glimmer", "--tool-call-parser", "muse_glimmer", "--port", "8000",
+        "--enable-lora", "--max-loras", str(max(1, len(modules))), "--max-lora-rank", "64",
+        "--lora-modules", *modules,
+    ]
+    Path(out_dir).mkdir(parents=True, exist_ok=True)
+    server = subprocess.Popen(cmd)
+    try:
+        _wait_for_server(server)
+        smoke = [] if not smoke_model else [
+            ("smoke-route", smoke_model, "--variant clean --limit 3 --answer-route user", "route"),
+            ("smoke-probe", smoke_model, "--variant clean --limit 3 --probe", "probe"),
+            ("smoke-probe-base", "base", "--variant clean --limit 3 --probe", "probe"),
+        ]
+        for out_name, model, flags, mode in smoke:
+            path = f"{out_dir}/{out_name}.jsonl"
+            Path(path).unlink(missing_ok=True)
+            subprocess.run(
+                ["python", "-m", "inek3.ecg.predict", "--rows", rows, "--out", path, "--base-url",
+                 "http://localhost:8000/v1", "--model", model, "--workers", "3", *shlex.split(flags)],
+                cwd="/repo", check=True,
+            )
+            _smoke_check(path, mode)
+        for spec in passes.split(";"):
+            if not spec.strip():
+                continue
+            out_name, model, flags = (part.strip() for part in spec.split("|", 2))
+            subprocess.run(
+                [
+                    "python", "-m", "inek3.ecg.predict", "--rows", rows, "--out", f"{out_dir}/{out_name}.jsonl",
+                    "--base-url", "http://localhost:8000/v1", "--model", model, "--workers", "32", *shlex.split(flags),
+                ],
+                cwd="/repo",
+                check=True,
+            )
+            volume.commit()
+    finally:
+        volume.commit()
         server.terminate()
         server.wait(timeout=120)

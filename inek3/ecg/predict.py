@@ -35,6 +35,10 @@ SHARED_CONDITIONS = ("blank", "text_only")
 MAX_ATTEMPTS = 5
 RETRYABLE_STATUS = (408, 429)
 TOP_LOGPROBS = 20  # vLLM's default --max-logprobs; fewer can drop the yes/no alternative on a confident token
+# Independent per-class probe (agent Q, research/deep/r3-ecg-quality.md "design (b)"): yes/no spellings, scored with
+# vLLM 0.32's logprob_token_ids. " yes"=19690 and " no"=916 are the trained tokens; the rest are a safety net.
+PROBE_YES_IDS = (19690, 8628, 15580, 17313)
+PROBE_NO_IDS = (916, 1537, 3318, 3775)
 local_state = threading.local()
 
 
@@ -130,6 +134,31 @@ def resolve_statement_probs(tokens: list[dict], content: str) -> dict[str, float
     return probs
 
 
+def probe_yes_prob(choice: dict) -> float | None:
+    """P(yes) from a one-token probe reply, renormalised over the yes/no spellings.
+
+    Same rule as glimmer_serving.yes_no_prob (research/deep/r2-serving/glimmer_serving.py:375-392): read the entry's
+    top_logprobs AND the sampled token itself, count each distinct token string once, skip alternatives without a
+    logprob. With logprob_token_ids vLLM 0.32 puts the sampled token in column 0 and returns every listed id
+    (v1/worker/gpu/sample/logprob.py::compute_topk_scores; chat_completion/serving.py:1323-1328, return_all), so both
+    are normally present; the union guards a reply where they are not. None if neither yes nor no is present."""
+    content = ((choice.get("logprobs") or {}).get("content")) or []
+    if not content:
+        return None
+    entry = content[0]
+    mass = {"yes": 0.0, "no": 0.0}
+    seen = set()
+    for alt in (entry.get("top_logprobs") or []) + [entry]:
+        if alt.get("logprob") is None or alt.get("token") is None or alt["token"] in seen:
+            continue
+        seen.add(alt["token"])
+        word = alt["token"].strip().lower()
+        if word in mass:
+            mass[word] += math.exp(alt["logprob"])
+    total = mass["yes"] + mass["no"]
+    return mass["yes"] / total if total > 0 else None
+
+
 def _session() -> requests.Session:
     if not hasattr(local_state, "session"):
         local_state.session = requests.Session()
@@ -168,6 +197,11 @@ def main() -> None:
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--workers", type=int, default=8)
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--answer-route", default="", choices=("", "user"),
+                    help="'user' asks the template to open the answer channel (to=user) itself: no reasoning turn")
+    ap.add_argument("--probe", action="store_true",
+                    help="instead of generating, score P(yes) for each statement with an independent one-token "
+                         "probe: assistant prefill '<NAME>:' (no trailing space), continue_final_message")
     args = ap.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     conditions = args.conditions.split(",")
@@ -205,12 +239,46 @@ def main() -> None:
             body["reasoning"] = {"effort": args.reasoning_effort}
         else:
             body["chat_template_kwargs"] = {"reasoning_effort": args.reasoning_effort}
+            if args.answer_route:
+                body["chat_template_kwargs"]["answer_route"] = args.answer_route
         return _post(url, headers, body)
+
+    def probe(messages: list[dict]) -> dict:
+        """Nine one-token requests, one per statement; the image prefix is shared, so prefix caching applies."""
+        probs = {}
+        for name in STATEMENTS:
+            body = {
+                "model": args.model,
+                "messages": [*messages, {"role": "assistant", "content": f"{name}:"}],
+                "add_generation_prompt": False,
+                "continue_final_message": True,
+                "temperature": 0,
+                "max_tokens": 1,
+                "logprobs": True,
+                # vLLM 0.32 ignores top_logprobs when logprob_token_ids is set (protocol.py:760-766 passes
+                # logprobs=None to sampling) and returns all listed ids; 20 only matters on a server without the ids
+                # feature, where it still yields the top-20 alternatives.
+                "top_logprobs": TOP_LOGPROBS,
+                "logprob_token_ids": [*PROBE_YES_IDS, *PROBE_NO_IDS],
+                "chat_template_kwargs": {"reasoning_effort": args.reasoning_effort},
+            }
+            probs[name] = probe_yes_prob(_post(url, headers, body)["choices"][0])
+        return probs
 
     def run(item: tuple[int, str]) -> None:
         i, condition = item
         row = rows[i]
         messages = build_messages(row, condition, rows[shuffle[i]] if shuffle else None)
+        if args.probe:
+            probs = probe(messages)
+            out = {"ecg_id": row["ecg_id"], "variant": row["variant"], "condition": condition, "model": args.model,
+                   "mode": "probe", "content": "", "reasoning": None, "finish_reason": None,
+                   "statement_probs": probs, "statements": {n: (None if p is None else p >= 0.5)
+                                                            for n, p in probs.items()},
+                   "heart_rate": None, "boxed": None, "usage": None}
+            with write_lock, open(args.out, "a") as f:
+                f.write(json.dumps(out) + "\n")
+            return
         if condition in SHARED_CONDITIONS:
             key = hashlib.sha256(json.dumps(messages).encode()).hexdigest()
             with write_lock:
@@ -223,6 +291,15 @@ def main() -> None:
             reply = ask(messages)
         choice = reply["choices"][0]
         content = choice["message"].get("content") or ""
+        if args.answer_route and condition == "image":
+            # The forced channel must leave no reasoning turn. A reasoning turn here means the server's template does
+            # not know answer_route (e.g. an image without the patched template): stop instead of silently scoring
+            # free generation under the forced-route label.
+            if choice["message"].get("reasoning_content") or choice["message"].get("reasoning"):
+                raise RuntimeError(f"--answer-route {args.answer_route} produced a reasoning turn on ECG {row['ecg_id']};"
+                                   " is the patched chat template loaded?")
+            if not content.lstrip().startswith("SR:"):
+                logger.warning("forced-route answer for ECG %s does not start with 'SR:': %r", row["ecg_id"], content[:60])
         tokens = (choice.get("logprobs") or {}).get("content") or []
         parsed = parse_answer(content)
         out = {
@@ -238,6 +315,8 @@ def main() -> None:
             "heart_rate": parsed.heart_rate,
             "boxed": None if parsed.boxed is None else sorted(parsed.boxed),
             "usage": reply.get("usage"),
+            "mode": "route-" + args.answer_route if args.answer_route else "free",
+            "reasoning_effort": args.reasoning_effort,
         }
         if condition == "shuffled":
             out["image_from_ecg_id"] = rows[shuffle[i]]["ecg_id"]
