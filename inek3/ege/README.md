@@ -6,6 +6,8 @@ Branch `ege/research`, from `work@524a49a6`. Nothing in Alp's folders (`inek3/ec
 
 **Round 3 (8 Dec evening, branch `ege/round3`):** why the pilot forgets, ECG-side fixes, jury-rerun blockers and a review of FT-PIPELINE/TASKS: [`research/round3/README.md`](research/round3/README.md). Harness and demo fixes from it are applied on that branch.
 
+**Round 4 (9 Dec, branch `ege/round4`, on top of `ege/round3`):** after the R/M replay test and arm A: why M lost ECG accuracy, the forced answer route, rate-consistent rhythm labels, abstain rows, the full-run plan, the lead metric and literature baselines, with a five-patch chain for `work` (CPU-tested): [`research/round4/README.md`](research/round4/README.md).
+
 ## Ege's three deliverables
 
 | Folder | What | State |

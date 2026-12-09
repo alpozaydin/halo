@@ -1,0 +1,27 @@
+missing columns: ['RR_StdDev_Global', 'HR_Var_Global', 'QRS_AxisFront_Global', 'LVH_Strain_Global']
+
+== folds 1-8: 17418 records with 12SL features; missing share per feature: {'HR_Ventr_Global': 0.0, 'P_Found_Global': 0.0, 'PR_Int_Global': 0.093, 'QRS_Dur_Global': 0.0, 'QT_IntCorr_Global': 0.0, 'R_AxisFrontal_Global': 0.0, 'T_AxisFront_Global': 0.0}
+label   n_pos     HR_Ventr      P_Found       PR_Int      QRS_Dur   QT_IntCorr R_AxisFronta  T_AxisFront
+SR      13404        0.399        0.686        0.498        0.462        0.452        0.506        0.452
+AFIB     1211        0.734        0.031        0.646        0.541        0.559        0.490        0.573
+STACH     661        0.976        0.521        0.419        0.372        0.739        0.486        0.600
+SBRAD     509        0.028        0.544        0.559        0.548        0.211        0.525        0.437
+NORM     7596        0.397        0.578        0.377        0.327        0.340        0.686        0.403
+MI       4379        0.542        0.478        0.600        0.597        0.574        0.322        0.571
+STTC     4186        0.599        0.424        0.546        0.498        0.566        0.477        0.603
+CD       3907        0.554        0.477        0.643        0.780        0.648        0.302        0.566
+HYP      2119        0.561        0.477        0.594        0.631        0.590        0.461        0.635
+  |R axis - 30 deg| AUROC: {'SR': 0.457, 'AFIB': 0.569, 'STACH': 0.549, 'SBRAD': 0.469, 'NORM': 0.355, 'MI': 0.635, 'STTC': 0.48, 'CD': 0.748, 'HYP': 0.522}
+
+== fold 9: 2183 records with 12SL features; missing share per feature: {'HR_Ventr_Global': 0.0, 'P_Found_Global': 0.0, 'PR_Int_Global': 0.093, 'QRS_Dur_Global': 0.0, 'QT_IntCorr_Global': 0.0, 'R_AxisFrontal_Global': 0.0, 'T_AxisFront_Global': 0.0}
+label   n_pos     HR_Ventr      P_Found       PR_Int      QRS_Dur   QT_IntCorr R_AxisFronta  T_AxisFront
+SR       1670        0.399        0.679        0.451        0.467        0.441        0.515        0.411
+AFIB      151        0.702        0.056        0.461        0.530        0.593        0.448        0.627
+STACH      83        0.972        0.518        0.464        0.388        0.708        0.545        0.592
+SBRAD      64        0.036        0.541        0.669        0.584        0.244        0.547        0.451
+NORM      955        0.383        0.577        0.389        0.359        0.315        0.697        0.372
+MI        540        0.579        0.450        0.627        0.579        0.609        0.333        0.602
+STTC      528        0.594        0.447        0.527        0.507        0.583        0.444        0.605
+CD        495        0.565        0.471        0.651        0.760        0.662        0.308        0.567
+HYP       268        0.535        0.492        0.589        0.623        0.575        0.451        0.659
+  |R axis - 30 deg| AUROC: {'SR': 0.421, 'AFIB': 0.611, 'STACH': 0.573, 'SBRAD': 0.416, 'NORM': 0.343, 'MI': 0.646, 'STTC': 0.488, 'CD': 0.736, 'HYP': 0.487}

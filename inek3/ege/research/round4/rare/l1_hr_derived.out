@@ -1,0 +1,217 @@
+== HR shrinkage ==
+pilot clean HR n=500 MAE=4.04 pred=11.1+0.863*true | [0,60) n=102 MAE=5.1 bias=+4.9 | [60,100) n=361 MAE=3.3 bias=+0.5 | [100,400) n=37 MAE=8.0 bias=-3.0
+      true HR>100: n=30 read >100: 15; true HR<60: n=102 read <60: 54; true HR<50: n=18 read <50: 0
+pilot photo HR n=500 MAE=4.61 pred=11.6+0.869*true | [0,60) n=102 MAE=5.5 bias=+5.3 | [60,100) n=361 MAE=4.1 bias=+1.6 | [100,400) n=37 MAE=6.9 bias=-3.2
+      true HR>100: n=30 read >100: 17; true HR<60: n=102 read <60: 49; true HR<50: n=18 read <50: 0
+R     clean HR n=500 MAE=3.56 pred=1.1+0.996*true | [0,60) n=102 MAE=3.0 bias=+2.4 | [60,100) n=361 MAE=3.5 bias=+0.1 | [100,400) n=37 MAE=6.3 bias=+2.8
+      true HR>100: n=30 read >100: 23; true HR<60: n=102 read <60: 61; true HR<50: n=18 read <50: 5
+R     photo HR n=500 MAE=3.95 pred=0.2+1.008*true | [0,60) n=102 MAE=3.0 bias=+2.0 | [60,100) n=361 MAE=3.8 bias=+0.2 | [100,400) n=37 MAE=7.8 bias=+3.0
+      true HR>100: n=30 read >100: 23; true HR<60: n=102 read <60: 64; true HR<50: n=18 read <50: 6
+M     clean HR n=500 MAE=4.92 pred=1.6+0.995*true | [0,60) n=102 MAE=6.2 bias=+6.2 | [60,100) n=361 MAE=4.2 bias=-0.7 | [100,400) n=37 MAE=8.5 bias=+6.3
+      true HR>100: n=30 read >100: 28; true HR<60: n=102 read <60: 0; true HR<50: n=18 read <50: 0
+M     photo HR n=500 MAE=5.15 pred=3.0+0.975*true | [0,60) n=102 MAE=6.1 bias=+6.1 | [60,100) n=361 MAE=4.4 bias=-0.7 | [100,400) n=37 MAE=9.6 bias=+6.5
+      true HR>100: n=30 read >100: 27; true HR<60: n=102 read <60: 3; true HR<50: n=18 read <50: 0
+
+== R clean labels=ptbxl n=500
+  STACH pos=18  own line: sens 8/18=0.44 [0.25,0.66] spec=0.967 (FP 16)
+    derived HR>100                         sens 14/18=0.78 [0.55,0.91] spec=0.944 (FP 27)
+    derived HR>=100                        sens 16/18=0.89 [0.67,0.97] spec=0.940 (FP 29)
+    derived HR>100 & AFIB line no          sens 9/18=0.50 [0.29,0.71] spec=0.967 (FP 16)
+    derived HR>95                          sens 18/18=1.00 [0.82,1.00] spec=0.927 (FP 35)
+    derived HR>97                          sens 18/18=1.00 [0.82,1.00] spec=0.927 (FP 35)
+    POST HOC split-half F1 cut: cuts 95-105 (median 98); held-out sens mean 0.88 (min 0.42, max 1.00), spec 0.935
+  SBRAD pos=17  own line: sens 0/17=0.00 [0.00,0.18] spec=1.000 (FP 0)
+    derived HR<60                          sens 12/17=0.71 [0.47,0.87] spec=0.884 (FP 56)
+    derived HR<=60                         sens 16/17=0.94 [0.73,0.99] spec=0.747 (FP 122)
+    derived HR<60 & AFIB line no           sens 12/17=0.71 [0.47,0.87] spec=0.884 (FP 56)
+    derived HR<55                          sens 10/17=0.59 [0.36,0.78] spec=0.975 (FP 12)
+    derived HR<52                          sens 7/17=0.41 [0.22,0.64] spec=0.986 (FP 7)
+    derived HR<50 (PTB-XL effective cut)   sens 4/17=0.24 [0.10,0.47] spec=0.998 (FP 1)
+    POST HOC split-half F1 cut: cuts 49-53 (median 53); held-out sens mean 0.49 (min 0.09, max 0.78), spec 0.985
+
+== R clean labels=relabel n=476
+  STACH pos=20  own line: sens 8/20=0.40 [0.22,0.61] spec=0.967 (FP 15)
+    derived HR>100                         sens 14/20=0.70 [0.48,0.85] spec=0.952 (FP 22)
+    derived HR>=100                        sens 16/20=0.80 [0.58,0.92] spec=0.947 (FP 24)
+    derived HR>100 & AFIB line no          sens 9/20=0.45 [0.26,0.66] spec=0.967 (FP 15)
+    derived HR>95                          sens 20/20=1.00 [0.84,1.00] spec=0.939 (FP 28)
+    derived HR>97                          sens 20/20=1.00 [0.84,1.00] spec=0.939 (FP 28)
+    POST HOC split-half F1 cut: cuts 95-105 (median 98); held-out sens mean 0.85 (min 0.36, max 1.00), spec 0.942
+  SBRAD pos=91  own line: sens 0/91=0.00 [0.00,0.04] spec=1.000 (FP 0)
+    derived HR<60                          sens 51/91=0.56 [0.46,0.66] spec=0.971 (FP 11)
+    derived HR<=60                         sens 89/91=0.98 [0.92,0.99] spec=0.891 (FP 42)
+    derived HR<60 & AFIB line no           sens 51/91=0.56 [0.46,0.66] spec=0.971 (FP 11)
+    derived HR<55                          sens 14/91=0.15 [0.09,0.24] spec=0.990 (FP 4)
+    derived HR<52                          sens 8/91=0.09 [0.05,0.16] spec=0.995 (FP 2)
+    derived HR<50 (PTB-XL effective cut)   sens 4/91=0.04 [0.02,0.11] spec=0.997 (FP 1)
+    POST HOC split-half F1 cut: cuts 61-63 (median 61); held-out sens mean 0.98 (min 0.95, max 1.00), spec 0.886
+
+== R photo labels=ptbxl n=500
+  STACH pos=18  own line: sens 7/18=0.39 [0.20,0.61] spec=0.983 (FP 8)
+    derived HR>100                         sens 15/18=0.83 [0.61,0.94] spec=0.956 (FP 21)
+    derived HR>=100                        sens 18/18=1.00 [0.82,1.00] spec=0.946 (FP 26)
+    derived HR>100 & AFIB line no          sens 8/18=0.44 [0.25,0.66] spec=0.983 (FP 8)
+    derived HR>95                          sens 18/18=1.00 [0.82,1.00] spec=0.925 (FP 36)
+    derived HR>97                          sens 18/18=1.00 [0.82,1.00] spec=0.936 (FP 31)
+    POST HOC split-half F1 cut: cuts 97-100 (median 99); held-out sens mean 0.88 (min 0.57, max 1.00), spec 0.948
+  SBRAD pos=17  own line: sens 0/17=0.00 [0.00,0.18] spec=1.000 (FP 0)
+    derived HR<60                          sens 13/17=0.76 [0.53,0.90] spec=0.870 (FP 63)
+    derived HR<=60                         sens 16/17=0.94 [0.73,0.99] spec=0.737 (FP 127)
+    derived HR<60 & AFIB line no           sens 13/17=0.76 [0.53,0.90] spec=0.870 (FP 63)
+    derived HR<55                          sens 10/17=0.59 [0.36,0.78] spec=0.965 (FP 17)
+    derived HR<52                          sens 6/17=0.35 [0.17,0.59] spec=0.979 (FP 10)
+    derived HR<50 (PTB-XL effective cut)   sens 3/17=0.18 [0.06,0.41] spec=0.992 (FP 4)
+    POST HOC split-half F1 cut: cuts 51-53 (median 53); held-out sens mean 0.54 (min 0.20, max 0.78), spec 0.972
+
+== R photo labels=relabel n=476
+  STACH pos=20  own line: sens 7/20=0.35 [0.18,0.57] spec=0.985 (FP 7)
+    derived HR>100                         sens 15/20=0.75 [0.53,0.89] spec=0.965 (FP 16)
+    derived HR>=100                        sens 18/20=0.90 [0.70,0.97] spec=0.954 (FP 21)
+    derived HR>100 & AFIB line no          sens 8/20=0.40 [0.22,0.61] spec=0.985 (FP 7)
+    derived HR>95                          sens 19/20=0.95 [0.76,0.99] spec=0.934 (FP 30)
+    derived HR>97                          sens 19/20=0.95 [0.76,0.99] spec=0.945 (FP 25)
+    POST HOC split-half F1 cut: cuts 97-105 (median 99); held-out sens mean 0.77 (min 0.45, max 1.00), spec 0.956
+  SBRAD pos=91  own line: sens 0/91=0.00 [0.00,0.04] spec=1.000 (FP 0)
+    derived HR<60                          sens 53/91=0.58 [0.48,0.68] spec=0.956 (FP 17)
+    derived HR<=60                         sens 89/91=0.98 [0.92,0.99] spec=0.881 (FP 46)
+    derived HR<60 & AFIB line no           sens 53/91=0.58 [0.48,0.68] spec=0.956 (FP 17)
+    derived HR<55                          sens 18/91=0.20 [0.13,0.29] spec=0.990 (FP 4)
+    derived HR<52                          sens 9/91=0.10 [0.05,0.18] spec=0.992 (FP 3)
+    derived HR<50 (PTB-XL effective cut)   sens 4/91=0.04 [0.02,0.11] spec=0.997 (FP 1)
+    POST HOC split-half F1 cut: cuts 61-61 (median 61); held-out sens mean 0.98 (min 0.95, max 1.00), spec 0.880
+
+== pilot clean labels=ptbxl n=500
+  STACH pos=18  own line: sens 2/18=0.11 [0.03,0.33] spec=0.992 (FP 4)
+    derived HR>100                         sens 7/18=0.39 [0.20,0.61] spec=0.973 (FP 13)
+    derived HR>=100                        sens 7/18=0.39 [0.20,0.61] spec=0.973 (FP 13)
+    derived HR>100 & AFIB line no          sens 3/18=0.17 [0.06,0.39] spec=0.985 (FP 7)
+    derived HR>95                          sens 16/18=0.89 [0.67,0.97] spec=0.938 (FP 30)
+    derived HR>97                          sens 13/18=0.72 [0.49,0.88] spec=0.959 (FP 20)
+    POST HOC split-half F1 cut: cuts 92-97 (median 92); held-out sens mean 0.83 (min 0.43, max 1.00), spec 0.942
+  SBRAD pos=17  own line: sens 0/17=0.00 [0.00,0.18] spec=1.000 (FP 0)
+    derived HR<60                          sens 12/17=0.71 [0.47,0.87] spec=0.894 (FP 51)
+    derived HR<=60                         sens 16/17=0.94 [0.73,0.99] spec=0.824 (FP 85)
+    derived HR<60 & AFIB line no           sens 12/17=0.71 [0.47,0.87] spec=0.894 (FP 51)
+    derived HR<55                          sens 0/17=0.00 [0.00,0.18] spec=1.000 (FP 0)
+    derived HR<52                          sens 0/17=0.00 [0.00,0.18] spec=1.000 (FP 0)
+    derived HR<50 (PTB-XL effective cut)   sens 0/17=0.00 [0.00,0.18] spec=1.000 (FP 0)
+    POST HOC split-half F1 cut: cuts 56-61 (median 58); held-out sens mean 0.47 (min 0.20, max 0.89), spec 0.948
+
+== pilot clean labels=relabel n=476
+  STACH pos=20  own line: sens 2/20=0.10 [0.03,0.30] spec=0.993 (FP 3)
+    derived HR>100                         sens 7/20=0.35 [0.18,0.57] spec=0.978 (FP 10)
+    derived HR>=100                        sens 7/20=0.35 [0.18,0.57] spec=0.978 (FP 10)
+    derived HR>100 & AFIB line no          sens 3/20=0.15 [0.05,0.36] spec=0.991 (FP 4)
+    derived HR>95                          sens 17/20=0.85 [0.64,0.95] spec=0.947 (FP 24)
+    derived HR>97                          sens 13/20=0.65 [0.43,0.82] spec=0.965 (FP 16)
+    POST HOC split-half F1 cut: cuts 92-97 (median 92); held-out sens mean 0.84 (min 0.45, max 1.00), spec 0.947
+  SBRAD pos=91  own line: sens 0/91=0.00 [0.00,0.04] spec=1.000 (FP 0)
+    derived HR<60                          sens 45/91=0.49 [0.39,0.60] spec=0.969 (FP 12)
+    derived HR<=60                         sens 73/91=0.80 [0.71,0.87] spec=0.945 (FP 21)
+    derived HR<60 & AFIB line no           sens 45/91=0.49 [0.39,0.60] spec=0.969 (FP 12)
+    derived HR<55                          sens 0/91=0.00 [0.00,0.04] spec=1.000 (FP 0)
+    derived HR<52                          sens 0/91=0.00 [0.00,0.04] spec=1.000 (FP 0)
+    derived HR<50 (PTB-XL effective cut)   sens 0/91=0.00 [0.00,0.04] spec=1.000 (FP 0)
+    POST HOC split-half F1 cut: cuts 61-63 (median 63); held-out sens mean 0.92 (min 0.76, max 1.00), spec 0.905
+
+== pilot photo labels=ptbxl n=500
+  STACH pos=18  own line: sens 4/18=0.22 [0.09,0.45] spec=0.979 (FP 10)
+    derived HR>100                         sens 9/18=0.50 [0.29,0.71] spec=0.967 (FP 16)
+    derived HR>=100                        sens 9/18=0.50 [0.29,0.71] spec=0.967 (FP 16)
+    derived HR>100 & AFIB line no          sens 4/18=0.22 [0.09,0.45] spec=0.973 (FP 13)
+    derived HR>95                          sens 17/18=0.94 [0.74,0.99] spec=0.932 (FP 33)
+    derived HR>97                          sens 14/18=0.78 [0.55,0.91] spec=0.946 (FP 26)
+    POST HOC split-half F1 cut: cuts 93-99 (median 95); held-out sens mean 0.79 (min 0.22, max 1.00), spec 0.934
+  SBRAD pos=17  own line: sens 0/17=0.00 [0.00,0.18] spec=1.000 (FP 0)
+    derived HR<60                          sens 11/17=0.65 [0.41,0.83] spec=0.911 (FP 43)
+    derived HR<=60                         sens 13/17=0.76 [0.53,0.90] spec=0.824 (FP 85)
+    derived HR<60 & AFIB line no           sens 11/17=0.65 [0.41,0.83] spec=0.911 (FP 43)
+    derived HR<55                          sens 0/17=0.00 [0.00,0.18] spec=1.000 (FP 0)
+    derived HR<52                          sens 0/17=0.00 [0.00,0.18] spec=1.000 (FP 0)
+    derived HR<50 (PTB-XL effective cut)   sens 0/17=0.00 [0.00,0.18] spec=1.000 (FP 0)
+    POST HOC split-half F1 cut: cuts 56-59 (median 56); held-out sens mean 0.50 (min 0.20, max 1.00), spec 0.944
+
+== pilot photo labels=relabel n=476
+  STACH pos=20  own line: sens 4/20=0.20 [0.08,0.42] spec=0.980 (FP 9)
+    derived HR>100                         sens 9/20=0.45 [0.26,0.66] spec=0.976 (FP 11)
+    derived HR>=100                        sens 9/20=0.45 [0.26,0.66] spec=0.976 (FP 11)
+    derived HR>100 & AFIB line no          sens 4/20=0.20 [0.08,0.42] spec=0.978 (FP 10)
+    derived HR>95                          sens 18/20=0.90 [0.70,0.97] spec=0.941 (FP 27)
+    derived HR>97                          sens 15/20=0.75 [0.53,0.89] spec=0.956 (FP 20)
+    POST HOC split-half F1 cut: cuts 92-99 (median 95); held-out sens mean 0.78 (min 0.25, max 1.00), spec 0.942
+  SBRAD pos=91  own line: sens 0/91=0.00 [0.00,0.04] spec=1.000 (FP 0)
+    derived HR<60                          sens 38/91=0.42 [0.32,0.52] spec=0.971 (FP 11)
+    derived HR<=60                         sens 67/91=0.74 [0.64,0.82] spec=0.938 (FP 24)
+    derived HR<60 & AFIB line no           sens 38/91=0.42 [0.32,0.52] spec=0.971 (FP 11)
+    derived HR<55                          sens 0/91=0.00 [0.00,0.04] spec=1.000 (FP 0)
+    derived HR<52                          sens 0/91=0.00 [0.00,0.04] spec=1.000 (FP 0)
+    derived HR<50 (PTB-XL effective cut)   sens 0/91=0.00 [0.00,0.04] spec=1.000 (FP 0)
+    POST HOC split-half F1 cut: cuts 61-63 (median 63); held-out sens mean 0.91 (min 0.68, max 1.00), spec 0.889
+
+== M clean labels=ptbxl n=500
+  STACH pos=18  own line: sens 16/18=0.89 [0.67,0.97] spec=0.919 (FP 39)
+    derived HR>100                         sens 17/18=0.94 [0.74,0.99] spec=0.956 (FP 21)
+    derived HR>=100                        sens 17/18=0.94 [0.74,0.99] spec=0.942 (FP 28)
+    derived HR>100 & AFIB line no          sens 15/18=0.83 [0.61,0.94] spec=0.965 (FP 17)
+    derived HR>95                          sens 17/18=0.94 [0.74,0.99] spec=0.932 (FP 33)
+    derived HR>97                          sens 17/18=0.94 [0.74,0.99] spec=0.940 (FP 29)
+    POST HOC split-half F1 cut: cuts 100-105 (median 100); held-out sens mean 0.89 (min 0.75, max 1.00), spec 0.959
+  SBRAD pos=17  own line: sens 0/17=0.00 [0.00,0.18] spec=0.998 (FP 1)
+    derived HR<60                          sens 0/17=0.00 [0.00,0.18] spec=1.000 (FP 0)
+    derived HR<=60                         sens 16/17=0.94 [0.73,0.99] spec=0.621 (FP 183)
+    derived HR<60 & AFIB line no           sens 0/17=0.00 [0.00,0.18] spec=1.000 (FP 0)
+    derived HR<55                          sens 0/17=0.00 [0.00,0.18] spec=1.000 (FP 0)
+    derived HR<52                          sens 0/17=0.00 [0.00,0.18] spec=1.000 (FP 0)
+    derived HR<50 (PTB-XL effective cut)   sens 0/17=0.00 [0.00,0.18] spec=1.000 (FP 0)
+    POST HOC split-half F1 cut: cuts 61-61 (median 61); held-out sens mean 0.94 (min 0.80, max 1.00), spec 0.621
+
+== M clean labels=relabel n=476
+  STACH pos=20  own line: sens 18/20=0.90 [0.70,0.97] spec=0.925 (FP 34)
+    derived HR>100                         sens 19/20=0.95 [0.76,0.99] spec=0.967 (FP 15)
+    derived HR>=100                        sens 19/20=0.95 [0.76,0.99] spec=0.954 (FP 21)
+    derived HR>100 & AFIB line no          sens 17/20=0.85 [0.64,0.95] spec=0.971 (FP 13)
+    derived HR>95                          sens 19/20=0.95 [0.76,0.99] spec=0.943 (FP 26)
+    derived HR>97                          sens 19/20=0.95 [0.76,0.99] spec=0.952 (FP 22)
+    POST HOC split-half F1 cut: cuts 100-105 (median 100); held-out sens mean 0.88 (min 0.64, max 1.00), spec 0.968
+  SBRAD pos=91  own line: sens 1/91=0.01 [0.00,0.06] spec=1.000 (FP 0)
+    derived HR<60                          sens 0/91=0.00 [0.00,0.04] spec=1.000 (FP 0)
+    derived HR<=60                         sens 91/91=1.00 [0.96,1.00] spec=0.751 (FP 96)
+    derived HR<60 & AFIB line no           sens 0/91=0.00 [0.00,0.04] spec=1.000 (FP 0)
+    derived HR<55                          sens 0/91=0.00 [0.00,0.04] spec=1.000 (FP 0)
+    derived HR<52                          sens 0/91=0.00 [0.00,0.04] spec=1.000 (FP 0)
+    derived HR<50 (PTB-XL effective cut)   sens 0/91=0.00 [0.00,0.04] spec=1.000 (FP 0)
+    POST HOC split-half F1 cut: cuts 61-61 (median 61); held-out sens mean 1.00 (min 1.00, max 1.00), spec 0.751
+
+== M photo labels=ptbxl n=500
+  STACH pos=18  own line: sens 15/18=0.83 [0.61,0.94] spec=0.927 (FP 35)
+    derived HR>100                         sens 17/18=0.94 [0.74,0.99] spec=0.950 (FP 24)
+    derived HR>=100                        sens 17/18=0.94 [0.74,0.99] spec=0.942 (FP 28)
+    derived HR>100 & AFIB line no          sens 14/18=0.78 [0.55,0.91] spec=0.963 (FP 18)
+    derived HR>95                          sens 17/18=0.94 [0.74,0.99] spec=0.923 (FP 37)
+    derived HR>97                          sens 17/18=0.94 [0.74,0.99] spec=0.929 (FP 34)
+    POST HOC split-half F1 cut: cuts 100-105 (median 105); held-out sens mean 0.84 (min 0.67, max 1.00), spec 0.967
+  SBRAD pos=17  own line: sens 0/17=0.00 [0.00,0.18] spec=1.000 (FP 0)
+    derived HR<60                          sens 1/17=0.06 [0.01,0.27] spec=0.996 (FP 2)
+    derived HR<=60                         sens 15/17=0.88 [0.66,0.97] spec=0.669 (FP 160)
+    derived HR<60 & AFIB line no           sens 1/17=0.06 [0.01,0.27] spec=0.996 (FP 2)
+    derived HR<55                          sens 0/17=0.00 [0.00,0.18] spec=1.000 (FP 0)
+    derived HR<52                          sens 0/17=0.00 [0.00,0.18] spec=1.000 (FP 0)
+    derived HR<50 (PTB-XL effective cut)   sens 0/17=0.00 [0.00,0.18] spec=1.000 (FP 0)
+    POST HOC split-half F1 cut: cuts 56-63 (median 61); held-out sens mean 0.62 (min 0.00, max 1.00), spec 0.756
+
+== M photo labels=relabel n=476
+  STACH pos=20  own line: sens 15/20=0.75 [0.53,0.89] spec=0.928 (FP 33)
+    derived HR>100                         sens 17/20=0.85 [0.64,0.95] spec=0.958 (FP 19)
+    derived HR>=100                        sens 18/20=0.90 [0.70,0.97] spec=0.952 (FP 22)
+    derived HR>100 & AFIB line no          sens 14/20=0.70 [0.48,0.85] spec=0.965 (FP 16)
+    derived HR>95                          sens 19/20=0.95 [0.76,0.99] spec=0.934 (FP 30)
+    derived HR>97                          sens 19/20=0.95 [0.76,0.99] spec=0.941 (FP 27)
+    POST HOC split-half F1 cut: cuts 98-105 (median 105); held-out sens mean 0.76 (min 0.50, max 1.00), spec 0.970
+  SBRAD pos=91  own line: sens 0/91=0.00 [0.00,0.04] spec=1.000 (FP 0)
+    derived HR<60                          sens 3/91=0.03 [0.01,0.09] spec=1.000 (FP 0)
+    derived HR<=60                         sens 87/91=0.96 [0.89,0.98] spec=0.805 (FP 75)
+    derived HR<60 & AFIB line no           sens 3/91=0.03 [0.01,0.09] spec=1.000 (FP 0)
+    derived HR<55                          sens 0/91=0.00 [0.00,0.04] spec=1.000 (FP 0)
+    derived HR<52                          sens 0/91=0.00 [0.00,0.04] spec=1.000 (FP 0)
+    derived HR<50 (PTB-XL effective cut)   sens 0/91=0.00 [0.00,0.04] spec=1.000 (FP 0)
+    POST HOC split-half F1 cut: cuts 61-63 (median 61); held-out sens mean 0.96 (min 0.91, max 1.00), spec 0.799

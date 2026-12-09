@@ -1,0 +1,17 @@
+Patched evaluate.py on existing fold-9 preds (rows rebuilt by scripts/a0_rows.py). Headline metrics must equal summary.txt.
+base  clean jacc=0.194 supAUC=0.574 HR=15.10 identical_to_unpatched=True false_abstain=0/500 (95% CI up to 0.008)
+      blank     n=500 distinct_answers=1 abstain=0.00 false_read=0.00 silent=1.00
+      text_only n=500 distinct_answers=1 abstain=0.00 false_read=0.00 silent=1.00
+base  photo jacc=0.220 supAUC=0.569 HR=12.38 identical_to_unpatched=True false_abstain=0/500 (95% CI up to 0.008)
+pilot clean jacc=0.546 supAUC=0.784 HR=4.04 identical_to_unpatched=n/a false_abstain=0/500 (95% CI up to 0.008)
+      blank     n=500 distinct_answers=1 abstain=0.00 false_read=1.00 silent=0.00
+      text_only n=500 distinct_answers=1 abstain=0.00 false_read=1.00 silent=0.00
+pilot photo jacc=0.549 supAUC=0.785 HR=4.61 identical_to_unpatched=n/a false_abstain=0/500 (95% CI up to 0.008)
+R     clean jacc=0.606 supAUC=0.817 HR=3.56 identical_to_unpatched=True false_abstain=0/500 (95% CI up to 0.008)
+      blank     n=500 distinct_answers=1 abstain=0.00 false_read=1.00 silent=0.00
+      text_only n=500 distinct_answers=1 abstain=0.00 false_read=1.00 silent=0.00
+R     photo jacc=0.579 supAUC=0.808 HR=3.95 identical_to_unpatched=True false_abstain=0/500 (95% CI up to 0.008)
+M     clean jacc=0.534 supAUC=0.733 HR=4.92 identical_to_unpatched=True false_abstain=0/500 (95% CI up to 0.008)
+      blank     n=500 distinct_answers=1 abstain=0.00 false_read=1.00 silent=0.00
+      text_only n=500 distinct_answers=1 abstain=0.00 false_read=1.00 silent=0.00
+M     photo jacc=0.526 supAUC=0.735 HR=5.15 identical_to_unpatched=True false_abstain=0/500 (95% CI up to 0.008)

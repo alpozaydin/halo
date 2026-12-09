@@ -1,0 +1,167 @@
+diff -ruN a/inek3/ecg/build_dataset.py b/inek3/ecg/build_dataset.py
+--- a/inek3/ecg/build_dataset.py	2026-12-09 04:17:38
++++ b/inek3/ecg/build_dataset.py	2026-12-09 04:17:38
+@@ -21,6 +21,7 @@
+     EcgRecord,
+     load_12sl_statements,
+     load_heart_rates,
++    load_measurements,
+     load_records,
+     rate_consistent_rhythms,
+ )
+@@ -161,7 +162,12 @@
+ 
+ 
+ def build_row(
+-    record: EcgRecord, job: RenderJob, with_heart_rate: bool, rhythm_labels: str = "ptbxl", rate_rhythms=_UNSET
++    record: EcgRecord,
++    job: RenderJob,
++    with_heart_rate: bool,
++    rhythm_labels: str = "ptbxl",
++    rate_rhythms=_UNSET,
++    measurements: dict[str, float] | None = None,
+ ) -> dict:
+     """A Halo SFT-VLM row for ``record`` rendered by ``job``, with the evaluation's labels alongside.
+ 
+@@ -169,10 +175,10 @@
+     own rhythm statements. ``rhythms_rate`` (only when 12SL statements were given) holds the rate-consistent set, or
+     ``None`` where that rule leaves the record out. An eval split built with ``ptbxl`` labels and ``--twelve-sl``
+     therefore keeps every row and can be scored under either label set."""
+-    question = build_question(with_heart_rate)
++    question = build_question(with_heart_rate, with_measurements=measurements is not None)
+     conversation = [
+         {"role": "user", "content": [{"type": "image", "image": str(job.dest)}, {"type": "text", "text": question}]},
+-        {"role": "assistant", "content": build_answer(record, with_heart_rate)},
++        {"role": "assistant", "content": build_answer(record, with_heart_rate, measurements)},
+     ]
+     row = {
+         # A JSON string: the user turn's content is a list and the assistant's a string, which one Arrow column
+@@ -219,6 +225,8 @@
+                     help="PTB-XL+ 12sl_statements.csv; also adds a rhythms_rate column to every row")
+     ap.add_argument("--oversample", action="store_true",
+                     help="train only: extra renders of rare-class and rate-tail records (REPEAT_FACTORS)")
++    ap.add_argument("--measurement-lines", action="store_true",
++                    help="open each answer with heart rate, P waves, QRS duration and axis from --heart-rates (12SL)")
+     ap.add_argument("--only-ecg-ids", type=Path, help="keep only these ECGs (JSONL with ecg_id, or one id per line)")
+     ap.add_argument("--exclude-ecg-ids", type=Path, help="drop these ECGs, e.g. the records probed on Dec 7")
+     ap.add_argument("--workers", type=int, default=os.cpu_count() or 1)
+@@ -233,6 +241,8 @@
+         ap.error("--heart-rates and --heart-rate-column go together")
+     if args.rhythm_labels == "rate" and (args.twelve_sl is None or args.heart_rates is None):
+         ap.error("--rhythm-labels rate needs --twelve-sl and --heart-rates")
++    if args.measurement_lines and args.heart_rates is None:
++        ap.error("--measurement-lines reads the 12SL table given by --heart-rates")
+     if args.oversample and args.split != "train":
+         ap.error("--oversample is for the train split only; eval splits keep one image per record and variant")
+ 
+@@ -250,6 +260,12 @@
+         logger.info(f"rate-consistent rhythms: kept {len(kept)} of {len(records)} records")
+         records = kept
+         jobs = [j for j in jobs if rate[_ecg_id(j)] is not None]
++    measurements = load_measurements(args.heart_rates) if args.measurement_lines else None
++    if measurements is not None:
++        kept = [r for r in records if r.ecg_id in measurements]
++        logger.info(f"--measurement-lines: {len(records) - len(kept)} records without all three 12SL measurements dropped")
++        records = kept
++        jobs = [j for j in jobs if _ecg_id(j) in measurements]
+     if args.oversample:
+         extra = build_repeat_jobs(records, jobs, args)
+         logger.info(f"oversample: {len(extra)} extra renders on top of {len(jobs)}")
+@@ -262,6 +278,8 @@
+         for n, (job, _) in enumerate(zip(jobs, render_all(jobs, args.kit, args.workers), strict=True), start=1):
+             record = by_id[_ecg_id(job)]
+             extra = {"rate_rhythms": rate[record.ecg_id]} if rate else {}
++            if measurements is not None:
++                extra["measurements"] = measurements[record.ecg_id]
+             row = build_row(record, job, heart_rates is not None, args.rhythm_labels, **extra)
+             f.write(json.dumps(row) + "\n")
+             if n % PROGRESS_EVERY == 0 or n == len(jobs):
+diff -ruN a/inek3/ecg/labels.py b/inek3/ecg/labels.py
+--- a/inek3/ecg/labels.py	2026-12-09 04:17:38
++++ b/inek3/ecg/labels.py	2026-12-09 04:17:38
+@@ -71,6 +71,25 @@
+         return rates
+ 
+ 
++MEASUREMENT_COLUMNS = {"p_found": "P_Found_Global", "qrs_ms": "QRS_Dur_Global", "axis_deg": "R_AxisFrontal_Global"}
++
++
++def load_measurements(features_csv: Path) -> dict[int, dict[str, float]]:
++    """The 12SL global measurements the measurement lines state, keyed by ``ecg_id``: P waves found (0/1), QRS
++    duration (ms) and frontal R axis (degrees). A record missing any of the three is left out."""
++    with open(features_csv, newline="") as f:
++        reader = csv.DictReader(f)
++        missing = [c for c in ("ecg_id", *MEASUREMENT_COLUMNS.values()) if c not in (reader.fieldnames or [])]
++        if missing:
++            raise KeyError(f"{features_csv} lacks {missing}; check feature_description.csv")
++        out = {}
++        for row in reader:
++            values = {k: row[c].strip() for k, c in MEASUREMENT_COLUMNS.items()}
++            if all(v and math.isfinite(float(v)) for v in values.values()):
++                out[int(float(row["ecg_id"]))] = {k: float(v) for k, v in values.items()}
++        return out
++
++
+ def _optional_float(value: str) -> float | None:
+     return float(value) if value.strip() else None
+ 
+diff -ruN a/inek3/ecg/report.py b/inek3/ecg/report.py
+--- a/inek3/ecg/report.py	2026-12-09 04:17:38
++++ b/inek3/ecg/report.py	2026-12-09 04:17:38
+@@ -34,24 +34,49 @@
+ _BOXED = re.compile(r"\\boxed\{([^{}]*)\}")
+ 
+ 
+-def build_question(with_heart_rate: bool) -> str:
+-    """The user instruction that goes after the image."""
++MEASUREMENT_PROMPT = (
++    "First give the measurements, one per line: 'Heart rate: <n> bpm', 'P waves: present' or 'P waves: absent', "
++    "'QRS duration: <n> ms', 'QRS axis: <n> deg'. "
++)
++
++
++def build_question(with_heart_rate: bool, with_measurements: bool = False) -> str:
++    """The user instruction that goes after the image. With measurements, the heart rate moves into the
++    measurement lines that open the answer."""
+     lines = "\n".join(f"{name} ({DESCRIPTIONS[name]})" for name in STATEMENTS)
+-    rate = "the heart rate as 'Heart rate: <n> bpm', then " if with_heart_rate else ""
++    rate = "the heart rate as 'Heart rate: <n> bpm', then " if with_heart_rate and not with_measurements else ""
+     return (
+-        "Read this 12-lead ECG. Answer each statement below with yes or no, one per line as '<NAME>: yes' or "
++        "Read this 12-lead ECG. "
++        + (MEASUREMENT_PROMPT if with_measurements else "")
++        + "Answer each statement below with yes or no, one per line as '<NAME>: yes' or "
+         f"'<NAME>: no', in this order. Then give {rate}the diagnostic superclasses present, in the order listed, "
+         "as \\boxed{...}.\n" + lines
+     )
+ 
+ 
+-def build_answer(record: EcgRecord, with_heart_rate: bool) -> str:
+-    """The reference answer for ``record``: every statement, the rounded heart rate if asked, and the boxed set."""
++def measurement_lines(heart_rate: float, measurements: dict[str, float]) -> list[str]:
++    """The lines that open a measurement-first answer, from 12SL: rate, P waves, QRS duration, frontal R axis."""
++    return [
++        f"Heart rate: {round(heart_rate)} bpm",
++        f"P waves: {'present' if measurements['p_found'] else 'absent'}",
++        f"QRS duration: {round(measurements['qrs_ms'])} ms",
++        f"QRS axis: {round(measurements['axis_deg'])} deg",
++    ]
++
++
++def build_answer(record: EcgRecord, with_heart_rate: bool, measurements: dict[str, float] | None = None) -> str:
++    """The reference answer for ``record``: every statement, the rounded heart rate if asked, and the boxed set.
++    With ``measurements`` (12SL, see ``labels.load_measurements``) the answer opens with the measurement lines,
++    heart rate first, so each statement line is written after the evidence it rests on."""
+     if not record.superclasses:
+         raise ValueError(f"ECG {record.ecg_id} has no diagnostic superclass; such records are excluded")
+     present = record.rhythms | record.superclasses
+     lines = [f"{name}: {'yes' if name in present else 'no'}" for name in STATEMENTS]
+-    if with_heart_rate:
++    if measurements is not None:
++        if record.heart_rate is None:
++            raise ValueError(f"ECG {record.ecg_id} has no reference heart rate")
++        lines = measurement_lines(record.heart_rate, measurements) + lines
++    elif with_heart_rate:
+         if record.heart_rate is None:
+             raise ValueError(f"ECG {record.ecg_id} has no reference heart rate")
+         lines.append(f"Heart rate: {round(record.heart_rate)} bpm")

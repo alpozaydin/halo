@@ -1,0 +1,43 @@
+
+== R clean: rows with 12SL HR in [96, 110]
+  wrote AFIB  n=10 true mean  102.7 read mean  107.2 error  +4.5 | true>100: 6, of them read <=100: 0 | true<=100: 4, of them read >100: 1
+  wrote SR    n=18 true mean  100.0 read mean   95.1 error  -4.9 | true>100: 8, of them read <=100: 7 | true<=100: 10, of them read >100: 0
+  wrote STACH n=14 true mean  100.4 read mean  107.2 error  +6.8 | true>100: 5, of them read <=100: 0 | true<=100: 9, of them read >100: 9
+  read values (all rows in band): [(80, 1), (90, 4), (92, 1), (93, 1), (95, 3), (98, 2), (99, 5), (100, 3), (102, 1), (103, 1), (105, 4), (107, 1), (108, 9), (110, 5), (130, 1)]
+  low band [54,66] n=139 read values: [(50, 1), (54, 2), (55, 23), (57, 5), (60, 67), (62, 8), (63, 8), (64, 8), (65, 1), (66, 3), (67, 5), (68, 3), (70, 5)]
+  low band error mean +0.08; true<59.5 read >=60: 39 of 64
+
+== R photo: rows with 12SL HR in [96, 110]
+  wrote AFIB  n=14 true mean  100.4 read mean  106.4 error  +6.0 | true>100: 4, of them read <=100: 0 | true<=100: 10, of them read >100: 3
+  wrote SR    n=17 true mean  100.6 read mean   96.4 error  -4.2 | true>100: 8, of them read <=100: 7 | true<=100: 9, of them read >100: 0
+  wrote STACH n=11 true mean  101.5 read mean  108.2 error  +6.6 | true>100: 7, of them read <=100: 0 | true<=100: 4, of them read >100: 4
+  read values (all rows in band): [(85, 1), (90, 2), (95, 5), (96, 1), (97, 3), (98, 1), (99, 3), (100, 7), (102, 2), (105, 2), (107, 1), (108, 6), (110, 5), (120, 2), (137, 1)]
+  low band [54,66] n=139 read values: [(48, 1), (50, 1), (52, 1), (54, 2), (55, 26), (57, 6), (58, 1), (60, 60), (62, 4), (63, 6), (64, 12), (66, 1), (67, 3), (68, 6), (70, 7), (72, 2)]
+  low band error mean +0.07; true<59.5 read >=60: 37 of 64
+
+== pilot clean: rows with 12SL HR in [96, 110]
+  wrote AFIB  n=20 true mean  101.5 read mean  102.1 error  +0.7 | true>100: 10, of them read <=100: 6 | true<=100: 10, of them read >100: 2
+  wrote SR    n=18 true mean  100.2 read mean   94.4 error  -5.8 | true>100: 8, of them read <=100: 8 | true<=100: 10, of them read >100: 0
+  wrote STACH n= 1 true mean  105.0 read mean  108.0 error  +3.0 | true>100: 1, of them read <=100: 0 | true<=100: 0, of them read >100: 0
+  wrote other n= 3 true mean   98.7 read mean   97.0 error  -1.7 | true>100: 0, of them read <=100: 0 | true<=100: 3, of them read >100: 0
+  read values (all rows in band): [(92, 11), (93, 2), (95, 1), (97, 10), (99, 11), (107, 2), (108, 1), (115, 1), (117, 3)]
+  low band [54,66] n=139 read values: [(55, 5), (57, 3), (58, 15), (59, 6), (60, 31), (62, 32), (63, 3), (65, 16), (66, 4), (67, 14), (68, 2), (70, 5), (73, 1), (76, 1), (77, 1)]
+  low band error mean +1.99; true<59.5 read >=60: 42 of 64
+
+== pilot photo: rows with 12SL HR in [96, 110]
+  wrote AFIB  n=16 true mean  101.4 read mean  102.1 error  +0.8 | true>100: 8, of them read <=100: 3 | true<=100: 8, of them read >100: 1
+  wrote SR    n=19 true mean  100.7 read mean   94.8 error  -5.9 | true>100: 10, of them read <=100: 10 | true<=100: 9, of them read >100: 0
+  wrote STACH n= 5 true mean  100.2 read mean  107.8 error  +7.6 | true>100: 1, of them read <=100: 0 | true<=100: 4, of them read >100: 4
+  wrote other n= 2 true mean   98.0 read mean   98.0 error  +0.0 | true>100: 0, of them read <=100: 0 | true<=100: 2, of them read >100: 0
+  read values (all rows in band): [(88, 1), (92, 6), (93, 2), (95, 4), (97, 8), (99, 10), (107, 5), (108, 4), (115, 1), (117, 1)]
+  low band [54,66] n=139 read values: [(55, 7), (58, 17), (59, 1), (60, 32), (62, 38), (63, 1), (64, 1), (65, 8), (66, 3), (67, 10), (68, 4), (70, 8), (72, 6), (73, 1), (76, 1), (77, 1)]
+  low band error mean +2.37; true<59.5 read >=60: 44 of 64
+
+== per-class sensitivity / specificity (own lines), base vs R, both label sets, clean ==
+  (base run 2 = the 'shuffled' condition re-keyed to its source image via image_from_ecg_id; Q (r3 q5) showed those requests are byte-identical to the image ones; ids checked equal)
+  base run 1 PTB-XL n=500: SR 321/395=0.81 sp 0.25; AFIB 8/30=0.27 sp 0.81; STACH 1/18=0.06 sp 1.00; SBRAD 13/17=0.76 sp 0.76
+  base run 1 rate   n=476: SR 263/332=0.79 sp 0.19; AFIB 8/30=0.27 sp 0.81; STACH 1/20=0.05 sp 1.00; SBRAD 40/91=0.44 sp 0.78
+  base run 2 PTB-XL n=500: SR 323/395=0.82 sp 0.23; AFIB 9/30=0.30 sp 0.83; STACH 1/18=0.06 sp 1.00; SBRAD 13/17=0.76 sp 0.76
+  base run 2 rate   n=476: SR 265/332=0.80 sp 0.17; AFIB 9/30=0.30 sp 0.82; STACH 1/20=0.05 sp 1.00; SBRAD 40/91=0.44 sp 0.79
+  R          PTB-XL n=500: SR 374/395=0.95 sp 0.30; AFIB 7/30=0.23 sp 0.96; STACH 8/18=0.44 sp 0.97; SBRAD 0/17=0.00 sp 1.00
+  R          rate   n=476: SR 309/332=0.93 sp 0.17; AFIB 7/30=0.23 sp 0.97; STACH 8/20=0.40 sp 0.97; SBRAD 0/91=0.00 sp 1.00

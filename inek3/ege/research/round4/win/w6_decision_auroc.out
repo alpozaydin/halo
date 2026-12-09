@@ -1,0 +1,8 @@
+clean base  decision-AUROC sup 0.537 rhy 0.589 | P(yes)-AUROC sup 0.574 | P(yes) in (0.02,0.98): 0.003
+clean pilot decision-AUROC sup 0.645 rhy 0.565 | P(yes)-AUROC sup 0.784 | P(yes) in (0.02,0.98): 0.520
+clean R     decision-AUROC sup 0.688 rhy 0.606 | P(yes)-AUROC sup 0.817 | P(yes) in (0.02,0.98): 0.495
+clean M     decision-AUROC sup 0.619 rhy 0.642 | P(yes)-AUROC sup 0.733 | P(yes) in (0.02,0.98): 0.028
+photo base  decision-AUROC sup 0.531 rhy 0.544 | P(yes)-AUROC sup 0.569 | P(yes) in (0.02,0.98): 0.005
+photo pilot decision-AUROC sup 0.643 rhy 0.569 | P(yes)-AUROC sup 0.785 | P(yes) in (0.02,0.98): 0.513
+photo R     decision-AUROC sup 0.667 rhy 0.586 | P(yes)-AUROC sup 0.808 | P(yes) in (0.02,0.98): 0.493
+photo M     decision-AUROC sup 0.615 rhy 0.627 | P(yes)-AUROC sup 0.735 | P(yes) in (0.02,0.98): 0.034

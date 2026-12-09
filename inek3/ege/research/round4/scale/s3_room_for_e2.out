@@ -1,0 +1,18 @@
+
+== pilot: 500 clean image rows
+  CD    | pos QRS>=120: 11/34 said yes | pos not QRS>=120: 22/76 said yes | neg QRS>=120: 1/4 said yes | neg not QRS>=120: 40/386 said yes
+  AFIB  | pos no P waves: 6/28 said yes | pos not no P waves: 1/2 said yes | neg no P waves: 3/10 said yes | neg not no P waves: 25/460 said yes
+  STACH | pos HR>100: 2/18 said yes | pos not HR>100: 0/0 said yes | neg HR>100: 3/12 said yes | neg not HR>100: 1/470 said yes
+  SBRAD | pos HR<60: 0/16 said yes | pos not HR<60: 0/1 said yes | neg HR<60: 0/86 said yes | neg not HR<60: 0/397 said yes
+
+== R: 500 clean image rows
+  CD    | pos QRS>=120: 21/34 said yes | pos not QRS>=120: 28/76 said yes | neg QRS>=120: 1/4 said yes | neg not QRS>=120: 32/386 said yes
+  AFIB  | pos no P waves: 6/28 said yes | pos not no P waves: 1/2 said yes | neg no P waves: 5/10 said yes | neg not no P waves: 14/460 said yes
+  STACH | pos HR>100: 8/18 said yes | pos not HR>100: 0/0 said yes | neg HR>100: 1/12 said yes | neg not HR>100: 15/470 said yes
+  SBRAD | pos HR<60: 0/16 said yes | pos not HR<60: 0/1 said yes | neg HR<60: 0/86 said yes | neg not HR<60: 0/397 said yes
+
+== M: 500 clean image rows
+  CD    | pos QRS>=120: 11/34 said yes | pos not QRS>=120: 10/76 said yes | neg QRS>=120: 0/4 said yes | neg not QRS>=120: 16/386 said yes
+  AFIB  | pos no P waves: 1/28 said yes | pos not no P waves: 1/2 said yes | neg no P waves: 1/10 said yes | neg not no P waves: 5/460 said yes
+  STACH | pos HR>100: 16/18 said yes | pos not HR>100: 0/0 said yes | neg HR>100: 9/12 said yes | neg not HR>100: 30/470 said yes
+  SBRAD | pos HR<60: 0/16 said yes | pos not HR<60: 0/1 said yes | neg HR<60: 1/86 said yes | neg not HR<60: 0/397 said yes

@@ -1,0 +1,6 @@
+M clean final HR min 60.0 share<60 0.0 SBRAD yes 1
+M photo final HR min 55.0 share<60 0.006 SBRAD yes 0
+R clean final HR min 48.0 share<60 0.136 SBRAD yes 0
+R photo final HR min 48.0 share<60 0.152 SBRAD yes 0
+pilot clean final HR min 55.0 share<60 0.126 SBRAD yes 0
+pilot photo final HR min 55.0 share<60 0.108 SBRAD yes 0
