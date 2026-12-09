@@ -1,0 +1,24 @@
+== ALL PTB-XL (21,799): n=21799
+  SR=16748  SR & HR<60=2551  SR & HR>100=65  SBRAD=637  STACH=826  no rhythm label=2074
+  SR & HR<=59.5 (rounds <60)=2551; SR & HR<55=816; SR & HR<50=5
+  SBRAD with HR>=60: 18; STACH with HR<=100: 16
+  SR & HR<60, 12SL statements: {'12SL SBRAD/MSBRAD': 2516, '12SL other': 35}
+  all records with HR<60: 3662; of them PTB-XL SBRAD: 619; SR: 2551
+  by fold, SR&HR<60 / no-rhythm: f1:256/203, f2:264/208, f3:235/220, f4:248/198, f5:283/198, f6:234/203, f7:270/201, f8:257/202, f9:243/215, f10:261/226
+== eligible (superclass + HR): n=21388
+  SR=16734  SR & HR<60=2548  SR & HR>100=60  SBRAD=635  STACH=818  no rhythm label=1750
+  SR & HR<=59.5 (rounds <60)=2548; SR & HR<55=816; SR & HR<50=5
+  SBRAD with HR>=60: 17; STACH with HR<=100: 16
+  SR & HR<60, 12SL statements: {'12SL SBRAD/MSBRAD': 2513, '12SL other': 35}
+  all records with HR<60: 3638; of them PTB-XL SBRAD: 618; SR: 2548
+  by fold, SR&HR<60 / no-rhythm: f1:256/173, f2:264/177, f3:234/185, f4:248/165, f5:283/164, f6:233/172, f7:269/167, f8:257/168, f9:243/183, f10:261/196
+
+PTB-XL rhythm statements: ['AFIB', 'AFLT', 'BIGU', 'PACE', 'PSVT', 'SARRH', 'SBRAD', 'SR', 'STACH', 'SVARR', 'SVTAC', 'TRIGU']
+eligible records with none of SR/AFIB/STACH/SBRAD -> their PTB-XL rhythm codes: [('SARRH', 767), ('(no rhythm statement at all)', 767), ('SVARR', 151), ('SVTAC', 20), ('AFLT', 19), ('BIGU', 18), ('PSVT', 9), ('PACE', 7), ('TRIGU', 5)]
+
+pilot train 2,000: HR<60: 329; labelled SBRAD 56, SR 233, other/none 40; HR>100: 133, labelled STACH 58; no rhythm label: 165
+
+fold-9 val 500: HR<60: 102; labelled SBRAD 16, SR 75, other/none 11; HR>100: 30, labelled STACH 18; no rhythm label: 40
+
+tuned clean, fold-9 SR & HR<60 (n=75): says SR yes 74, SBRAD yes 0, own HR<60 33
+tuned clean, fold-9 no-rhythm-label (n=40): says SR yes 33, AFIB yes 3

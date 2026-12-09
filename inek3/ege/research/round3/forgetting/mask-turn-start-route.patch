@@ -1,0 +1,68 @@
+# Proposed Halo patch (r3-forgetting). NOT applied, NOT pushed, NOT run (no torch locally).
+# Base: halo-private work@524a49a6, halo/data/completion_spans.py. Apply on a branch with: git apply mask-turn-start-route.patch
+# Hook: end of mask_batch_to_completion_spans, so it covers every caller of that function: the runtime VLM collator
+# (vlm.py:136 via build_training_labels; the pilot's path, data_setup.py:689), the padded and packing text collators
+# (padded.py:42, packing.py:226), and the offline bake (preprocessed/tokenization.py:79,299). Tree packing
+# (tree_rows.py) and _scan_completion_spans_sequential callers (self-distill) are NOT covered.
+# Effect, with HALO_MASK_TURN_START_ROUTE=76976: in rows holding an image token, the label of "=user" right after
+# <|eot|><|start|>assistant " to" is ignored. =self, the tool route "=", and =user after <|eom|> still train; text
+# rows (self-replay) are untouched. Unset = byte-identical labels. Test: test_mask_turn_start_route.py (beside this).
+# PRECONDITION (review 14 S2): one conversation per sequence (packing: false, no padding-free; the pilot runs that way,
+# pilot-lora.yaml packing: false, batch 1). Under mixed image+text packing an ECG row's image would mask the =user of
+# text rows packed with it, so the hook raises on a sequence holding more than one <|begin_of_text|>. A per-row
+# column (e.g. mask_route: true on ECG rows, carried through the unified schema) is the alternative if packing is wanted.
+--- a/halo/data/completion_spans.py	2026-12-08 21:39:55
++++ b/halo/data/completion_spans.py	2026-12-08 21:49:23
+@@ -2,6 +2,7 @@
+ into the model's own turn, its run through a turn written in segments, the named span policies, the labels built over
+ them, and the refusal of a setup that would train nothing."""
+ 
++import os
+ import warnings
+ from collections.abc import Callable, Sequence
+ from typing import Any, NamedTuple
+@@ -406,7 +407,44 @@
+     for token_id in extra_ignore_token_ids:
+         batch["labels"][batch["labels"] == token_id] = LABEL_IGNORE_INDEX
+ 
++    mask_turn_start_route(batch["input_ids"], batch["labels"])
+     return batch
++
++
++# <|eot|> <|start|> assistant " to" on Muse Glimmer's tokenizer (rev 1297fd7); the route token follows it.
++_TURN_START_PREFIX = (200008, 200022, 140680, 328)
++# <|image_start|> <|image_end|> <|image|> <|patch|> (r2-serving/glimmer_serving.py TOKEN_IDS): only rows holding an
++# image are masked, so text-only self-replay rows keep teaching every route, =user at turn start included.
++_IMAGE_TOKEN_IDS = frozenset({200080, 200081, 200090, 200092})
++# <|begin_of_text|>: the template opens every rendered conversation with it (muse-glimmer jinja:111), so a sequence
++# holding two is several rows packed together, where "holds an image" no longer describes each row.
++_ROW_OPENER = 200000
++
++
++def mask_turn_start_route(input_ids: torch.Tensor, labels: torch.Tensor) -> None:
++    """In place: ignore the label of each route token listed in HALO_MASK_TURN_START_ROUTE (e.g. "76976", Glimmer's
++    "=user") where it opens an assistant turn right after another role's turn, in rows that hold an image token.
++    Off when the variable is unset. Requires one conversation per sequence (packing: false, no padding-free): in a
++    packed sequence one ECG row's image would also mask the text rows packed with it, so a sequence holding more than
++    one <|begin_of_text|> raises instead of masking."""
++    spec = os.environ.get("HALO_MASK_TURN_START_ROUTE", "").strip()
++    if not spec:
++        return
++    routes = {int(x) for x in spec.split(",") if x.strip()}
++    k = len(_TURN_START_PREFIX)
++    for r in range(input_ids.shape[0]):
++        row = input_ids[r].tolist()
++        # Runs of <|begin_of_text|>, so a processor that adds its own BOS before the rendered one is not "packed".
++        if sum(1 for i, t in enumerate(row) if t == _ROW_OPENER and (i == 0 or row[i - 1] != _ROW_OPENER)) > 1:
++            raise ValueError(
++                "HALO_MASK_TURN_START_ROUTE needs one conversation per sequence (packing: false, no padding-free); "
++                "this sequence packs several, so image rows cannot be told from the text rows packed with them."
++            )
++        if _IMAGE_TOKEN_IDS.isdisjoint(row):
++            continue
++        for i in range(k, len(row)):
++            if row[i] in routes and tuple(row[i - k : i]) == _TURN_START_PREFIX:
++                labels[r, i] = LABEL_IGNORE_INDEX
+ 
+ 
+ def build_training_labels(

@@ -1,0 +1,23 @@
+1. flag off: question identical; answers identical on 21388/21388 records
+2. round trip with measurement lines: 21387 ok, 0 bad
+   example (AFIB record 152 ):
+   Heart rate: 76 bpm
+   P waves: absent
+   QRS duration: 92 ms
+   QRS axis: 90 deg
+   SR: no
+   AFIB: yes
+   STACH: no
+   SBRAD: no
+   NORM: no
+   MI: yes
+   STTC: yes
+   CD: no
+   HYP: no
+   \boxed{MI, STTC}
+   question: Read this 12-lead ECG. First give the measurements, one per line: 'Heart rate: <n> bpm', 'P waves: present' or 'P waves: absent', 'QRS duration: <n> ms', 'QRS axis: <n> deg'. Answer each statement below with yes or no, one per line as '<NAME>: yes' or '<NAME>: ...
+3. P(yes) per statement: {'SR': 0.1, 'AFIB': 0.9, 'STACH': 0.1, 'SBRAD': 0.1, 'NORM': 0.1, 'MI': 0.9, 'STTC': 0.9, 'CD': 0.1, 'HYP': 0.1}
+4. folds 1-8: 17083/17084 records have all three measurements; AFIB 1159, of which P absent 1127; P absent overall 1447 (non-AFIB 320)
+4. fold 9: 2146/2146 records have all three measurements; AFIB 147, of which P absent 136; P absent overall 180 (non-AFIB 44)
+4. fold 10: 2158/2158 records have all three measurements; AFIB 144, of which P absent 131; P absent overall 170 (non-AFIB 39)
+all checks passed

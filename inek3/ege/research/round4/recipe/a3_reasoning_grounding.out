@@ -1,0 +1,28 @@
+
+===== base reasoning, fold 9 clean, n=500
+  rate stated: 499; MAE vs 12SL 15.06; constant-72 MAE 12.35; corr 0.44; share stated==60 0.10
+  final HR MAE 15.10; final HR==0: 0
+  rate stated <60  vs 12SL HR<60                   claims  145 | ref-pos  102 | precision 0.34 recall 0.48 (base rate 0.20)
+  rate stated >100 vs 12SL HR>100                  claims    1 | ref-pos   29 | precision 1.00 recall 0.03 (base rate 0.06)
+  'irregular' vs AFIB label                        claims  179 | ref-pos   30 | precision 0.07 recall 0.40 (base rate 0.06)
+  'wide QRS'/'bundle branch' vs QRS>=120 ms        claims   52 | ref-pos   38 | precision 0.25 recall 0.34 (base rate 0.08)
+  'PR prolonged'/'first-degree' vs PR>200 ms       claims   19 | ref-pos   43 | precision 0.05 recall 0.02 (base rate 0.09)
+  'left axis deviation' vs axis < -30              claims   29 | ref-pos   57 | precision 0.55 recall 0.28 (base rate 0.11)
+  'LVH'/'hypertroph'/'high voltage' vs HYP label   claims  468 | ref-pos   64 | precision 0.13 recall 0.98 (base rate 0.13)
+  'T inversion'/'ST depression' vs STTC label      claims  380 | ref-pos  127 | precision 0.28 recall 0.85 (base rate 0.25)
+  'Q wave' (pathologic) vs MI label                claims   27 | ref-pos  122 | precision 0.52 recall 0.11 (base rate 0.24)
+  'QT prolonged' vs QTc>460                        claims    0 | ref-pos   84 | precision 0.00 recall 0.00 (base rate 0.17)
+
+===== M reasoning, fold 9 clean, n=500
+  rate stated: 498; MAE vs 12SL 4.90; constant-72 MAE 12.35; corr 0.93; share stated==60 0.40
+  final HR MAE 4.92; final HR==0: 0
+  rate stated <60  vs 12SL HR<60                   claims    0 | ref-pos  102 | precision 0.00 recall 0.00 (base rate 0.20)
+  rate stated >100 vs 12SL HR>100                  claims   38 | ref-pos   30 | precision 0.74 recall 0.93 (base rate 0.06)
+  'irregular' vs AFIB label                        claims   28 | ref-pos   30 | precision 0.29 recall 0.27 (base rate 0.06)
+  'wide QRS'/'bundle branch' vs QRS>=120 ms        claims    0 | ref-pos   38 | precision 0.00 recall 0.00 (base rate 0.08)
+  'PR prolonged'/'first-degree' vs PR>200 ms       claims    0 | ref-pos   43 | precision 0.00 recall 0.00 (base rate 0.09)
+  'left axis deviation' vs axis < -30              claims    0 | ref-pos   57 | precision 0.00 recall 0.00 (base rate 0.11)
+  'LVH'/'hypertroph'/'high voltage' vs HYP label   claims   54 | ref-pos   64 | precision 0.35 recall 0.30 (base rate 0.13)
+  'T inversion'/'ST depression' vs STTC label      claims   83 | ref-pos  127 | precision 0.41 recall 0.27 (base rate 0.25)
+  'Q wave' (pathologic) vs MI label                claims  135 | ref-pos  122 | precision 0.56 recall 0.62 (base rate 0.24)
+  'QT prolonged' vs QTc>460                        claims    0 | ref-pos   84 | precision 0.00 recall 0.00 (base rate 0.17)

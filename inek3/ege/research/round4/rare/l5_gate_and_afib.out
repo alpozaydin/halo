@@ -1,0 +1,64 @@
+== R clean PTB-XL single-rhythm n=460 {'SR': 395, 'SBRAD': 17, 'AFIB': 30, 'STACH': 18}
+   argmax P(yes)                  balanced=0.407 AFIB=0.23 SBRAD=0.00 SR=0.95 STACH=0.44
+   AFIB line, own HR >100/<60     balanced=0.571 AFIB=0.23 SBRAD=0.71 SR=0.84 STACH=0.50
+   AFIB line, own HR >=100/<=60   balanced=0.618 AFIB=0.23 SBRAD=0.94 SR=0.69 STACH=0.61
+== R clean rate-consistent single-rhythm n=473 {'SR': 332, 'SBRAD': 91, 'AFIB': 30, 'STACH': 20}
+   argmax P(yes)                  balanced=0.393 AFIB=0.23 SBRAD=0.00 SR=0.94 STACH=0.40
+   AFIB line, own HR >100/<60     balanced=0.541 AFIB=0.23 SBRAD=0.56 SR=0.92 STACH=0.45
+   AFIB line, own HR >=100/<=60   balanced=0.649 AFIB=0.23 SBRAD=0.98 SR=0.83 STACH=0.55
+== R photo PTB-XL single-rhythm n=460 {'SR': 395, 'SBRAD': 17, 'AFIB': 30, 'STACH': 18}
+   argmax P(yes)                  balanced=0.374 AFIB=0.17 SBRAD=0.00 SR=0.94 STACH=0.39
+   AFIB line, own HR >100/<60     balanced=0.548 AFIB=0.17 SBRAD=0.76 SR=0.82 STACH=0.44
+   AFIB line, own HR >=100/<=60   balanced=0.595 AFIB=0.17 SBRAD=0.94 SR=0.66 STACH=0.61
+== R photo rate-consistent single-rhythm n=473 {'SR': 332, 'SBRAD': 91, 'AFIB': 30, 'STACH': 20}
+   argmax P(yes)                  balanced=0.360 AFIB=0.17 SBRAD=0.00 SR=0.92 STACH=0.35
+   AFIB line, own HR >100/<60     balanced=0.511 AFIB=0.17 SBRAD=0.58 SR=0.89 STACH=0.40
+   AFIB line, own HR >=100/<=60   balanced=0.625 AFIB=0.17 SBRAD=0.98 SR=0.81 STACH=0.55
+== pilot clean PTB-XL single-rhythm n=460 {'SR': 395, 'SBRAD': 17, 'AFIB': 30, 'STACH': 18}
+   argmax P(yes)                  balanced=0.347 AFIB=0.27 SBRAD=0.00 SR=0.95 STACH=0.17
+   AFIB line, own HR >100/<60     balanced=0.491 AFIB=0.23 SBRAD=0.71 SR=0.86 STACH=0.17
+   AFIB line, own HR >=100/<=60   balanced=0.530 AFIB=0.23 SBRAD=0.94 SR=0.78 STACH=0.17
+== pilot clean rate-consistent single-rhythm n=473 {'SR': 332, 'SBRAD': 91, 'AFIB': 30, 'STACH': 20}
+   argmax P(yes)                  balanced=0.340 AFIB=0.27 SBRAD=0.00 SR=0.94 STACH=0.15
+   AFIB line, own HR >100/<60     balanced=0.451 AFIB=0.23 SBRAD=0.49 SR=0.92 STACH=0.15
+   AFIB line, own HR >=100/<=60   balanced=0.522 AFIB=0.23 SBRAD=0.80 SR=0.90 STACH=0.15
+== pilot photo PTB-XL single-rhythm n=460 {'SR': 395, 'SBRAD': 17, 'AFIB': 30, 'STACH': 18}
+   argmax P(yes)                  balanced=0.334 AFIB=0.17 SBRAD=0.00 SR=0.95 STACH=0.22
+   AFIB line, own HR >100/<60     balanced=0.477 AFIB=0.17 SBRAD=0.65 SR=0.87 STACH=0.22
+   AFIB line, own HR >=100/<=60   balanced=0.483 AFIB=0.17 SBRAD=0.76 SR=0.78 STACH=0.22
+== pilot photo rate-consistent single-rhythm n=473 {'SR': 332, 'SBRAD': 91, 'AFIB': 30, 'STACH': 20}
+   argmax P(yes)                  balanced=0.324 AFIB=0.17 SBRAD=0.00 SR=0.93 STACH=0.20
+   AFIB line, own HR >100/<60     balanced=0.426 AFIB=0.17 SBRAD=0.42 SR=0.92 STACH=0.20
+   AFIB line, own HR >=100/<=60   balanced=0.498 AFIB=0.17 SBRAD=0.74 SR=0.89 STACH=0.20
+
+== R clean: the true AFIB rows (PTB-XL), what R says ==
+  ecg   717 12SL HR    85 read    90 R rhythm yes=['SR'] P(AFIB)=0.000 12SL=['AFIB']
+  ecg   722 12SL HR    32 read    48 R rhythm yes=['SR'] P(AFIB)=0.000 12SL=['AFIB', 'SVR']
+  ecg  1439 12SL HR    89 read    85 R rhythm yes=['SR'] P(AFIB)=0.000 12SL=['ABER', 'AFIB']
+  ecg  1798 12SL HR    98 read    90 R rhythm yes=['SR'] P(AFIB)=0.000 12SL=['AFIB']
+  ecg  1817 12SL HR    90 read   108 R rhythm yes=['STACH'] P(AFIB)=0.438 12SL=['AFIB']
+  ecg  2078 12SL HR    56 read    55 R rhythm yes=['SR'] P(AFIB)=0.000 12SL=['AFIB', 'SVR']
+  ecg  2624 12SL HR    98 read   108 R rhythm yes=['STACH'] P(AFIB)=0.500 12SL=['AFIB']
+  ecg  2825 12SL HR    90 read    95 R rhythm yes=['AFIB'] P(AFIB)=0.531 12SL=['AFIB']
+  ecg  4761 12SL HR   105 read   108 R rhythm yes=['AFIB'] P(AFIB)=0.531 12SL=['AFIB', 'RVR']
+  ecg  5139 12SL HR    87 read    70 R rhythm yes=['SR'] P(AFIB)=0.000 12SL=[]
+  ecg  8525 12SL HR    61 read    60 R rhythm yes=['SR'] P(AFIB)=0.000 12SL=['AFIB']
+  ecg 10761 12SL HR    70 read    70 R rhythm yes=['SR'] P(AFIB)=0.000 12SL=['ABER', 'AFIB']
+  ecg 10881 12SL HR    79 read    75 R rhythm yes=['SR'] P(AFIB)=0.000 12SL=['AFIB']
+  ecg 10932 12SL HR    60 read    55 R rhythm yes=['SR'] P(AFIB)=0.000 12SL=['AFIB']
+  ecg 10995 12SL HR   100 read   105 R rhythm yes=['STACH'] P(AFIB)=0.500 12SL=['AFIB']
+  ecg 11658 12SL HR    58 read    54 R rhythm yes=['SR'] P(AFIB)=0.000 12SL=[]
+  ecg 12286 12SL HR    89 read    77 R rhythm yes=['SR'] P(AFIB)=0.000 12SL=['ABER', 'AFIB']
+  ecg 13585 12SL HR    98 read   100 R rhythm yes=['AFIB'] P(AFIB)=0.531 12SL=['AFIB']
+  ecg 14019 12SL HR    42 read    50 R rhythm yes=['SR'] P(AFIB)=0.000 12SL=['FLUT']
+  ecg 14487 12SL HR    72 read    70 R rhythm yes=['AFIB'] P(AFIB)=0.531 12SL=['AFIB']
+  ecg 14601 12SL HR   101 read    98 R rhythm yes=['SR'] P(AFIB)=0.000 12SL=['AFIB', 'RVR']
+  ecg 14984 12SL HR   113 read   120 R rhythm yes=['AFIB'] P(AFIB)=0.562 12SL=['AFIB', 'RVR']
+  ecg 15301 12SL HR   134 read   140 R rhythm yes=['AFIB'] P(AFIB)=0.531 12SL=['ABER', 'FLUT']
+  ecg 15471 12SL HR   110 read   110 R rhythm yes=['AFIB'] P(AFIB)=0.562 12SL=['FLUT']
+  ecg 17653 12SL HR    82 read    70 R rhythm yes=['SR'] P(AFIB)=0.000 12SL=['ABER', 'AFIB']
+  ecg 18273 12SL HR    54 read    55 R rhythm yes=['SR'] P(AFIB)=0.000 12SL=['AFIB', 'SVR']
+  ecg 18324 12SL HR    87 read    80 R rhythm yes=['SR'] P(AFIB)=0.000 12SL=['AFIB']
+  ecg 18596 12SL HR    80 read    80 R rhythm yes=['SR'] P(AFIB)=0.000 12SL=['FLUT']
+  ecg 20448 12SL HR    79 read    80 R rhythm yes=['SR'] P(AFIB)=0.000 12SL=['AFIB']
+  ecg 21388 12SL HR    91 read    90 R rhythm yes=['SR'] P(AFIB)=0.000 12SL=['ABER', 'AFIB']

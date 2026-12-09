@@ -1,0 +1,571 @@
+diff -ruN a/inek3/ecg/build_dataset.py b/inek3/ecg/build_dataset.py
+--- a/inek3/ecg/build_dataset.py	2026-12-09 04:23:29
++++ b/inek3/ecg/build_dataset.py	2026-12-09 04:23:29
+@@ -12,9 +12,18 @@
+ import logging
+ import os
+ import random
++from dataclasses import replace
+ from pathlib import Path
+ 
+-from inek3.ecg.labels import SPLIT_FOLDS, EcgRecord, load_heart_rates, load_records
++from inek3.ecg.labels import (
++    RHYTHMS,
++    SPLIT_FOLDS,
++    EcgRecord,
++    load_12sl_statements,
++    load_heart_rates,
++    load_records,
++    rate_consistent_rhythms,
++)
+ from inek3.ecg.render import IMAGE_SIZES, VARIANTS, RenderJob, render_all
+ from inek3.ecg.report import REASONING_EFFORT, build_answer, build_question
+ 
+@@ -80,14 +89,92 @@
+     return jobs
+ 
+ 
+-def build_row(record: EcgRecord, job: RenderJob, with_heart_rate: bool) -> dict:
+-    """A Halo SFT-VLM row for ``record`` rendered by ``job``, with the evaluation's labels alongside."""
++# Extra copies per record for --oversample (rare classes and rate tails; agent L, r4-rare.md). A record gets the
++# largest factor of its groups; the fractional part is a seeded coin. Groups use the record's own rhythm set, so a
++# rate build oversamples the relabelled classes.
++REPEAT_FACTORS = {
++    "AFIB, rate <= 100": 2.0,  # the pilot-replay arm R found AFIB mostly when fast: 1/18 under 90 bpm, 6/12 above
++    "AFIB, rate > 100": 1.3,
++    "STACH": 2.0,
++    "rate > 105, not AFIB": 1.5,  # fast sinus rows: the hard negatives for AFIB and the top of the HR range
++    "HYP": 1.5,
++    "SBRAD, rate < 50": 1.5,
++}
++COPY_SEED_STRIDE = 50_000_000  # > every ecg_id, so copy seeds never collide with first-copy seeds
++
++
++def repeat_factor(record: EcgRecord) -> float:
++    """How many times ``record`` appears in an oversampled train split (1.0 = once)."""
++    rate = None if record.heart_rate is None else round(record.heart_rate)
++    groups = []
++    if "AFIB" in record.rhythms:
++        groups.append("AFIB, rate <= 100" if rate is not None and rate <= 100 else "AFIB, rate > 100")
++    if "STACH" in record.rhythms:
++        groups.append("STACH")
++    if rate is not None and rate > 105 and "AFIB" not in record.rhythms:
++        groups.append("rate > 105, not AFIB")
++    if "HYP" in record.superclasses:
++        groups.append("HYP")
++    if "SBRAD" in record.rhythms and rate is not None and rate < 50:
++        groups.append("SBRAD, rate < 50")
++    return max([1.0] + [REPEAT_FACTORS[g] for g in groups])
++
++
++def build_repeat_jobs(records: list[EcgRecord], jobs: list[RenderJob], args: argparse.Namespace) -> list[RenderJob]:
++    """Extra renders of oversampled records: copy 1 uses the other variant than the record's first image (clean and
++    photo), later copies draw the variant as --photo-share does; every copy has its own render seed and file. A
++    separate generator keeps the first-copy draw identical to a build without --oversample."""
++    first = {_ecg_id(j): j for j in jobs}
++    rng = random.Random(args.seed + 1)
++    extra = []
++    for record in records:
++        x = repeat_factor(record)
++        copies = int(x) + (1 if rng.random() < x - int(x) else 0)
++        base = first[record.ecg_id]
++        for copy in range(1, copies):
++            if copy == 1:
++                variant = "photo" if base.variant == "clean" else "clean"
++            else:
++                variant = "photo" if rng.random() < (args.photo_share or 0.5) else "clean"
++            extra.append(
++                RenderJob(
++                    record=base.record,
++                    variant=variant,
++                    seed=base.seed + copy * COPY_SEED_STRIDE,
++                    dest=base.dest.parent.parent / variant / f"{record.ecg_id}_r{copy}.jpg",
++                    size=base.size,
++                )
++            )
++    return extra
++
++
++def _ecg_id(job: RenderJob) -> int:
++    """The ECG id of a job from its file name: ``<ecg_id>.jpg`` or ``<ecg_id>_r<copy>.jpg``."""
++    return int(job.dest.stem.split("_")[0])
++
++
++def _copy(job: RenderJob) -> int:
++    return int(job.dest.stem.split("_r")[1]) if "_r" in job.dest.stem else 0
++
++
++_UNSET = object()
++
++
++def build_row(
++    record: EcgRecord, job: RenderJob, with_heart_rate: bool, rhythm_labels: str = "ptbxl", rate_rhythms=_UNSET
++) -> dict:
++    """A Halo SFT-VLM row for ``record`` rendered by ``job``, with the evaluation's labels alongside.
++
++    ``rhythms`` is the label set the answer was built from (``rhythm_labels``). ``rhythms_ptbxl`` always holds PTB-XL's
++    own rhythm statements. ``rhythms_rate`` (only when 12SL statements were given) holds the rate-consistent set, or
++    ``None`` where that rule leaves the record out. An eval split built with ``ptbxl`` labels and ``--twelve-sl``
++    therefore keeps every row and can be scored under either label set."""
+     question = build_question(with_heart_rate)
+     conversation = [
+         {"role": "user", "content": [{"type": "image", "image": str(job.dest)}, {"type": "text", "text": question}]},
+         {"role": "assistant", "content": build_answer(record, with_heart_rate)},
+     ]
+-    return {
++    row = {
+         # A JSON string: the user turn's content is a list and the assistant's a string, which one Arrow column
+         # cannot hold; Halo parses a string conversation the same way.
+         "prompt": json.dumps(conversation),
+@@ -96,8 +183,11 @@
+         "patient_id": record.patient_id,
+         "fold": record.fold,
+         "variant": job.variant,
++        "copy": _copy(job),
+         "superclasses": sorted(record.superclasses),
+         "rhythms": sorted(record.rhythms),
++        "rhythms_ptbxl": sorted(c for c in record.scp_codes if c in RHYTHMS),
++        "rhythm_labels": rhythm_labels,
+         "heart_rate": record.heart_rate,
+         "age": record.age,
+         "sex": record.sex,
+@@ -105,6 +195,9 @@
+         "noisy": record.noisy,
+         "pacemaker": record.pacemaker,
+     }
++    if rate_rhythms is not _UNSET:
++        row["rhythms_rate"] = None if rate_rhythms is None else sorted(rate_rhythms)
++    return row
+ 
+ 
+ def main() -> None:
+@@ -119,6 +212,13 @@
+     ap.add_argument("--size", choices=sorted(IMAGE_SIZES), default="full")
+     ap.add_argument("--heart-rates", type=Path, help="PTB-XL+ feature CSV; adds the heart-rate line")
+     ap.add_argument("--heart-rate-column", help="column of --heart-rates holding the ventricular rate")
++    ap.add_argument("--rhythm-labels", choices=("ptbxl", "rate"), default="ptbxl",
++                    help="rate: answers use rate-consistent rhythm lines (labels.rate_consistent_rhythms) and records "
++                    "that rule leaves out are dropped; needs --twelve-sl and --heart-rates")
++    ap.add_argument("--twelve-sl", type=Path,
++                    help="PTB-XL+ 12sl_statements.csv; also adds a rhythms_rate column to every row")
++    ap.add_argument("--oversample", action="store_true",
++                    help="train only: extra renders of rare-class and rate-tail records (REPEAT_FACTORS)")
+     ap.add_argument("--only-ecg-ids", type=Path, help="keep only these ECGs (JSONL with ecg_id, or one id per line)")
+     ap.add_argument("--exclude-ecg-ids", type=Path, help="drop these ECGs, e.g. the records probed on Dec 7")
+     ap.add_argument("--workers", type=int, default=os.cpu_count() or 1)
+@@ -131,18 +231,46 @@
+         ap.error(f"unknown variants {sorted(unknown)}; choose from {VARIANTS}")
+     if (args.heart_rates is None) != (args.heart_rate_column is None):
+         ap.error("--heart-rates and --heart-rate-column go together")
++    if args.rhythm_labels == "rate" and (args.twelve_sl is None or args.heart_rates is None):
++        ap.error("--rhythm-labels rate needs --twelve-sl and --heart-rates")
++    if args.oversample and args.split != "train":
++        ap.error("--oversample is for the train split only; eval splits keep one image per record and variant")
+ 
++    # Without heart rates every record has heart_rate None and rate_consistent_rhythms cannot relabel by rate, so
++    # rhythms_rate would silently hold PTB-XL's labels.
++    if args.twelve_sl is not None and args.heart_rates is None:
++        ap.error("--twelve-sl needs --heart-rates: rhythms_rate is computed from the 12SL rate")
++    # build_repeat_jobs pairs each record with its one first image; --variants clean,photo gives two.
++    if args.oversample and args.photo_share is None and len(args.variants) > 1:
++        ap.error("--oversample needs one first image per record: use --photo-share, or a single --variants entry")
+     heart_rates = None if args.heart_rates is None else load_heart_rates(args.heart_rates, args.heart_rate_column)
+     records = select_records(load_records(args.ptbxl, heart_rates), args)
++    # Sampling and the photo draw happen before any relabelling, so a rate build keeps the same ids, variants and
++    # render seeds as a ptbxl build with the same arguments (a subset of them, after the drops).
+     jobs = build_jobs(records, args)
++    rate = {}
++    if args.twelve_sl is not None:
++        twelve_sl = load_12sl_statements(args.twelve_sl)
++        rate = {r.ecg_id: rate_consistent_rhythms(r, twelve_sl.get(r.ecg_id, frozenset())) for r in records}
++    if args.rhythm_labels == "rate":
++        kept = [replace(r, rhythms=rate[r.ecg_id]) for r in records if rate[r.ecg_id] is not None]
++        logger.info(f"rate-consistent rhythms: kept {len(kept)} of {len(records)} records")
++        records = kept
++        jobs = [j for j in jobs if rate[_ecg_id(j)] is not None]
++    if args.oversample:
++        extra = build_repeat_jobs(records, jobs, args)
++        logger.info(f"oversample: {len(extra)} extra renders on top of {len(jobs)}")
++        jobs += extra
+     by_id = {r.ecg_id: r for r in records}
+     args.out.mkdir(parents=True, exist_ok=True)
+     rows_path = args.out / f"{args.split}.jsonl"
+     logger.info(f"{args.split}: {len(records)} records, {len(jobs)} images, {args.workers} workers")
+     with open(rows_path.with_suffix(".part"), "w") as f:
+         for n, (job, _) in enumerate(zip(jobs, render_all(jobs, args.kit, args.workers), strict=True), start=1):
+-            record = by_id[int(job.dest.stem)]
+-            f.write(json.dumps(build_row(record, job, heart_rates is not None)) + "\n")
++            record = by_id[_ecg_id(job)]
++            extra = {"rate_rhythms": rate[record.ecg_id]} if rate else {}
++            row = build_row(record, job, heart_rates is not None, args.rhythm_labels, **extra)
++            f.write(json.dumps(row) + "\n")
+             if n % PROGRESS_EVERY == 0 or n == len(jobs):
+                 logger.info(f"  {n}/{len(jobs)}")
+     rows_path.with_suffix(".part").rename(rows_path)
+diff -ruN a/inek3/ecg/evaluate.py b/inek3/ecg/evaluate.py
+--- a/inek3/ecg/evaluate.py	2026-12-09 04:23:29
++++ b/inek3/ecg/evaluate.py	2026-12-09 04:23:29
+@@ -55,6 +55,20 @@
+     return 0.5 if decision is None else float(decision)
+ 
+ 
++def select_truth(rows: list[dict], field: str) -> list[dict]:
++    """Rows scored against the rhythm set in ``field``; rows whose ``field`` is null (left out by that rule) drop."""
++    if field == "rhythms":
++        return rows
++    missing = [r["ecg_id"] for r in rows if field not in r]
++    if missing:
++        raise KeyError(f"{len(missing)} rows have no '{field}' field, e.g. ECG {missing[0]}; rebuild with --twelve-sl")
++    kept = [{**r, "rhythms": r[field]} for r in rows if r[field] is not None]
++    # Every metric of this run (superclasses and heart rate too) covers only the kept rows; report superclass and
++    # heart-rate numbers from the run with the default field, which keeps every row.
++    logger.info(f"truth rhythms from '{field}': {len(kept)} of {len(rows)} rows kept")
++    return kept
++
++
+ def build_table(rows: list[dict], preds: list[dict], condition: str) -> dict:
+     """Align predictions for ``condition`` with the reference rows, keyed by (ecg_id, variant); every row must have one."""
+     by_key = {(p["ecg_id"], p["variant"]): p for p in preds if p["condition"] == condition}
+@@ -171,16 +185,19 @@
+     ap.add_argument("--conditions", default="image")
+     ap.add_argument("--variant", default="clean", help="score only rows of this image variant")
+     ap.add_argument("--exclude-ecg-ids", type=Path, help="drop these ECGs (JSONL with ecg_id), e.g. the probed ones")
++    ap.add_argument("--truth-rhythms", choices=("rhythms", "rhythms_ptbxl", "rhythms_rate"), default="rhythms",
++                    help="row field holding the reference rhythm set; rows where it is null are left out")
+     ap.add_argument("--out", type=Path, required=True, help="JSON report")
+     args = ap.parse_args()
+     logging.basicConfig(level=logging.INFO, format="%(message)s")
+ 
+-    rows = [r for r in read_jsonl(args.rows) if r["variant"] == args.variant]
++    rows = select_truth([r for r in read_jsonl(args.rows) if r["variant"] == args.variant], args.truth_rhythms)
+     if args.exclude_ecg_ids:
+         drop = {r["ecg_id"] for r in read_jsonl(args.exclude_ecg_ids)}
+         rows = [r for r in rows if r["ecg_id"] not in drop]
+     preds = read_predictions(args.preds)
+-    report = {"rows": str(args.rows), "variant": args.variant, "n_ecgs": len(rows), "conditions": {}}
++    report = {"rows": str(args.rows), "variant": args.variant, "truth_rhythms": args.truth_rhythms,
++              "n_ecgs": len(rows), "conditions": {}}
+     for condition in args.conditions.split(","):
+         table = build_table(rows, preds, condition)
+         entry = {"model": summarize(table)}
+diff -ruN a/inek3/ecg/labels.py b/inek3/ecg/labels.py
+--- a/inek3/ecg/labels.py	2026-12-09 04:23:29
++++ b/inek3/ecg/labels.py	2026-12-09 04:23:29
+@@ -10,7 +10,7 @@
+ import ast
+ import csv
+ import math
+-from dataclasses import dataclass
++from dataclasses import dataclass, replace
+ from pathlib import Path
+ 
+ SUPERCLASSES = ("NORM", "MI", "STTC", "CD", "HYP")
+@@ -18,7 +18,16 @@
+ SPLIT_FOLDS = {"train": frozenset(range(1, 9)), "val": frozenset({9}), "test": frozenset({10})}
+ NOISE_COLUMNS = ("static_noise", "burst_noise", "baseline_drift", "electrodes_problems")
+ 
++# Rate-consistent rhythm labels (``rate_consistent_rhythms``). The question defines SBRAD and STACH as sinus brady- and
++# tachycardia, read at the clinical 60 / 100 bpm limits on the same rounded rate the answer's heart-rate line states.
++BRADY_BELOW, TACHY_ABOVE = 60, 100
++SINUS_ARRHYTHMIA = "SARRH"  # a sinus rhythm with phasic variation: scored as SR
++# PTB-XL rhythm statements outside our four: such an ECG is correctly "no" on all four lines.
++OTHER_RHYTHMS = frozenset({"SVARR", "SVTAC", "AFLT", "BIGU", "PSVT", "PACE", "TRIGU"})
++TWELVE_SL_BRADY = frozenset({"SBRAD", "MSBRAD"})  # GE 12SL statements in PTB-XL+ 12sl_statements.csv
++TWELVE_SL_TACHY = frozenset({"STACH"})
+ 
++
+ @dataclass(frozen=True)
+ class EcgRecord:
+     """One PTB-XL ECG with the reference labels and the metadata the evaluation stratifies by."""
+@@ -35,6 +44,7 @@
+     noisy: bool
+     pacemaker: bool
+     heart_rate: float | None = None
++    scp_codes: frozenset[str] = frozenset()
+ 
+     @property
+     def split(self) -> str:
+@@ -88,6 +98,61 @@
+                     noisy=any(row[c].strip() for c in NOISE_COLUMNS),
+                     pacemaker=bool(row["pacemaker"].strip()),
+                     heart_rate=(heart_rates or {}).get(ecg_id),
++                    scp_codes=frozenset(codes),
+                 )
+             )
+     return records
++
++
++def load_12sl_statements(statements_csv: Path) -> dict[int, frozenset[str]]:
++    """The GE 12SL statements of each ECG from PTB-XL+ ``12sl_statements.csv``, keyed by ``ecg_id``."""
++    with open(statements_csv, newline="") as f:
++        reader = csv.DictReader(f)
++        if reader.fieldnames is None or not {"ecg_id", "statements"} <= set(reader.fieldnames):
++            raise KeyError(f"{statements_csv} has no 'ecg_id' or 'statements' column")
++        return {int(float(row["ecg_id"])): frozenset(ast.literal_eval(row["statements"])) for row in reader}
++
++
++def rate_consistent_rhythms(record: EcgRecord, twelve_sl: frozenset[str]) -> frozenset[str] | None:
++    """The record's rhythm set made consistent with its own heart-rate line, or ``None`` to leave the record out.
++
++    PTB-XL keeps SR on most sinus ECGs under 60 bpm (its SBRAD is about < 52 bpm), so a row could read "SR: yes,
++    SBRAD: no, Heart rate: 55 bpm" though the question defines SBRAD as sinus bradycardia. Rules, on the rounded
++    12SL rate the answer states:
++    - no rhythm statement: SARRH counts as SR; another PTB-XL rhythm (``OTHER_RHYTHMS``) keeps all four "no";
++      none at all leaves the record out (every answer has rhythm lines, and Halo SFT cannot mask one line);
++    - SR under 60 becomes SBRAD and SR over 100 becomes STACH where 12SL agrees; where it does not, the record is
++      left out;
++    - SBRAD at 60 or more, or STACH at 100 or less, is left out (the label and the rate contradict each other);
++    - AFIB and every superclass are kept as PTB-XL has them.
++    """
++    rhythms = set(record.rhythms)
++    if not rhythms:
++        if SINUS_ARRHYTHMIA in record.scp_codes:  # checked first: SARRH + BIGU (2 PTB-XL records) count as SR
++            rhythms = {"SR"}
++        elif record.scp_codes & OTHER_RHYTHMS:
++            return frozenset()
++        else:
++            return None
++    if record.heart_rate is None:
++        return frozenset(rhythms)
++    rate = round(record.heart_rate)  # the number build_answer writes
++    if rhythms == {"SR"} and rate < BRADY_BELOW:
++        return frozenset({"SBRAD"}) if twelve_sl & TWELVE_SL_BRADY else None
++    if rhythms == {"SR"} and rate > TACHY_ABOVE:
++        return frozenset({"STACH"}) if twelve_sl & TWELVE_SL_TACHY else None
++    if "SBRAD" in rhythms and rate >= BRADY_BELOW:
++        return None
++    if "STACH" in rhythms and rate <= TACHY_ABOVE:
++        return None
++    return frozenset(rhythms)
++
++
++def relabel_rhythms(records: list[EcgRecord], twelve_sl: dict[int, frozenset[str]]) -> list[EcgRecord]:
++    """``records`` with rate-consistent rhythm sets; records the rules leave out are dropped."""
++    out = []
++    for record in records:
++        rhythms = rate_consistent_rhythms(record, twelve_sl.get(record.ecg_id, frozenset()))
++        if rhythms is not None:
++            out.append(replace(record, rhythms=rhythms))
++    return out
+diff -ruN a/inek3/ecg/tests/test_labels_rate.py b/inek3/ecg/tests/test_labels_rate.py
+--- a/inek3/ecg/tests/test_labels_rate.py	1970-01-01 02:00:00
++++ b/inek3/ecg/tests/test_labels_rate.py	2026-12-09 04:23:29
+@@ -0,0 +1,99 @@
++"""Tests for the rate-consistent rhythm labels (labels.rate_consistent_rhythms) and their effect on the answer."""
++
++import unittest
++
++import json
++from pathlib import Path
++
++from inek3.ecg.build_dataset import build_row
++from inek3.ecg.evaluate import select_truth
++from inek3.ecg.labels import EcgRecord, rate_consistent_rhythms, relabel_rhythms
++from inek3.ecg.render import RenderJob
++from inek3.ecg.report import build_answer, parse_answer
++
++
++def _rec(rhythms, hr, codes=None, ecg_id=1):
++    codes = set(rhythms) if codes is None else set(codes)
++    return EcgRecord(ecg_id=ecg_id, patient_id=7, fold=3, record="r", superclasses=frozenset({"NORM"}),
++                     rhythms=frozenset(rhythms), age=60.0, sex=0, device="CS-12", noisy=False, pacemaker=False,
++                     heart_rate=hr, scp_codes=frozenset(codes))
++
++
++class RateConsistentRhythms(unittest.TestCase):
++    def test_sr_under_60_becomes_sbrad_when_12sl_agrees(self):
++        self.assertEqual(rate_consistent_rhythms(_rec({"SR"}, 55.2), frozenset({"SBRAD", "NSR"})), {"SBRAD"})
++        self.assertEqual(rate_consistent_rhythms(_rec({"SR"}, 44.0), frozenset({"MSBRAD"})), {"SBRAD"})
++
++    def test_sr_under_60_without_12sl_is_dropped(self):
++        self.assertIsNone(rate_consistent_rhythms(_rec({"SR"}, 55.0), frozenset({"NSR"})))
++
++    def test_rounding_follows_the_heart_rate_line(self):
++        # 59.6 is written "60 bpm": SR stays SR. 59.4 is written "59 bpm": SBRAD.
++        self.assertEqual(rate_consistent_rhythms(_rec({"SR"}, 59.6), frozenset({"SBRAD"})), {"SR"})
++        self.assertEqual(rate_consistent_rhythms(_rec({"SR"}, 59.4), frozenset({"SBRAD"})), {"SBRAD"})
++        self.assertEqual(rate_consistent_rhythms(_rec({"SR"}, 100.4), frozenset({"STACH"})), {"SR"})
++        self.assertEqual(rate_consistent_rhythms(_rec({"SR"}, 100.6), frozenset({"STACH"})), {"STACH"})
++
++    def test_sr_over_100(self):
++        self.assertEqual(rate_consistent_rhythms(_rec({"SR"}, 104.0), frozenset({"STACH"})), {"STACH"})
++        self.assertIsNone(rate_consistent_rhythms(_rec({"SR"}, 104.0), frozenset({"NSR"})))
++
++    def test_contradicting_sbrad_and_stach_are_dropped(self):
++        self.assertIsNone(rate_consistent_rhythms(_rec({"SBRAD"}, 83.0), frozenset({"SBRAD"})))
++        self.assertIsNone(rate_consistent_rhythms(_rec({"STACH"}, 96.0), frozenset({"STACH"})))
++        self.assertEqual(rate_consistent_rhythms(_rec({"SBRAD"}, 48.0), frozenset()), {"SBRAD"})
++
++    def test_no_rhythm_statement(self):
++        self.assertEqual(rate_consistent_rhythms(_rec(set(), 72.0, {"SARRH"}), frozenset()), {"SR"})
++        self.assertEqual(rate_consistent_rhythms(_rec(set(), 52.0, {"SARRH"}), frozenset({"SBRAD"})), {"SBRAD"})
++        self.assertEqual(rate_consistent_rhythms(_rec(set(), 140.0, {"AFLT"}), frozenset()), frozenset())
++        self.assertIsNone(rate_consistent_rhythms(_rec(set(), 72.0, {"NORM"}), frozenset()))
++
++    def test_afib_kept_at_any_rate(self):
++        self.assertEqual(rate_consistent_rhythms(_rec({"AFIB"}, 130.0), frozenset({"AFIB", "RVR"})), {"AFIB"})
++        self.assertEqual(rate_consistent_rhythms(_rec({"AFIB"}, 50.0), frozenset()), {"AFIB"})
++
++    def test_relabel_drops_and_keeps_other_fields(self):
++        recs = [_rec({"SR"}, 55.0, ecg_id=1), _rec({"SR"}, 55.0, ecg_id=2), _rec(set(), 70.0, {"NORM"}, ecg_id=3)]
++        out = relabel_rhythms(recs, {1: frozenset({"SBRAD"})})
++        self.assertEqual([r.ecg_id for r in out], [1])
++        self.assertEqual(out[0].rhythms, {"SBRAD"})
++        self.assertEqual(out[0].heart_rate, 55.0)
++        self.assertEqual(out[0].superclasses, {"NORM"})
++
++    def test_answer_lines_agree_with_heart_rate_line(self):
++        rec = relabel_rhythms([_rec({"SR"}, 57.0)], {1: frozenset({"SBRAD"})})[0]
++        parsed = parse_answer(build_answer(rec, with_heart_rate=True))
++        self.assertTrue(parsed.statements["SBRAD"])
++        self.assertFalse(parsed.statements["SR"])
++        self.assertEqual(parsed.heart_rate, 57.0)
++
++
++class RowColumns(unittest.TestCase):
++    JOB = RenderJob(record=Path("/r"), variant="clean", seed=1, dest=Path("/i/1.jpg"), size=(2016, 1568))
++
++    def test_rate_build_row(self):
++        rec = relabel_rhythms([_rec({"SR"}, 57.0)], {1: frozenset({"SBRAD"})})[0]
++        row = build_row(rec, self.JOB, True, "rate", rate_rhythms=rec.rhythms)
++        self.assertEqual((row["rhythms"], row["rhythms_ptbxl"], row["rhythms_rate"]), (["SBRAD"], ["SR"], ["SBRAD"]))
++        self.assertIn("SBRAD: yes", json.loads(row["prompt"])[1]["content"])
++
++    def test_ptbxl_build_row_keeps_both_label_sets(self):
++        rec = _rec({"SR"}, 55.0)
++        dropped = build_row(rec, self.JOB, True, "ptbxl", rate_rhythms=None)
++        kept = build_row(rec, self.JOB, True, "ptbxl", rate_rhythms=frozenset({"SBRAD"}))
++        self.assertEqual((dropped["rhythms"], dropped["rhythms_rate"]), (["SR"], None))
++        self.assertIn("SR: yes", json.loads(kept["prompt"])[1]["content"])
++        self.assertNotIn("rhythms_rate", build_row(rec, self.JOB, True))
++
++    def test_select_truth(self):
++        rows = [{"ecg_id": 1, "rhythms": ["SR"], "rhythms_ptbxl": ["SR"], "rhythms_rate": ["SBRAD"]},
++                {"ecg_id": 2, "rhythms": ["SR"], "rhythms_ptbxl": ["SR"], "rhythms_rate": None}]
++        self.assertEqual([r["rhythms"] for r in select_truth(rows, "rhythms_rate")], [["SBRAD"]])
++        self.assertEqual(len(select_truth(rows, "rhythms_ptbxl")), 2)
++        with self.assertRaises(KeyError):
++            select_truth([{"ecg_id": 3, "rhythms": []}], "rhythms_rate")
++
++
++if __name__ == "__main__":
++    unittest.main()
+diff -ruN a/inek3/ecg/tests/test_oversample.py b/inek3/ecg/tests/test_oversample.py
+--- a/inek3/ecg/tests/test_oversample.py	1970-01-01 02:00:00
++++ b/inek3/ecg/tests/test_oversample.py	2026-12-09 04:23:29
+@@ -0,0 +1,92 @@
++"""Tests for --oversample: repeat factors, extra renders and the first-copy draw staying unchanged."""
++
++import argparse
++import contextlib
++import io
++import sys
++import tempfile
++import unittest
++from pathlib import Path
++
++from inek3.ecg.build_dataset import _copy, _ecg_id, build_jobs, build_repeat_jobs, main, repeat_factor
++from inek3.ecg.labels import EcgRecord
++
++
++def _rec(ecg_id, rhythms=("SR",), sup=("NORM",), hr=72.0):
++    return EcgRecord(ecg_id=ecg_id, patient_id=ecg_id, fold=1, record=f"records500/00000/{ecg_id:05d}_hr",
++                     superclasses=frozenset(sup), rhythms=frozenset(rhythms), age=60.0, sex=0, device="CS-12",
++                     noisy=False, pacemaker=False, heart_rate=hr)
++
++
++class Oversample(unittest.TestCase):
++    def setUp(self):
++        self.tmp = tempfile.TemporaryDirectory()
++        root = Path(self.tmp.name)
++        (root / "records500/00000").mkdir(parents=True)
++        self.records = [_rec(1), _rec(2, ("AFIB",), hr=80.0), _rec(3, ("AFIB",), hr=130.0), _rec(4, ("STACH",), hr=110.0),
++                        _rec(5, sup=("HYP",)), _rec(6, ("SBRAD",), hr=45.0), _rec(7, ("SR",), hr=108.0)] + \
++                       [_rec(i) for i in range(8, 60)]
++        for r in self.records:
++            (root / f"{r.record}.hea").write_text("")
++        self.args = argparse.Namespace(out=root / "out", split="train", size="full", seed=3, photo_share=0.5,
++                                       variants=["clean"], ptbxl=root)
++
++    def tearDown(self):
++        self.tmp.cleanup()
++
++    def test_factors(self):
++        f = {r.ecg_id: repeat_factor(r) for r in self.records[:7]}
++        self.assertEqual(f, {1: 1.0, 2: 2.0, 3: 1.3, 4: 2.0, 5: 1.5, 6: 1.5, 7: 1.5})
++
++    def test_extra_renders(self):
++        jobs = build_jobs(self.records, self.args)
++        extra = build_repeat_jobs(self.records, jobs, self.args)
++        first = {_ecg_id(j): j for j in jobs}
++        self.assertEqual(sum(_ecg_id(j) == 2 for j in extra), 1)  # factor 2.0: exactly one extra copy
++        self.assertEqual(sum(_ecg_id(j) == 4 for j in extra), 1)
++        self.assertFalse(any(_ecg_id(j) == 1 or _ecg_id(j) >= 8 for j in extra))  # plain records never repeat
++        for j in extra:
++            base = first[_ecg_id(j)]
++            self.assertNotEqual(j.variant, base.variant)  # copy 1 is the other view
++            self.assertNotEqual(j.seed, base.seed)
++            self.assertNotEqual(j.dest, base.dest)
++            self.assertEqual(j.dest.parent.name, j.variant)
++            self.assertEqual(_copy(j), 1)
++        self.assertEqual(len({j.dest for j in jobs + extra}), len(jobs) + len(extra))
++
++    def test_first_copies_unchanged(self):
++        a = build_jobs(self.records, self.args)
++        build_repeat_jobs(self.records, a, self.args)
++        b = build_jobs(self.records, self.args)
++        self.assertEqual(a, b)
++
++
++class ArgumentGuards(unittest.TestCase):
++    BASE = ["build_dataset", "--ptbxl", "/nonexistent", "--kit", "/nonexistent", "--out", "/nonexistent"]
++
++    def _exits(self, extra):
++        argv, sys.argv = sys.argv, self.BASE + extra
++        try:
++            with contextlib.redirect_stderr(io.StringIO()) as err, self.assertRaises(SystemExit) as cm:
++                main()
++        finally:
++            sys.argv = argv
++        self.assertEqual(cm.exception.code, 2)
++        return err.getvalue()
++
++    def test_twelve_sl_without_heart_rates_fails(self):
++        msg = self._exits(["--split", "val", "--twelve-sl", "/x.csv"])
++        self.assertIn("--twelve-sl needs --heart-rates", msg)
++
++    def test_oversample_with_two_variants_fails(self):
++        msg = self._exits(["--split", "train", "--oversample", "--variants", "clean,photo"])
++        self.assertIn("one first image per record", msg)
++
++    def test_rate_without_twelve_sl_fails(self):
++        msg = self._exits(["--split", "train", "--rhythm-labels", "rate", "--heart-rates", "/h.csv",
++                           "--heart-rate-column", "HR_Ventr_Global"])
++        self.assertIn("needs --twelve-sl", msg)
++
++
++if __name__ == "__main__":
++    unittest.main()
+diff -ruN a/inek3/modal/ecg_pipeline.py b/inek3/modal/ecg_pipeline.py
+--- a/inek3/modal/ecg_pipeline.py	2026-12-09 04:23:29
++++ b/inek3/modal/ecg_pipeline.py	2026-12-09 04:23:29
+@@ -40,6 +40,9 @@
+ PTBXL_URL = "https://physionet.org/static/published-projects/ptb-xl/ptb-xl-a-large-publicly-available-electrocardiography-dataset-1.0.3.zip"
+ PTBXL_PLUS_URL = "https://physionet.org/files/ptb-xl-plus/1.0.1/features/"
+ PTBXL_PLUS_FILES = ("12sl_features.csv", "feature_description.csv")
++# The 12SL statements for build_dataset --twelve-sl (rate-consistent rhythm labels); sha256 1199e5cf…0199 in the
++# release's SHA256SUMS.txt.
++PTBXL_PLUS_STATEMENTS_URL = "https://physionet.org/files/ptb-xl-plus/1.0.1/labels/12sl_statements.csv"
+ PTBXL_DIR = MOUNT / "ecg" / "raw" / "ptb-xl-1.0.3"
+ BUILD_CPUS = 32
+ 
+@@ -111,6 +114,9 @@
+         if not dest.exists():
+             dest.parent.mkdir(parents=True, exist_ok=True)
+             subprocess.run(["curl", "-fL", "--retry", "5", "-o", str(dest), PTBXL_PLUS_URL + name], check=True)
++    statements = raw / "ptb-xl-plus" / "12sl_statements.csv"
++    if not statements.exists():
++        subprocess.run(["curl", "-fL", "--retry", "5", "-o", str(statements), PTBXL_PLUS_STATEMENTS_URL], check=True)
+     volume.commit()
+     logger.info(sorted(p.name for p in PTBXL_DIR.iterdir()))
+ 

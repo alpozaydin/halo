@@ -1,0 +1,10 @@
+PTB-XL SBRAD         n=  635 quartiles=[42. 46. 49. 52. 59.]
+PTB-XL SR & HR<60    n= 2548 quartiles=[51. 54. 56. 58. 59.]
+PTB-XL STACH         n=  818 quartiles=[101. 104. 108. 114. 126.]
+PTB-XL SR & HR>100   n=   60 quartiles=[101. 101. 102. 111. 131.]
+HR<50: SBRAD 401, SR 5, SBRAD share 0.99
+HR<52: SBRAD 475, SR 217, SBRAD share 0.69
+HR<54: SBRAD 504, SR 578, SBRAD share 0.47
+HR<55: SBRAD 517, SR 816, SBRAD share 0.39
+HR<56: SBRAD 534, SR 1140, SBRAD share 0.32
+HR<58: SBRAD 577, SR 1783, SBRAD share 0.24

@@ -1,0 +1,20 @@
+base 
+   image: J 0.194 supF1 0.232 rhyF1 0.304 supAUC 0.574 balacc9 0.560 abstain 0.00
+   shuffled: J 0.184 supF1 0.201 rhyF1 0.240 supAUC 0.487 balacc9 0.504 abstain 0.00
+   blank: J 0.000 supF1 0.000 rhyF1 0.000 supAUC 0.500 balacc9 0.500 abstain 1.00
+   text_only: J 0.000 supF1 0.000 rhyF1 0.000 supAUC 0.500 balacc9 0.500 abstain 1.00
+pilot 
+   image: J 0.546 supF1 0.424 rhyF1 0.318 supAUC 0.784 balacc9 0.610 abstain 0.00
+   shuffled: J 0.280 supF1 0.198 rhyF1 0.217 supAUC 0.483 balacc9 0.489 abstain 0.00
+   blank: J 0.163 supF1 0.078 rhyF1 0.221 supAUC 0.500 balacc9 0.500 abstain 0.00
+   text_only: J 0.163 supF1 0.078 rhyF1 0.221 supAUC 0.500 balacc9 0.500 abstain 0.00
+R 
+   image: J 0.606 supF1 0.526 rhyF1 0.380 supAUC 0.817 balacc9 0.651 abstain 0.00
+   shuffled: J 0.322 supF1 0.236 rhyF1 0.249 supAUC 0.493 balacc9 0.508 abstain 0.00
+   blank: J 0.186 supF1 0.081 rhyF1 0.221 supAUC 0.500 balacc9 0.500 abstain 0.00
+   text_only: J 0.433 supF1 0.123 rhyF1 0.221 supAUC 0.500 balacc9 0.500 abstain 0.00
+M 
+   image: J 0.534 supF1 0.373 rhyF1 0.357 supAUC 0.733 balacc9 0.629 abstain 0.00
+   shuffled: J 0.373 supF1 0.206 rhyF1 0.218 supAUC 0.496 balacc9 0.502 abstain 0.00
+   blank: J 0.186 supF1 0.081 rhyF1 0.221 supAUC 0.500 balacc9 0.500 abstain 0.00
+   text_only: J 0.163 supF1 0.078 rhyF1 0.221 supAUC 0.500 balacc9 0.500 abstain 0.00

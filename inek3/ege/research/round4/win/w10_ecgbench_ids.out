@@ -1,0 +1,4 @@
+ECGBench ptb-test ids 2082 unique 2082
+folds Counter({10: 2082})
+in our 1,870 pool: 1808 | in probed: 270 | no superclass (ours excludes): 0
+pool records NOT in ECGBench: 62

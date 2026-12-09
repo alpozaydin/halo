@@ -1,0 +1,5 @@
+false abstain 0%: jaccard 0.606 supAUC 0.817 rhyAUC 0.843 HR MAE 3.56 (coverage 1.000) sens {'NORM': 0.856, 'MI': 0.426, 'STTC': 0.496, 'CD': 0.445, 'HYP': 0.141}
+false abstain 1%: jaccard 0.602 supAUC 0.816 rhyAUC 0.839 HR MAE 3.53 (coverage 0.990) sens {'NORM': 0.851, 'MI': 0.426, 'STTC': 0.496, 'CD': 0.436, 'HYP': 0.141}
+false abstain 2%: jaccard 0.598 supAUC 0.813 rhyAUC 0.832 HR MAE 3.55 (coverage 0.980) sens {'NORM': 0.842, 'MI': 0.426, 'STTC': 0.488, 'CD': 0.436, 'HYP': 0.141}
+false abstain 5%: jaccard 0.586 supAUC 0.812 rhyAUC 0.820 HR MAE 3.55 (coverage 0.950) sens {'NORM': 0.829, 'MI': 0.418, 'STTC': 0.465, 'CD': 0.427, 'HYP': 0.109}
+false abstain 10%: jaccard 0.553 supAUC 0.799 rhyAUC 0.810 HR MAE 3.44 (coverage 0.900) sens {'NORM': 0.788, 'MI': 0.402, 'STTC': 0.402, 'CD': 0.409, 'HYP': 0.094}

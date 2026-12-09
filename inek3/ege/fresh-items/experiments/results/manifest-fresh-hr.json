@@ -1,0 +1,73 @@
+{
+ "generator": "fresh-0.1",
+ "command": "python -m inek3.ecg.fresh --seed 5151 --n 30 --photo-share 0.5 --heart-rate-column HR_Ventr_Global --exclude-ecg-ids /Users/egemert/Developer/halo-competition/team-repos/inek3-halo/exp/ecg-baseline/run1/items.jsonl --out /private/tmp/claude-501/s/393081859589/scratchpad/r2gen/out/fresh-hr --cache ../dl-r2-fresh-cache --workers 8",
+ "seed": 5151,
+ "split": "test",
+ "folds": [
+  10
+ ],
+ "n_records": 30,
+ "n_patients": 30,
+ "n_rows": 30,
+ "variants": {
+  "clean": 10,
+  "photo": 20
+ },
+ "prompt_variant": "train",
+ "training_prompt_sha256": "7d76a7f2bdc1b567b75204923504f6c1acce4a280edcd8fb6eb259fa6297d12e",
+ "with_heart_rate": true,
+ "heart_rate_column": "HR_Ventr_Global",
+ "label_counts_per_record": {
+  "SR": 24,
+  "AFIB": 2,
+  "STACH": 0,
+  "SBRAD": 0,
+  "NORM": 16,
+  "MI": 6,
+  "STTC": 4,
+  "CD": 7,
+  "HYP": 3
+ },
+ "draw_sha256": "be97bc25ea3b7268947f132d30b4b456e809201dffa94200fede8dc03c5a0636",
+ "items_portable_sha256": "d585cf5c96828968d6e950a1c9ef24244d00fe562fd54c29a8e942860a254bf1",
+ "images_sha256_list_sha256": "df8894947ca287b26cf2e52eb62044b192884c3dc6929170fa5b2884a354f477",
+ "excluded_ecg_ids": 286,
+ "patients_shared_with_folds_1_8": 0,
+ "overlap": null,
+ "inputs": {
+  "ptb-xl": "PTB-XL 1.0.3 (CC BY 4.0), https://physionet.org/files/ptb-xl/1.0.3/",
+  "metadata_sha256": {
+   "SHA256SUMS.txt": "b7224b92b341511ec3ceb13dc6652079b2c36a06504bcb49506f157f51dc695d",
+   "ptbxl_database.csv": "7600de9c1b27d181d850b3c6038a35d7c3ddb6bb33b702e3a20252a6859d216b",
+   "scp_statements.csv": "ad05b0b1fcae83bb1230755ad9cfc7c96f303feddc08a4a9ad5bdc9ca63bac8f",
+   "12sl_features.csv": "cd805ec672c305d0d5079bb87c83d629b91cf3534ce18d3717a960998d5e8b29"
+  },
+  "ecg-image-kit": "27b90f56896c9fc78b05a83ca14844ea2637aa0b (fetched and SHA-256 checked)",
+  "render_seeding_patch": true
+ },
+ "environment": {
+  "python": "3.10.18",
+  "machine": "arm64",
+  "system": "Darwin",
+  "packages": {
+   "numpy": "1.26.4",
+   "pillow": "10.3.0",
+   "opencv-python-headless": null,
+   "opencv-python": "4.6.0.66",
+   "matplotlib": "3.10.9",
+   "scipy": "1.15.3",
+   "imgaug": "0.4.0",
+   "scikit-image": "0.21.0",
+   "wfdb": "4.1.2",
+   "pandas": "2.2.2"
+  }
+ },
+ "timings": {
+  "metadata_and_draw_s": 2.3,
+  "record_fetch_s": 7.5,
+  "kit_s": 0.0,
+  "render_s": 38.4,
+  "total_s": 49.0,
+  "workers": 8
+ }
+}

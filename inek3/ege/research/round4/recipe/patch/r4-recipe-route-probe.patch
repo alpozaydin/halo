@@ -1,0 +1,477 @@
+diff -ruN a/inek3/ecg/muse-glimmer-ecg-route.jinja b/inek3/ecg/muse-glimmer-ecg-route.jinja
+--- a/inek3/ecg/muse-glimmer-ecg-route.jinja	1970-01-01 02:00:00
++++ b/inek3/ecg/muse-glimmer-ecg-route.jinja	2026-12-09 04:10:22
+@@ -0,0 +1,227 @@
++{#- inek3 ECG serving template = Halo's jinja-templates/muse-glimmer/muse-glimmer-reasoning-effort.jinja (dbe1ceff)
++    plus one optional kwarg, answer_route (see the generation prompt at the end). Training keeps Halo's template;
++    with answer_route unset both render byte-identically (research/deep/r4/recipe/tests/t1_patch_cpu.py). -#}
++{#- Muse Glimmer's hub template (meta-models/Muse-Glimmer-30B at 1297fd7, Apache-2.0) with two changes, so a row
++    renders alike on any day and states the level Halo hands it. The reasoning line takes reasoning_effort (a row's
++    level, an episode's drawn one), then the hub's reasoning_strength, default high, in the model's own words:
++    "Reasoning strength: <level>." The default system block states a date only from current_date, where the hub's
++    falls back to the day it renders. Everything else is the hub's, tool and channel spellings included. -#}
++{%- macro render_content(content) -%}
++    {%- if content is string -%}
++        {{- content -}}
++    {%- elif content is not none -%}
++        {%- for part in content -%}
++            {%- if part['type'] == 'image' -%}
++                {{- '<|patch|>' -}}
++            {%- elif part['type'] == 'video' -%}
++                {{- '<|video|>' -}}
++            {%- elif part['type'] == 'text' -%}
++                {{- part['text'] -}}
++            {%- endif -%}
++        {%- endfor -%}
++    {%- endif -%}
++{%- endmacro -%}
++{%- macro render_atem(tc) -%}
++    {%- set args = tc.function.arguments -%}
++    {%- if args is not mapping -%}
++        {{- raise_exception('Muse Glimmer ATEM chat template requires tool_call.function.arguments to be a dict (mapping); a JSON string cannot be parsed in the HF jinja sandbox.') -}}
++    {%- endif -%}
++    {{- '<atem:function_calls>\n<atem:invoke name="' + tc.function.name + '">\n' -}}
++    {%- for k, v in args.items() -%}
++        {{- '<atem:parameter name="' + k + '">' -}}
++        {%- if v is boolean -%}
++            {%- if v -%}
++                true
++            {%- else -%}
++                false
++            {%- endif -%}
++        {%- elif v is none -%}
++            null
++        {%- elif v is mapping or (v is iterable and v is not string) -%}
++            {{- v | tojson -}}
++        {%- else -%}
++            {{- v -}}
++        {%- endif -%}
++        {{- '</atem:parameter>\n' -}}
++    {%- endfor -%}
++    {{- '</atem:invoke>\n</atem:function_calls>' -}}
++{%- endmacro -%}
++{%- macro render_tool_defs(tools) -%}
++    {{- 'In this environment you have access to a set of tools you can use to answer the user\'s question.\n\n' -}}
++    {{- 'You can invoke a function by writing a "<atem:function_calls>" block like the following:\n' -}}
++    {{- '<atem:function_calls>\n<atem:invoke name="$FUNCTION_NAME">\n<atem:parameter name="$PARAMETER_NAME">$PARAMETER_VALUE</atem:parameter>\n...\n</atem:invoke>\n</atem:function_calls>\n\n' -}}
++    {{- 'String and scalar parameters should be specified as is, while lists and objects should use JSON format. Note that spaces for string values are not stripped. The output is not expected to be valid XML and is parsed with regular expressions.\n' -}}
++    {{- 'Here are the functions available in JSONSchema format:\n' -}}
++    {{- '// Tool metadata\n' -}}
++    {%- set nsns = namespace(seen=[]) -%}
++    {%- for tool in tools -%}
++        {%- set fn = tool.function if tool.function is defined else tool -%}
++        {%- set tns = fn.name.split('.')[0] -%}
++        {%- if tns not in nsns.seen -%}
++            {%- set nsns.seen = nsns.seen + [tns] -%}
++        {%- endif -%}
++    {%- endfor -%}
++    {%- set nd = tool_namespace_descriptions if tool_namespace_descriptions is defined else {} -%}
++    {%- for tns in nsns.seen -%}
++        {{- '{"name": ' + (tns | tojson) + ', "description": ' + ((nd[tns] if tns in nd else '') | tojson) + '}\n' -}}
++    {%- endfor -%}
++    {{- '// Function schemas' -}}
++    {%- for tool in tools -%}
++        {%- set fn = tool.function if tool.function is defined else tool -%}
++        {{- '\n{"name": ' + (fn.name | tojson) + ', "description": ' + (fn.description | tojson) + ', "parameters": ' + (fn.parameters | tojson) + '}' -}}
++    {%- endfor -%}
++    {{- '\n\nHere\'s an example of how to call a function in the tool set:\n' -}}
++    {{- '(If the tool namespace is not specified, invoke the function directly as `example_function_name` rather than `example_tool_name.example_function_name`)\n\n' -}}
++    {{- 'to=example_tool_name.example_function_name\n\n' -}}
++    {{- '<atem:function_calls>\n<atem:invoke name="example_tool_name.example_function_name">\n' -}}
++    {{- '<atem:parameter name="example_parameter_1">value_1</atem:parameter>\n' -}}
++    {{- '<atem:parameter name="example_parameter_2">This is the value for the second parameter\nthat can span\n"multiple" lines\n</atem:parameter>\n' -}}
++    {{- '</atem:invoke>\n</atem:function_calls>' -}}
++{%- endmacro -%}
++{%- macro render_reasoning() -%}
++    {%- set rs = reasoning_strength if reasoning_strength is defined and reasoning_strength else 'high' -%}
++    {%- if reasoning_effort is defined and reasoning_effort -%}
++        {%- set rs = reasoning_effort -%}
++    {%- endif -%}
++    {{- 'Reasoning strength: ' + rs + '.' -}}
++{%- endmacro -%}
++{%- macro render_response_format() -%}
++    {#- The engine enforces response_format by sampling; the model never sees it. State it so the
++        model writes the answer the grammar expects. -#}
++    {%- if response_format is defined and response_format -%}
++        {%- if response_format.type == 'json_schema' -%}
++            {{- '\n\nIn your final response to the user\'s latest message the output must adhere to the following json schema: ' + (response_format.json_schema.schema | tojson) -}}
++        {%- endif -%}
++    {%- endif -%}
++{%- endmacro -%}
++{%- macro render_system_meta(tools) -%}
++    {%- set rns = namespace(recipients=['"self"'], nslist=[]) -%}
++    {%- if tools -%}
++        {%- for tool in tools -%}
++            {%- set fn = tool.function if tool.function is defined else tool -%}
++            {%- set tns = fn.name.split('.')[0] -%}
++            {%- if tns not in rns.nslist -%}
++                {%- set rns.nslist = rns.nslist + [tns] -%}
++            {%- endif -%}
++        {%- endfor -%}
++        {%- for tns in rns.nslist -%}
++            {%- set rns.recipients = rns.recipients + ['"' + tns + '.*"'] -%}
++        {%- endfor -%}
++    {%- endif -%}
++    {%- set rns.recipients = rns.recipients + ['"user"'] -%}
++    {{- '# Valid recipients: ' + rns.recipients | join(', ') + '.' -}}
++{%- endmacro -%}
++{{- bos_token -}}
++{%- set ns = namespace(has_system=false) -%}
++{%- for m in messages -%}
++    {%- if m['role'] == 'system' -%}
++        {%- set ns.has_system = true -%}
++    {%- endif -%}
++{%- endfor -%}
++{%- if not ns.has_system -%}
++    {{- '<|start|>system<|message|>You are a helpful AI assistant.' -}}
++    {%- set kc = knowledge_cutoff if knowledge_cutoff is defined and knowledge_cutoff else '2026-01-04' -%}
++    {{- '\nKnowledge cutoff: ' + kc + '.' -}}
++    {%- if current_date is defined and current_date -%}
++        {{- '\nCurrent date: ' + current_date + '.' -}}
++    {%- endif -%}
++    {{- '\n\n' -}}
++    {{- render_reasoning() -}}
++    {{- render_response_format() -}}
++    {%- if tools -%}
++        {{- '\n\n' -}}
++        {{- render_tool_defs(tools) -}}
++    {%- endif -%}
++    {{- '\n\n' -}}
++    {{- render_system_meta(tools) -}}
++    {{- '<|eot|>' -}}
++{%- endif -%}
++{%- for message in messages -%}
++    {%- set role = message['role'] -%}
++    {%- set end_token = '<|eom|>' if (not loop.last and messages[loop.index0 + 1]['role'] == role) else '<|eot|>' -%}
++    {%- if role == 'system' -%}
++        {#- Callers sometimes write the directive into the system prompt themselves.
++            Normalise "Reasoning effort" to "Reasoning strength" (jinja has no
++            case-insensitive replace, hence the four realistic casings), then skip
++            the kwarg-driven line below if the prompt already carries one. -#}
++        {%- set sys_text = render_content(message['content'])
++              | replace('Reasoning effort', 'Reasoning strength')
++              | replace('Reasoning Effort', 'Reasoning Strength')
++              | replace('reasoning effort', 'reasoning strength')
++              | replace('REASONING EFFORT', 'REASONING STRENGTH') -%}
++        {{- '<|start|>system<|message|>' -}}
++        {{- sys_text -}}
++        {%- if 'reasoning strength' not in (sys_text | lower) -%}
++            {{- '\n\n' -}}
++            {{- render_reasoning() -}}
++        {%- endif -%}
++        {{- render_response_format() -}}
++        {%- if tools -%}
++            {{- '\n\n' -}}
++            {{- render_tool_defs(tools) -}}
++        {%- endif -%}
++        {{- '\n\n' -}}
++        {{- render_system_meta(tools) -}}
++        {{- '<|eot|>' -}}
++    {%- elif role == 'user' -%}
++        {{- '<|start|>user<|message|>' -}}
++        {{- render_content(message['content']) -}}
++        {{- '<|eot|>' -}}
++    {%- elif role == 'tool' -%}
++        {%- set tname = message.get('name') -%}
++        {%- if not tname -%}
++            {%- set tcid = message.get('tool_call_id') -%}
++            {%- set rns = namespace(name=tcid if tcid else '') -%}
++            {%- for m in messages -%}
++                {%- if m.get('tool_calls') -%}
++                    {%- for tc in m['tool_calls'] -%}
++                        {%- if tcid is not none and tc.id is defined and tc.id == tcid -%}
++                            {%- set rns.name = tc.function.name -%}
++                        {%- endif -%}
++                    {%- endfor -%}
++                {%- endif -%}
++            {%- endfor -%}
++            {%- set tname = rns.name -%}
++        {%- endif -%}
++        {{- '<|start|>tool ' + tname + '<|message|><tool_output name="' + tname + '">\n' -}}
++        {{- render_content(message['content']) -}}
++        {{- '\n</tool_output><|eot|>' -}}
++    {%- elif role == 'assistant' -%}
++        {%- if message.get('reasoning_content') -%}
++            {{- '<|start|>assistant to=self<|message|>' + message['reasoning_content'] + '<|eom|>' -}}
++        {%- endif -%}
++        {%- if message.get('tool_calls') -%}
++            {%- for tc in message['tool_calls'] -%}
++                {{- '<|start|>assistant to=' + tc.function.name + '<|message|>' -}}
++                {{- render_atem(tc) -}}
++                {%- if loop.last -%}
++                    {{- end_token -}}
++                {%- else -%}
++                    {{- '<|eom|>' -}}
++                {%- endif -%}
++            {%- endfor -%}
++        {%- else -%}
++            {%- set recipient = message.get('recipient') or 'user' -%}
++            {%- set end_turn = message.get('end_turn') -%}
++            {%- if end_turn is none -%}
++                {%- set end_turn = not (recipient and recipient != 'user') -%}
++            {%- endif -%}
++            {{- '<|start|>assistant' -}}
++            {%- if recipient -%}
++                {{- ' to=' + recipient -}}
++            {%- endif -%}
++            {{- '<|message|>' -}}
++            {{- render_content(message['content']) -}}
++            {{- ('<|eot|>' if end_turn else '<|eom|>') -}}
++        {%- endif -%}
++    {%- endif -%}
++{%- endfor -%}
++{%- if add_generation_prompt -%}
++    {{- '<|start|>assistant' -}}
++    {#- inek3 (r4-recipe): an optional per-request answer_route (chat_template_kwargs) opens the channel itself,
++        e.g. answer_route="user" renders " to=user<|message|>" so the model answers with no reasoning turn. Unset
++        (the default, and every request the general check sends) renders exactly as Halo's template. -#}
++    {%- if answer_route is defined and answer_route -%}
++        {{- ' to=' + answer_route + '<|message|>' -}}
++    {%- endif -%}
++{%- endif -%}
+diff -ruN a/inek3/ecg/predict.py b/inek3/ecg/predict.py
+--- a/inek3/ecg/predict.py	2026-12-09 03:55:44
++++ b/inek3/ecg/predict.py	2026-12-09 04:10:22
+@@ -35,6 +35,10 @@
+ MAX_ATTEMPTS = 5
+ RETRYABLE_STATUS = (408, 429)
+ TOP_LOGPROBS = 20  # vLLM's default --max-logprobs; fewer can drop the yes/no alternative on a confident token
++# Independent per-class probe (agent Q, research/deep/r3-ecg-quality.md "design (b)"): yes/no spellings, scored with
++# vLLM 0.32's logprob_token_ids. " yes"=19690 and " no"=916 are the trained tokens; the rest are a safety net.
++PROBE_YES_IDS = (19690, 8628, 15580, 17313)
++PROBE_NO_IDS = (916, 1537, 3318, 3775)
+ local_state = threading.local()
+ 
+ 
+@@ -130,6 +134,31 @@
+     return probs
+ 
+ 
++def probe_yes_prob(choice: dict) -> float | None:
++    """P(yes) from a one-token probe reply, renormalised over the yes/no spellings.
++
++    Same rule as glimmer_serving.yes_no_prob (research/deep/r2-serving/glimmer_serving.py:375-392): read the entry's
++    top_logprobs AND the sampled token itself, count each distinct token string once, skip alternatives without a
++    logprob. With logprob_token_ids vLLM 0.32 puts the sampled token in column 0 and returns every listed id
++    (v1/worker/gpu/sample/logprob.py::compute_topk_scores; chat_completion/serving.py:1323-1328, return_all), so both
++    are normally present; the union guards a reply where they are not. None if neither yes nor no is present."""
++    content = ((choice.get("logprobs") or {}).get("content")) or []
++    if not content:
++        return None
++    entry = content[0]
++    mass = {"yes": 0.0, "no": 0.0}
++    seen = set()
++    for alt in (entry.get("top_logprobs") or []) + [entry]:
++        if alt.get("logprob") is None or alt.get("token") is None or alt["token"] in seen:
++            continue
++        seen.add(alt["token"])
++        word = alt["token"].strip().lower()
++        if word in mass:
++            mass[word] += math.exp(alt["logprob"])
++    total = mass["yes"] + mass["no"]
++    return mass["yes"] / total if total > 0 else None
++
++
+ def _session() -> requests.Session:
+     if not hasattr(local_state, "session"):
+         local_state.session = requests.Session()
+@@ -168,6 +197,11 @@
+     ap.add_argument("--limit", type=int, default=0)
+     ap.add_argument("--workers", type=int, default=8)
+     ap.add_argument("--seed", type=int, default=0)
++    ap.add_argument("--answer-route", default="", choices=("", "user"),
++                    help="'user' asks the template to open the answer channel (to=user) itself: no reasoning turn")
++    ap.add_argument("--probe", action="store_true",
++                    help="instead of generating, score P(yes) for each statement with an independent one-token "
++                         "probe: assistant prefill '<NAME>:' (no trailing space), continue_final_message")
+     args = ap.parse_args()
+     logging.basicConfig(level=logging.INFO, format="%(message)s")
+     conditions = args.conditions.split(",")
+@@ -205,12 +239,46 @@
+             body["reasoning"] = {"effort": args.reasoning_effort}
+         else:
+             body["chat_template_kwargs"] = {"reasoning_effort": args.reasoning_effort}
++            if args.answer_route:
++                body["chat_template_kwargs"]["answer_route"] = args.answer_route
+         return _post(url, headers, body)
+ 
++    def probe(messages: list[dict]) -> dict:
++        """Nine one-token requests, one per statement; the image prefix is shared, so prefix caching applies."""
++        probs = {}
++        for name in STATEMENTS:
++            body = {
++                "model": args.model,
++                "messages": [*messages, {"role": "assistant", "content": f"{name}:"}],
++                "add_generation_prompt": False,
++                "continue_final_message": True,
++                "temperature": 0,
++                "max_tokens": 1,
++                "logprobs": True,
++                # vLLM 0.32 ignores top_logprobs when logprob_token_ids is set (protocol.py:760-766 passes
++                # logprobs=None to sampling) and returns all listed ids; 20 only matters on a server without the ids
++                # feature, where it still yields the top-20 alternatives.
++                "top_logprobs": TOP_LOGPROBS,
++                "logprob_token_ids": [*PROBE_YES_IDS, *PROBE_NO_IDS],
++                "chat_template_kwargs": {"reasoning_effort": args.reasoning_effort},
++            }
++            probs[name] = probe_yes_prob(_post(url, headers, body)["choices"][0])
++        return probs
++
+     def run(item: tuple[int, str]) -> None:
+         i, condition = item
+         row = rows[i]
+         messages = build_messages(row, condition, rows[shuffle[i]] if shuffle else None)
++        if args.probe:
++            probs = probe(messages)
++            out = {"ecg_id": row["ecg_id"], "variant": row["variant"], "condition": condition, "model": args.model,
++                   "mode": "probe", "content": "", "reasoning": None, "finish_reason": None,
++                   "statement_probs": probs, "statements": {n: (None if p is None else p >= 0.5)
++                                                            for n, p in probs.items()},
++                   "heart_rate": None, "boxed": None, "usage": None}
++            with write_lock, open(args.out, "a") as f:
++                f.write(json.dumps(out) + "\n")
++            return
+         if condition in SHARED_CONDITIONS:
+             key = hashlib.sha256(json.dumps(messages).encode()).hexdigest()
+             with write_lock:
+@@ -223,6 +291,15 @@
+             reply = ask(messages)
+         choice = reply["choices"][0]
+         content = choice["message"].get("content") or ""
++        if args.answer_route and condition == "image":
++            # The forced channel must leave no reasoning turn. A reasoning turn here means the server's template does
++            # not know answer_route (e.g. an image without the patched template): stop instead of silently scoring
++            # free generation under the forced-route label.
++            if choice["message"].get("reasoning_content") or choice["message"].get("reasoning"):
++                raise RuntimeError(f"--answer-route {args.answer_route} produced a reasoning turn on ECG {row['ecg_id']};"
++                                   " is the patched chat template loaded?")
++            if not content.lstrip().startswith("SR:"):
++                logger.warning("forced-route answer for ECG %s does not start with 'SR:': %r", row["ecg_id"], content[:60])
+         tokens = (choice.get("logprobs") or {}).get("content") or []
+         parsed = parse_answer(content)
+         out = {
+@@ -238,6 +315,8 @@
+             "heart_rate": parsed.heart_rate,
+             "boxed": None if parsed.boxed is None else sorted(parsed.boxed),
+             "usage": reply.get("usage"),
++            "mode": "route-" + args.answer_route if args.answer_route else "free",
++            "reasoning_effort": args.reasoning_effort,
+         }
+         if condition == "shuffled":
+             out["image_from_ecg_id"] = rows[shuffle[i]]["ecg_id"]
+diff -ruN a/inek3/modal/ecg_pipeline.py b/inek3/modal/ecg_pipeline.py
+--- a/inek3/modal/ecg_pipeline.py	2026-12-09 03:55:44
++++ b/inek3/modal/ecg_pipeline.py	2026-12-09 04:32:14
+@@ -27,10 +27,16 @@
+ logging.basicConfig(level=logging.INFO, format="%(message)s")
+ 
+ HALO_IMAGE = "public.ecr.aws/whitecircle/halo:blackwell-1.3.0"
+-VLLM_IMAGE = "public.ecr.aws/whitecircle/halo:vllm-0.32.0"
++# Pinned to the release tag (r4-win, measured 9 Dec): the floating "vllm-0.32.0" tag moved to the Halo 1.3.1 build
++# (sha256:6494286c...); the stored pilot/R/M predictions ran on the 1.3.0 build. Expected digest of this tag:
++# sha256:d52223b873a9e58f281591b1fb1f149d8fd5a75da2ed44ddb6cf18c729f930db (a tag@digest reference is untested on Modal).
++VLLM_IMAGE = "public.ecr.aws/whitecircle/halo:vllm-0.32.0-1.3.0"
+ GLIMMER = "meta-models/Muse-Glimmer-30B"
+ GLIMMER_REVISION = "1297fd7dfeac4598948a5d15886968435c81c2b7"
+ TEMPLATE = "jinja-templates/muse-glimmer/muse-glimmer-reasoning-effort.jinja"
++# ECG serving template: Halo's plus the optional answer_route kwarg; byte-identical render when the kwarg is unset.
++# serve_image ships inek3/ to /repo/inek3, so it is in the container without another add_local_file.
++ECG_ROUTE_TEMPLATE = "inek3/ecg/muse-glimmer-ecg-route.jinja"
+ SERVER_START_TIMEOUT_S = 900
+ # Inside the container Modal imports this file from /root, where parents[2] does not exist.
+ REPO_ROOT = Path(__file__).resolve().parents[2] if modal.is_local() else Path("/repo")
+@@ -179,7 +185,8 @@
+     source = ["--revision", GLIMMER_REVISION] if not model_path else []
+     cmd = [
+         "vllm", "serve", model_path or GLIMMER, *source, "--served-model-name", model,
+-        "--chat-template", f"/repo/{TEMPLATE}", "--max-model-len", "8192", "--limit-mm-per-prompt", '{"image": 1}',
++        # ECG serving template (Halo's + optional answer_route); identical render when the kwarg is unset.
++        "--chat-template", f"/repo/{ECG_ROUTE_TEMPLATE}", "--max-model-len", "8192", "--limit-mm-per-prompt", '{"image": 1}',
+         # Without both parsers the " to=user" recipient header and any reasoning leak into the answer text.
+         "--reasoning-parser", "muse_glimmer", "--tool-call-parser", "muse_glimmer", "--port", "8000",
+     ]
+@@ -198,5 +205,84 @@
+             )
+     finally:
+         volume.commit()  # keep every answer written so far; predict resumes from them
++        server.terminate()
++        server.wait(timeout=120)
++
++
++def _smoke_check(path: str, mode: str) -> None:
++    """Fail fast on the first rows of a pass, before the long passes spend GPU time. ``mode``: route or probe."""
++    import json
++
++    rows = [json.loads(x) for x in Path(path).read_text().splitlines() if x.strip()]
++    if not rows:
++        raise RuntimeError(f"smoke {mode}: no rows written to {path}")
++    for r in rows:
++        probs = r.get("statement_probs") or {}
++        missing = [k for k, v in probs.items() if v is None]
++        if mode == "route":
++            if r.get("reasoning") or not (r.get("content") or "").lstrip().startswith("SR:"):
++                raise RuntimeError(f"smoke route: ECG {r['ecg_id']} reasoning={bool(r.get('reasoning'))} "
++                                   f"content={(r.get('content') or '')[:60]!r}; the forced channel is not applied")
++            if missing or (r.get("usage") or {}).get("completion_tokens", 0) > 120:
++                raise RuntimeError(f"smoke route: ECG {r['ecg_id']} P(yes) missing for {missing} or answer too long "
++                                   f"({(r.get('usage') or {}).get('completion_tokens')} tokens)")
++        elif missing or len(probs) != 9:
++            raise RuntimeError(f"smoke probe: ECG {r['ecg_id']} P(yes) missing for {missing or 'all'}; probe reply "
++                               "shape is not what predict.probe_yes_prob reads")
++    print(f"[smoke] {mode} ok on {len(rows)} rows: {path}", flush=True)
++
++
++@app.function(image=serve_image, gpu="B200", volumes={str(MOUNT): volume}, timeout=3 * 3600)
++def predict_lora(rows: str, out_dir: str, loras: str, passes: str, smoke_model: str = "M") -> None:
++    """One base server with LoRA adapters attached (no merged 60 GB copies), several predict passes on it.
++
++    ``loras``: comma list NAME=ADAPTER_DIR (served as model NAME; the base model is served as ``base``).
++    ``passes``: ``;``-separated ``OUT_NAME|MODEL|PREDICT FLAGS``; each pass writes ``<out_dir>/<OUT_NAME>.jsonl``
++    (a separate file per pass, so a pass is never skipped as "already done" by another pass's rows).
++    Before the passes, a 3-row smoke (forced route and probe on ``smoke_model``, and probe on base) must pass
++    ``_smoke_check``; otherwise the run stops within minutes of the server start. Empty ``smoke_model`` skips it.
++    """
++    modules = [kv for kv in loras.split(",") if kv.strip()]
++    cmd = [
++        "vllm", "serve", GLIMMER, "--revision", GLIMMER_REVISION, "--served-model-name", "base",
++        "--chat-template", f"/repo/{ECG_ROUTE_TEMPLATE}", "--max-model-len", "8192",
++        "--limit-mm-per-prompt", '{"image": 1}',
++        "--reasoning-parser", "muse_glimmer", "--tool-call-parser", "muse_glimmer", "--port", "8000",
++        "--enable-lora", "--max-loras", str(max(1, len(modules))), "--max-lora-rank", "64",
++        "--lora-modules", *modules,
++    ]
++    Path(out_dir).mkdir(parents=True, exist_ok=True)
++    server = subprocess.Popen(cmd)
++    try:
++        _wait_for_server(server)
++        smoke = [] if not smoke_model else [
++            ("smoke-route", smoke_model, "--variant clean --limit 3 --answer-route user", "route"),
++            ("smoke-probe", smoke_model, "--variant clean --limit 3 --probe", "probe"),
++            ("smoke-probe-base", "base", "--variant clean --limit 3 --probe", "probe"),
++        ]
++        for out_name, model, flags, mode in smoke:
++            path = f"{out_dir}/{out_name}.jsonl"
++            Path(path).unlink(missing_ok=True)
++            subprocess.run(
++                ["python", "-m", "inek3.ecg.predict", "--rows", rows, "--out", path, "--base-url",
++                 "http://localhost:8000/v1", "--model", model, "--workers", "3", *shlex.split(flags)],
++                cwd="/repo", check=True,
++            )
++            _smoke_check(path, mode)
++        for spec in passes.split(";"):
++            if not spec.strip():
++                continue
++            out_name, model, flags = (part.strip() for part in spec.split("|", 2))
++            subprocess.run(
++                [
++                    "python", "-m", "inek3.ecg.predict", "--rows", rows, "--out", f"{out_dir}/{out_name}.jsonl",
++                    "--base-url", "http://localhost:8000/v1", "--model", model, "--workers", "32", *shlex.split(flags),
++                ],
++                cwd="/repo",
++                check=True,
++            )
++            volume.commit()
++    finally:
++        volume.commit()
+         server.terminate()
+         server.wait(timeout=120)

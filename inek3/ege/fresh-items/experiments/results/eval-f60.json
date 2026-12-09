@@ -1,0 +1,559 @@
+{
+  "rows": "out/fresh-60/items.jsonl",
+  "variant": "clean",
+  "n_ecgs": 60,
+  "conditions": {
+    "image": {
+      "model": {
+        "n": 60,
+        "complete_rate": 0.9166666666666666,
+        "superclass": {
+          "macro_auroc": {
+            "estimate": 0.8359763903354327,
+            "low": 0.7673581385136921,
+            "high": 0.8974568043826828,
+            "n_boot_valid": 2000
+          },
+          "macro_f1": 0.6037912087912087,
+          "per_class": {
+            "NORM": {
+              "auroc": 0.74,
+              "prevalence": 0.5,
+              "sensitivity": 0.6333333333333333,
+              "specificity": 0.7333333333333333,
+              "ppv": 0.7037037037037037,
+              "npv": 0.6666666666666666,
+              "f1": 0.6666666666666666
+            },
+            "MI": {
+              "auroc": 0.8039772727272727,
+              "prevalence": 0.26666666666666666,
+              "sensitivity": 0.6875,
+              "specificity": 0.8181818181818182,
+              "ppv": 0.5789473684210527,
+              "npv": 0.8780487804878049,
+              "f1": 0.6285714285714286
+            },
+            "STTC": {
+              "auroc": 0.8993453355155483,
+              "prevalence": 0.21666666666666667,
+              "sensitivity": 0.8461538461538461,
+              "specificity": 0.8723404255319149,
+              "ppv": 0.6470588235294118,
+              "npv": 0.9534883720930233,
+              "f1": 0.7333333333333333
+            },
+            "CD": {
+              "auroc": 0.8420138888888888,
+              "prevalence": 0.2,
+              "sensitivity": 0.6666666666666666,
+              "specificity": 0.875,
+              "ppv": 0.5714285714285714,
+              "npv": 0.9130434782608695,
+              "f1": 0.6153846153846154
+            },
+            "HYP": {
+              "auroc": 0.8945454545454545,
+              "prevalence": 0.08333333333333333,
+              "sensitivity": 0.6,
+              "specificity": 0.8545454545454545,
+              "ppv": 0.2727272727272727,
+              "npv": 0.9591836734693877,
+              "f1": 0.375
+            }
+          },
+          "jaccard": 0.47222222222222215,
+          "exact_set": 0.25,
+          "lines_vs_box_disagree": 0.0
+        },
+        "rhythm": {
+          "macro_auroc": {
+            "estimate": 0.9286029035772249,
+            "low": 0.8606224991214996,
+            "high": 0.968939439754771,
+            "n_boot_valid": 2000
+          },
+          "macro_f1": 0.3957648776925885,
+          "per_class": {
+            "SR": {
+              "auroc": 0.8617021276595744,
+              "prevalence": 0.7833333333333333,
+              "sensitivity": 0.7021276595744681,
+              "specificity": 0.7692307692307693,
+              "ppv": 0.9166666666666666,
+              "npv": 0.4166666666666667,
+              "f1": 0.7951807228915663
+            },
+            "AFIB": {
+              "auroc": 0.9327272727272727,
+              "prevalence": 0.08333333333333333,
+              "sensitivity": 1.0,
+              "specificity": 0.7818181818181819,
+              "ppv": 0.29411764705882354,
+              "npv": 1.0,
+              "f1": 0.45454545454545453
+            },
+            "STACH": {
+              "auroc": 0.9913793103448276,
+              "prevalence": 0.03333333333333333,
+              "sensitivity": 1.0,
+              "specificity": 0.8620689655172413,
+              "ppv": 0.2,
+              "npv": 1.0,
+              "f1": 0.3333333333333333
+            },
+            "SBRAD": {
+              "auroc": NaN,
+              "prevalence": 0.0,
+              "sensitivity": NaN,
+              "specificity": 0.8666666666666667,
+              "ppv": 0.0,
+              "npv": 1.0,
+              "f1": 0.0
+            }
+          }
+        },
+        "gate": {
+          "superclass_acc": 0.22916666666666666,
+          "n_superclass": 48,
+          "rhythm_acc": 0.8333333333333334,
+          "n_rhythm": 54
+        }
+      },
+      "vs_base": {
+        "superclass": {
+          "estimate_a": 0.5586492037808527,
+          "estimate_b": 0.8359763903354327,
+          "diff": 0.27732718655458,
+          "diff_low": 0.17634219804875326,
+          "diff_high": 0.37634521936584936,
+          "p_two_sided": 0.0,
+          "n_boot_valid": 2000
+        },
+        "rhythm": {
+          "estimate_a": 0.319072113995078,
+          "estimate_b": 0.9286029035772249,
+          "diff": 0.6095307895821469,
+          "diff_low": 0.4326770014841765,
+          "diff_high": 0.7418523997096838,
+          "p_two_sided": 0.0,
+          "n_boot_valid": 2000
+        }
+      }
+    },
+    "text_only": {
+      "model": {
+        "n": 60,
+        "complete_rate": 0.8833333333333333,
+        "superclass": {
+          "macro_auroc": {
+            "estimate": 0.5749744643654218,
+            "low": 0.4971630360091146,
+            "high": 0.6468597398043778,
+            "n_boot_valid": 2000
+          },
+          "macro_f1": 0.13493975903614458,
+          "per_class": {
+            "NORM": {
+              "auroc": 0.57,
+              "prevalence": 0.5,
+              "sensitivity": 0.9333333333333333,
+              "specificity": 0.16666666666666666,
+              "ppv": 0.5283018867924528,
+              "npv": 0.7142857142857143,
+              "f1": 0.6746987951807228
+            },
+            "MI": {
+              "auroc": 0.5660511363636364,
+              "prevalence": 0.26666666666666666,
+              "sensitivity": 0.0,
+              "specificity": 1.0,
+              "ppv": NaN,
+              "npv": 0.7333333333333333,
+              "f1": 0.0
+            },
+            "STTC": {
+              "auroc": 0.48527004909983634,
+              "prevalence": 0.21666666666666667,
+              "sensitivity": 0.0,
+              "specificity": 1.0,
+              "ppv": NaN,
+              "npv": 0.7833333333333333,
+              "f1": 0.0
+            },
+            "CD": {
+              "auroc": 0.6171875,
+              "prevalence": 0.2,
+              "sensitivity": 0.0,
+              "specificity": 1.0,
+              "ppv": NaN,
+              "npv": 0.8,
+              "f1": 0.0
+            },
+            "HYP": {
+              "auroc": 0.6363636363636364,
+              "prevalence": 0.08333333333333333,
+              "sensitivity": 0.0,
+              "specificity": 1.0,
+              "ppv": NaN,
+              "npv": 0.9166666666666666,
+              "f1": 0.0
+            }
+          },
+          "jaccard": 0.4666666666666667,
+          "exact_set": 0.4666666666666667,
+          "lines_vs_box_disagree": 0.0
+        },
+        "rhythm": {
+          "macro_auroc": {
+            "estimate": 0.44080042481363096,
+            "low": 0.31362936583323225,
+            "high": 0.5509607286479957,
+            "n_boot_valid": 2000
+          },
+          "macro_f1": 0.2733333333333333,
+          "per_class": {
+            "SR": {
+              "auroc": 0.4656301145662848,
+              "prevalence": 0.7833333333333333,
+              "sensitivity": 0.8723404255319149,
+              "specificity": 0.07692307692307693,
+              "ppv": 0.7735849056603774,
+              "npv": 0.14285714285714285,
+              "f1": 0.82
+            },
+            "AFIB": {
+              "auroc": 0.33090909090909093,
+              "prevalence": 0.08333333333333333,
+              "sensitivity": 0.0,
+              "specificity": 1.0,
+              "ppv": NaN,
+              "npv": 0.9166666666666666,
+              "f1": 0.0
+            },
+            "STACH": {
+              "auroc": 0.5258620689655172,
+              "prevalence": 0.03333333333333333,
+              "sensitivity": 0.0,
+              "specificity": 1.0,
+              "ppv": NaN,
+              "npv": 0.9666666666666667,
+              "f1": 0.0
+            },
+            "SBRAD": {
+              "auroc": NaN,
+              "prevalence": 0.0,
+              "sensitivity": NaN,
+              "specificity": 1.0,
+              "ppv": NaN,
+              "npv": 1.0,
+              "f1": NaN
+            }
+          }
+        },
+        "gate": {
+          "superclass_acc": 0.5833333333333334,
+          "n_superclass": 48,
+          "rhythm_acc": 0.7777777777777778,
+          "n_rhythm": 54
+        }
+      },
+      "vs_base": {
+        "superclass": {
+          "estimate_a": 0.5,
+          "estimate_b": 0.5749744643654218,
+          "diff": 0.07497446436542177,
+          "diff_low": -0.002836963990885378,
+          "diff_high": 0.1468597398043779,
+          "p_two_sided": 0.062,
+          "n_boot_valid": 2000
+        },
+        "rhythm": {
+          "estimate_a": 0.5,
+          "estimate_b": 0.44080042481363096,
+          "diff": -0.059199575186369036,
+          "diff_low": -0.18637063416676775,
+          "diff_high": 0.05096072864799569,
+          "p_two_sided": 0.308,
+          "n_boot_valid": 2000
+        }
+      }
+    },
+    "blank": {
+      "model": {
+        "n": 60,
+        "complete_rate": 0.9,
+        "superclass": {
+          "macro_auroc": {
+            "estimate": 0.584697535915621,
+            "low": 0.5205988743431907,
+            "high": 0.6528753395804668,
+            "n_boot_valid": 2000
+          },
+          "macro_f1": 0.1380952380952381,
+          "per_class": {
+            "NORM": {
+              "auroc": 0.6044444444444445,
+              "prevalence": 0.5,
+              "sensitivity": 0.9666666666666667,
+              "specificity": 0.16666666666666666,
+              "ppv": 0.5370370370370371,
+              "npv": 0.8333333333333334,
+              "f1": 0.6904761904761905
+            },
+            "MI": {
+              "auroc": 0.6427556818181818,
+              "prevalence": 0.26666666666666666,
+              "sensitivity": 0.0,
+              "specificity": 1.0,
+              "ppv": NaN,
+              "npv": 0.7333333333333333,
+              "f1": 0.0
+            },
+            "STTC": {
+              "auroc": 0.5294599018003273,
+              "prevalence": 0.21666666666666667,
+              "sensitivity": 0.0,
+              "specificity": 1.0,
+              "ppv": NaN,
+              "npv": 0.7833333333333333,
+              "f1": 0.0
+            },
+            "CD": {
+              "auroc": 0.5286458333333334,
+              "prevalence": 0.2,
+              "sensitivity": 0.0,
+              "specificity": 1.0,
+              "ppv": NaN,
+              "npv": 0.8,
+              "f1": 0.0
+            },
+            "HYP": {
+              "auroc": 0.6181818181818182,
+              "prevalence": 0.08333333333333333,
+              "sensitivity": 0.0,
+              "specificity": 1.0,
+              "ppv": NaN,
+              "npv": 0.9166666666666666,
+              "f1": 0.0
+            }
+          },
+          "jaccard": 0.48333333333333334,
+          "exact_set": 0.48333333333333334,
+          "lines_vs_box_disagree": 0.0
+        },
+        "rhythm": {
+          "macro_auroc": {
+            "estimate": 0.45569203235013944,
+            "low": 0.2936555819097227,
+            "high": 0.6266336615351089,
+            "n_boot_valid": 2000
+          },
+          "macro_f1": 0.2838283828382838,
+          "per_class": {
+            "SR": {
+              "auroc": 0.5564648117839607,
+              "prevalence": 0.7833333333333333,
+              "sensitivity": 0.9148936170212766,
+              "specificity": 0.15384615384615385,
+              "ppv": 0.7962962962962963,
+              "npv": 0.3333333333333333,
+              "f1": 0.8514851485148515
+            },
+            "AFIB": {
+              "auroc": 0.5218181818181818,
+              "prevalence": 0.08333333333333333,
+              "sensitivity": 0.0,
+              "specificity": 1.0,
+              "ppv": NaN,
+              "npv": 0.9166666666666666,
+              "f1": 0.0
+            },
+            "STACH": {
+              "auroc": 0.28879310344827586,
+              "prevalence": 0.03333333333333333,
+              "sensitivity": 0.0,
+              "specificity": 1.0,
+              "ppv": NaN,
+              "npv": 0.9666666666666667,
+              "f1": 0.0
+            },
+            "SBRAD": {
+              "auroc": NaN,
+              "prevalence": 0.0,
+              "sensitivity": NaN,
+              "specificity": 1.0,
+              "ppv": NaN,
+              "npv": 1.0,
+              "f1": NaN
+            }
+          }
+        },
+        "gate": {
+          "superclass_acc": 0.6041666666666666,
+          "n_superclass": 48,
+          "rhythm_acc": 0.8148148148148148,
+          "n_rhythm": 54
+        }
+      },
+      "vs_base": {
+        "superclass": {
+          "estimate_a": 0.5,
+          "estimate_b": 0.584697535915621,
+          "diff": 0.08469753591562101,
+          "diff_low": 0.020598874343190694,
+          "diff_high": 0.1528753395804669,
+          "p_two_sided": 0.007,
+          "n_boot_valid": 2000
+        },
+        "rhythm": {
+          "estimate_a": 0.5,
+          "estimate_b": 0.45569203235013944,
+          "diff": -0.04430796764986056,
+          "diff_low": -0.20634441809027732,
+          "diff_high": 0.12663366153510885,
+          "p_two_sided": 0.645,
+          "n_boot_valid": 2000
+        }
+      }
+    },
+    "shuffled": {
+      "model": {
+        "n": 60,
+        "complete_rate": 0.9,
+        "superclass": {
+          "macro_auroc": {
+            "estimate": 0.5573209509166956,
+            "low": 0.47480804470549154,
+            "high": 0.6383987802375208,
+            "n_boot_valid": 2000
+          },
+          "macro_f1": 0.285505757858699,
+          "per_class": {
+            "NORM": {
+              "auroc": 0.4677777777777778,
+              "prevalence": 0.5,
+              "sensitivity": 0.43333333333333335,
+              "specificity": 0.5666666666666667,
+              "ppv": 0.5,
+              "npv": 0.5,
+              "f1": 0.4642857142857143
+            },
+            "MI": {
+              "auroc": 0.4375,
+              "prevalence": 0.26666666666666666,
+              "sensitivity": 0.1875,
+              "specificity": 0.6590909090909091,
+              "ppv": 0.16666666666666666,
+              "npv": 0.6904761904761905,
+              "f1": 0.17647058823529413
+            },
+            "STTC": {
+              "auroc": 0.6039279869067103,
+              "prevalence": 0.21666666666666667,
+              "sensitivity": 0.3076923076923077,
+              "specificity": 0.7872340425531915,
+              "ppv": 0.2857142857142857,
+              "npv": 0.8043478260869565,
+              "f1": 0.2962962962962963
+            },
+            "CD": {
+              "auroc": 0.6319444444444444,
+              "prevalence": 0.2,
+              "sensitivity": 0.4166666666666667,
+              "specificity": 0.7708333333333334,
+              "ppv": 0.3125,
+              "npv": 0.8409090909090909,
+              "f1": 0.35714285714285715
+            },
+            "HYP": {
+              "auroc": 0.6454545454545455,
+              "prevalence": 0.08333333333333333,
+              "sensitivity": 0.2,
+              "specificity": 0.8363636363636363,
+              "ppv": 0.1,
+              "npv": 0.92,
+              "f1": 0.13333333333333333
+            }
+          },
+          "jaccard": 0.23888888888888887,
+          "exact_set": 0.11666666666666667,
+          "lines_vs_box_disagree": 0.0
+        },
+        "rhythm": {
+          "macro_auroc": {
+            "estimate": 0.5613298513665351,
+            "low": 0.4211236533665422,
+            "high": 0.6841651175046163,
+            "n_boot_valid": 2000
+          },
+          "macro_f1": 0.16666666666666666,
+          "per_class": {
+            "SR": {
+              "auroc": 0.49427168576104746,
+              "prevalence": 0.7833333333333333,
+              "sensitivity": 0.5957446808510638,
+              "specificity": 0.3076923076923077,
+              "ppv": 0.7567567567567568,
+              "npv": 0.17391304347826086,
+              "f1": 0.6666666666666666
+            },
+            "AFIB": {
+              "auroc": 0.5345454545454545,
+              "prevalence": 0.08333333333333333,
+              "sensitivity": 0.0,
+              "specificity": 0.7090909090909091,
+              "ppv": 0.0,
+              "npv": 0.8863636363636364,
+              "f1": 0.0
+            },
+            "STACH": {
+              "auroc": 0.6551724137931034,
+              "prevalence": 0.03333333333333333,
+              "sensitivity": 0.0,
+              "specificity": 0.8275862068965517,
+              "ppv": 0.0,
+              "npv": 0.96,
+              "f1": 0.0
+            },
+            "SBRAD": {
+              "auroc": NaN,
+              "prevalence": 0.0,
+              "sensitivity": NaN,
+              "specificity": 0.8666666666666667,
+              "ppv": 0.0,
+              "npv": 1.0,
+              "f1": 0.0
+            }
+          }
+        },
+        "gate": {
+          "superclass_acc": 0.14583333333333334,
+          "n_superclass": 48,
+          "rhythm_acc": 0.5925925925925926,
+          "n_rhythm": 54
+        }
+      },
+      "vs_base": {
+        "superclass": {
+          "estimate_a": 0.5206451978872192,
+          "estimate_b": 0.5573209509166956,
+          "diff": 0.036675753029476454,
+          "diff_low": -0.08682946679736347,
+          "diff_high": 0.16447998889598298,
+          "p_two_sided": 0.551,
+          "n_boot_valid": 2000
+        },
+        "rhythm": {
+          "estimate_a": 0.49803578422067046,
+          "estimate_b": 0.5613298513665351,
+          "diff": 0.06329406714586466,
+          "diff_low": -0.14323979008412974,
+          "diff_high": 0.2735355885847955,
+          "p_two_sided": 0.527,
+          "n_boot_valid": 2000
+        }
+      }
+    }
+  }
+}

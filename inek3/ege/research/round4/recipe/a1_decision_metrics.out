@@ -1,0 +1,62 @@
+
+===== fold 9, clean, n=500
+-- inline P(yes) saturation: share of known P(yes) in (0.02, 0.98); share of P missing
+  base  mid=0.003 missing=0.000 | SR=0.004 AFIB=0.000 STACH=0.000 SBRAD=0.000 NORM=0.000 MI=0.000 STTC=0.008 CD=0.002 HYP=0.016
+  pilot mid=0.520 missing=0.000 | SR=1.000 AFIB=0.100 STACH=0.030 SBRAD=0.018 NORM=0.910 MI=0.540 STTC=0.540 CD=1.000 HYP=0.540
+  R     mid=0.495 missing=0.000 | SR=1.000 AFIB=0.104 STACH=0.050 SBRAD=0.002 NORM=0.852 MI=0.488 STTC=0.488 CD=0.988 HYP=0.484
+  M     mid=0.028 missing=0.000 | SR=0.090 AFIB=0.010 STACH=0.022 SBRAD=0.002 NORM=0.052 MI=0.012 STTC=0.016 CD=0.042 HYP=0.002
+-- per class decision: sens / spec / balanced acc (prevalence n_pos)
+  base  SR:0.81/0.25/0.53 AFIB:0.27/0.81/0.54 STACH:0.06/1.00/0.53 SBRAD:0.76/0.76/0.76 NORM:0.06/0.97/0.52 MI:0.10/0.93/0.51 STTC:0.80/0.11/0.46 CD:0.16/0.93/0.54 HYP:0.88/0.42/0.65
+  pilot SR:0.95/0.30/0.62 AFIB:0.23/0.94/0.59 STACH:0.11/0.99/0.55 SBRAD:0.00/1.00/0.50 NORM:0.82/0.82/0.82 MI:0.46/0.88/0.67 STTC:0.44/0.84/0.64 CD:0.30/0.89/0.60 HYP:0.00/1.00/0.50
+  R     SR:0.95/0.30/0.62 AFIB:0.23/0.96/0.60 STACH:0.44/0.97/0.71 SBRAD:0.00/1.00/0.50 NORM:0.86/0.76/0.81 MI:0.43/0.96/0.69 STTC:0.50/0.89/0.69 CD:0.45/0.92/0.68 HYP:0.14/0.99/0.57
+  M     SR:0.93/0.34/0.64 AFIB:0.07/0.99/0.53 STACH:0.89/0.92/0.90 SBRAD:0.00/1.00/0.50 NORM:0.97/0.49/0.73 MI:0.60/0.87/0.73 STTC:0.09/0.99/0.54 CD:0.19/0.96/0.57 HYP:0.05/1.00/0.52
+  n_pos: SR=395 AFIB=30 STACH=18 SBRAD=17 NORM=222 MI=122 STTC=127 CD=110 HYP=64
+-- headline decision metrics
+  base  jaccard=0.194 sup_bal=0.537 rhy_bal=0.589 hr_mae=15.098
+  pilot jaccard=0.546 sup_bal=0.645 rhy_bal=0.565 hr_mae=4.042
+  R     jaccard=0.606 sup_bal=0.688 rhy_bal=0.606 hr_mae=3.564
+  M     jaccard=0.534 sup_bal=0.619 rhy_bal=0.642 hr_mae=4.922
+-- paired patient bootstrap (b - a), 95% CI, n_boot=2000
+  M-R jaccard  -0.072 [-0.111, -0.035]
+  M-R sup_bal  -0.069 [-0.091, -0.048]
+  M-R rhy_bal  +0.036 [-0.010, +0.082]
+  M-R hr_mae   +1.358 [+0.986, +1.727]
+  R-pilot jaccard  +0.060 [+0.027, +0.095]
+  R-pilot sup_bal  +0.043 [+0.020, +0.066]
+  R-pilot rhy_bal  +0.040 [-0.001, +0.080]
+  R-pilot hr_mae   -0.478 [-0.782, -0.154]
+  M-pilot jaccard  -0.012 [-0.051, +0.027]
+  M-pilot sup_bal  -0.026 [-0.049, -0.003]
+  M-pilot rhy_bal  +0.077 [+0.032, +0.114]
+  M-pilot hr_mae   +0.880 [+0.502, +1.230]
+
+===== fold 9, photo, n=500
+-- inline P(yes) saturation: share of known P(yes) in (0.02, 0.98); share of P missing
+  base  mid=0.005 missing=0.000 | SR=0.006 AFIB=0.000 STACH=0.000 SBRAD=0.002 NORM=0.000 MI=0.004 STTC=0.006 CD=0.000 HYP=0.028
+  pilot mid=0.513 missing=0.000 | SR=1.000 AFIB=0.108 STACH=0.046 SBRAD=0.018 NORM=0.924 MI=0.508 STTC=0.508 CD=1.000 HYP=0.508
+  R     mid=0.493 missing=0.000 | SR=1.000 AFIB=0.106 STACH=0.030 SBRAD=0.002 NORM=0.862 MI=0.480 STTC=0.480 CD=0.996 HYP=0.480
+  M     mid=0.034 missing=0.000 | SR=0.094 AFIB=0.020 STACH=0.032 SBRAD=0.000 NORM=0.046 MI=0.024 STTC=0.022 CD=0.058 HYP=0.010
+-- per class decision: sens / spec / balanced acc (prevalence n_pos)
+  base  SR:0.84/0.23/0.53 AFIB:0.10/0.83/0.46 STACH:0.00/1.00/0.50 SBRAD:0.53/0.83/0.68 NORM:0.13/0.94/0.53 MI:0.16/0.90/0.53 STTC:0.80/0.12/0.46 CD:0.08/0.95/0.52 HYP:0.69/0.56/0.62
+  pilot SR:0.94/0.30/0.62 AFIB:0.17/0.94/0.56 STACH:0.22/0.98/0.60 SBRAD:0.00/1.00/0.50 NORM:0.84/0.79/0.82 MI:0.45/0.89/0.67 STTC:0.51/0.83/0.67 CD:0.17/0.94/0.56 HYP:0.00/1.00/0.50
+  R     SR:0.94/0.28/0.61 AFIB:0.17/0.93/0.55 STACH:0.39/0.98/0.69 SBRAD:0.00/1.00/0.50 NORM:0.86/0.75/0.81 MI:0.48/0.90/0.69 STTC:0.50/0.84/0.67 CD:0.22/0.97/0.59 HYP:0.14/1.00/0.57
+  M     SR:0.93/0.32/0.63 AFIB:0.03/0.97/0.50 STACH:0.83/0.93/0.88 SBRAD:0.00/1.00/0.50 NORM:0.95/0.49/0.72 MI:0.65/0.87/0.76 STTC:0.06/0.98/0.52 CD:0.13/0.96/0.54 HYP:0.08/1.00/0.54
+  n_pos: SR=395 AFIB=30 STACH=18 SBRAD=17 NORM=222 MI=122 STTC=127 CD=110 HYP=64
+-- headline decision metrics
+  base  jaccard=0.220 sup_bal=0.531 rhy_bal=0.544 hr_mae=12.382
+  pilot jaccard=0.549 sup_bal=0.643 rhy_bal=0.569 hr_mae=4.612
+  R     jaccard=0.579 sup_bal=0.667 rhy_bal=0.586 hr_mae=3.954
+  M     jaccard=0.526 sup_bal=0.615 rhy_bal=0.627 hr_mae=5.146
+-- paired patient bootstrap (b - a), 95% CI, n_boot=2000
+  M-R jaccard  -0.053 [-0.088, -0.020]
+  M-R sup_bal  -0.052 [-0.072, -0.032]
+  M-R rhy_bal  +0.042 [+0.005, +0.079]
+  M-R hr_mae   +1.192 [+0.859, +1.532]
+  R-pilot jaccard  +0.030 [+0.001, +0.060]
+  R-pilot sup_bal  +0.024 [+0.004, +0.045]
+  R-pilot rhy_bal  +0.017 [-0.036, +0.068]
+  R-pilot hr_mae   -0.658 [-0.990, -0.316]
+  M-pilot jaccard  -0.023 [-0.059, +0.012]
+  M-pilot sup_bal  -0.027 [-0.047, -0.007]
+  M-pilot rhy_bal  +0.058 [+0.010, +0.099]
+  M-pilot hr_mae   +0.534 [+0.150, +0.907]

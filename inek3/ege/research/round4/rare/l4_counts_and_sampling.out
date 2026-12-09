@@ -1,0 +1,40 @@
+== counts: PTB-XL as is vs rate-consistent (patched relabel_rhythms) ==
+  folds 1-8 PTB-XL                   n= 17084 SR=13392 AFIB=1160 STACH=653 SBRAD=508 NORM=7596 MI=4379 STTC=4186 CD=3907 HYP=2119 none=1371
+  folds 1-8 rate-consistent          n= 16439 SR=11812 AFIB=1160 STACH=677 SBRAD=2618 NORM=7393 MI=4163 STTC=3979 CD=3697 HYP=2032 none=172
+    changed: {((), ('SR',)): 504, (('SR',), ('SBRAD',)): 2014, ((), ('SBRAD',)): 108, (('SR',), ('STACH',)): 33, ((), ('STACH',)): 1}
+    dropped 645: {'no rhythm statement': 586, 'SR contradicts rate': 37, 'STACH contradicts rate': 10, 'SBRAD contradicts rate': 12}
+  fold 9 PTB-XL                      n=  2146 SR=1669 AFIB=147 STACH=83 SBRAD=64 NORM=955 MI=540 STTC=528 CD=495 HYP=268 none=183
+  fold 9 rate-consistent             n=  2056 SR=1479 AFIB=147 STACH=92 SBRAD=314 NORM=940 MI=502 STTC=500 CD=461 HYP=250 none=24
+    changed: {(('SR',), ('SBRAD',)): 242, ((), ('SR',)): 66, (('SR',), ('STACH',)): 12, ((), ('SBRAD',)): 11}
+    dropped 90: {'no rhythm statement': 82, 'SBRAD contradicts rate': 3, 'STACH contradicts rate': 3, 'SR contradicts rate': 2}
+  fold 10 PTB-XL                     n=  2158 SR=1673 AFIB=144 STACH=82 SBRAD=63 NORM=963 MI=550 STTC=521 CD=496 HYP=262 none=196
+  fold 10 rate-consistent            n=  2049 SR=1470 AFIB=144 STACH=86 SBRAD=329 NORM=927 MI=515 STTC=489 CD=465 HYP=243 none=20
+    changed: {(('SR',), ('SBRAD',)): 257, ((), ('SR',)): 65, ((), ('SBRAD',)): 11, (('SR',), ('STACH',)): 7}
+    dropped 109: {'no rhythm statement': 100, 'SR contradicts rate': 4, 'STACH contradicts rate': 3, 'SBRAD contradicts rate': 2}
+
+== invariant on every kept row (rate = round(12SL HR)) ==
+  rows breaking SBRAD=>rate<60, STACH=>rate>100, SR=>60..100: 0
+  folds 1-8: same check on PTB-XL labels: 2106 rows break it
+  fold 9: same check on PTB-XL labels: 262 rows break it
+  fold 10: same check on PTB-XL labels: 273 rows break it
+
+== tails, folds 1-8 rate-consistent ==
+  12SL HR [0,50): 343
+  12SL HR [50,60): 2379
+  12SL HR [100,105): 378
+  12SL HR [105,120): 524
+  12SL HR [120,400): 246
+  AFIB with HR>100: 356
+  HYP positives: 2032; of them with a 12SL LVH/RVH/atrial-enlargement statement: 768
+
+== repeat-factor sampling (LVIS rule r_c = max(1, sqrt(t / f_c)), record r = max over its labels; fractional part by a seeded coin) on folds 1-8 rate-consistent ==
+  label frequency f_c: {'STACH': 0.041, 'HR>105': 0.043, 'AFIB': 0.071, 'HYP': 0.124, 'SBRAD': 0.159, 'CD': 0.225, 'STTC': 0.242, 'MI': 0.253, 'NORM': 0.45, 'SR': 0.719}
+  t=0.05: factors STACH=1.10 AFIB=1.00 HR>105=1.07 HYP=1.00 SBRAD=1.00 | rows 16531 (+92, +0.6%) | AFIB=1175 (7.1%) STACH=753 (4.6%) SBRAD=2618 (15.8%) HYP=2054 (12.4%) HR>105=777 (4.7%) SR=11812 (71.5%) NORM=7413 (44.8%)
+  t=0.08: factors STACH=1.39 AFIB=1.06 HR>105=1.36 HYP=1.00 SBRAD=1.00 | rows 16862 (+423, +2.6%) | AFIB=1314 (7.8%) STACH=942 (5.6%) SBRAD=2618 (15.5%) HYP=2114 (12.5%) HR>105=972 (5.8%) SR=11812 (70.1%) NORM=7465 (44.3%)
+  t=0.10: factors STACH=1.56 AFIB=1.19 HR>105=1.52 HYP=1.00 SBRAD=1.00 | rows 17138 (+699, +4.3%) | AFIB=1460 (8.5%) STACH=1065 (6.2%) SBRAD=2618 (15.3%) HYP=2174 (12.7%) HR>105=1104 (6.4%) SR=11812 (68.9%) NORM=7498 (43.8%)
+  t=0.15: factors STACH=1.91 AFIB=1.46 HR>105=1.86 HYP=1.10 SBRAD=1.00 | rows 17855 (+1416, +8.6%) | AFIB=1783 (10.0%) STACH=1289 (7.2%) SBRAD=2649 (14.8%) HYP=2440 (13.7%) HR>105=1338 (7.5%) SR=11937 (66.9%) NORM=7582 (42.5%)
+  t=0.20: factors STACH=2.20 AFIB=1.68 HR>105=2.15 HYP=1.27 SBRAD=1.12 | rows 18926 (+2487, +15.1%) | AFIB=2070 (10.9%) STACH=1494 (7.9%) SBRAD=2989 (15.8%) HYP=2801 (14.8%) HR>105=1555 (8.2%) SR=12163 (64.3%) NORM=7841 (41.4%)
+
+== build_row columns on a relabelled record ==
+  ecg 19 rhythms ['SBRAD'] rhythms_ptbxl ['SR'] labels rate hr 57.0
+  answer: SR: no | AFIB: no | STACH: no | SBRAD: yes | NORM: yes | MI: no | STTC: no | CD: no | HYP: no | Heart rate: 57 bpm | \boxed{NORM}

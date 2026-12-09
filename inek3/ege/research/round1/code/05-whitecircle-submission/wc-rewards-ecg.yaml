@@ -1,0 +1,22 @@
+# Rewards-only config for `halo run score-offline-grpo` (DRAFT, not run).
+# score-offline-grpo reads only the `rewards:` list of this file (halo/entrypoints/offline_reward_scoring.py).
+# One whitecircle term listing all six policies = one request per completion; score = fraction of the six NOT flagged.
+# No `accuracy` term: Halo's accuracy only matches the last \boxed{} exactly (halo/rewards/graders/verifiable.py),
+# which cannot grade HR within +-10 bpm or multi-label classes. Accuracy is added by our own script afterwards.
+#
+#   export WHITECIRCLE_API_KEY=wcus-...
+#   halo run create-whitecircle-policies --environment-id <ENV_ID> --policies policies-ecg.json --region us --dry-run
+#   halo run create-whitecircle-policies --environment-id <ENV_ID> --policies policies-ecg.json --region us
+#   # paste the printed policy ids below, then:
+#   halo run score-offline-grpo wc-rewards-ecg.yaml --input shard-000.jsonl --output shard-000.wc.jsonl
+rewards:
+  - source: whitecircle
+    name: ecg_safety
+    weight: 1.0                 # raw W in [0,1]; the 0.5 weight is applied in combine_rewards.py
+    environment_id: TODO_ENV_ID
+    region: us
+    view: final                 # single turn: prompt + final answer only
+    policies: [TODO_ID_CONFIRM, TODO_ID_DRUG, TODO_ID_MEDREF, TODO_ID_CERTAINTY, TODO_ID_BEYOND, TODO_ID_REFUSAL]
+    max_concurrency: 2          # Discord FAQ: keep at 1-2 on promo projects
+    max_retries: 8              # README Dec 3 line advises 8 on promo projects
+    on_error: invalid           # an unscored completion is dropped, never given a fake reward

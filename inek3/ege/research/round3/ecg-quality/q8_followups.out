@@ -1,0 +1,34 @@
+== (1) decision AUROC, tuned minus base, paired patient bootstrap (2,000), clean run 1 ==
+  SR                base 0.530 tuned 0.624 diff +0.093 [+0.043, +0.142] p=0.001
+  AFIB              base 0.539 tuned 0.587 diff +0.048 [-0.052, +0.155] p=0.339
+  STACH             base 0.528 tuned 0.551 diff +0.024 [-0.071, +0.121] p=0.773
+  SBRAD             base 0.761 tuned 0.500 diff -0.261 [-0.360, -0.139] p=0.000
+  NORM              base 0.519 tuned 0.820 diff +0.301 [+0.259, +0.340] p=0.000
+  MI                base 0.515 tuned 0.669 diff +0.154 [+0.102, +0.207] p=0.000
+  STTC              base 0.458 tuned 0.641 diff +0.184 [+0.123, +0.247] p=0.000
+  CD                base 0.545 tuned 0.597 diff +0.053 [-0.001, +0.109] p=0.054
+  HYP               base 0.650 tuned 0.500 diff -0.150 [-0.194, -0.102] p=0.000
+  macro rhythm      base 0.589 tuned 0.565 diff -0.024 [-0.071, +0.025] p=0.328
+  macro superclass  base 0.537 tuned 0.645 diff +0.108 [+0.083, +0.133] p=0.000
+== (2) multiplier rule clean: held-out per-class recall SR=0.62 AFIB=0.21 STACH=0.28 SBRAD=0.58
+== (2) multiplier rule photo: held-out per-class recall SR=0.77 AFIB=0.06 STACH=0.73 SBRAD=0.34
+PTB-XL records with SR and SBRAD together: 0 | SR and STACH: 0 | SR and AFIB: 0
+
+clean / PTB-XL as is: n=500 | SR pos=395 sens=0.95 spec=0.30; AFIB pos=30 sens=0.23 spec=0.94; STACH pos=18 sens=0.11 spec=0.99; SBRAD pos=17 sens=0.00 spec=1.00
+   D7 rhythm argmax P(yes) (Alp)          n=460 balanced=0.347 AFIB=0.27 SBRAD=0.00 SR=0.95 STACH=0.17  counts {'SR': 395, 'AFIB': 30, 'STACH': 18, 'SBRAD': 17}
+   D7 rhythm POST HOC AFIB line + own HR  n=460 balanced=0.491 AFIB=0.23 SBRAD=0.71 SR=0.86 STACH=0.17  counts {'SR': 395, 'AFIB': 30, 'STACH': 18, 'SBRAD': 17}
+
+clean / rate-consistent + masked: n=477 | SR pos=332 sens=0.94 spec=0.18; AFIB pos=30 sens=0.23 spec=0.94; STACH pos=20 sens=0.10 spec=0.99; SBRAD pos=92 sens=0.00 spec=1.00
+   D7 rhythm argmax P(yes) (Alp)          n=474 balanced=0.340 AFIB=0.27 SBRAD=0.00 SR=0.94 STACH=0.15  counts {'SR': 332, 'AFIB': 30, 'STACH': 20, 'SBRAD': 92}
+   D7 rhythm POST HOC AFIB line + own HR  n=474 balanced=0.449 AFIB=0.23 SBRAD=0.49 SR=0.92 STACH=0.15  counts {'SR': 332, 'AFIB': 30, 'STACH': 20, 'SBRAD': 92}
+
+photo / PTB-XL as is: n=500 | SR pos=395 sens=0.94 spec=0.30; AFIB pos=30 sens=0.17 spec=0.94; STACH pos=18 sens=0.22 spec=0.98; SBRAD pos=17 sens=0.00 spec=1.00
+   D7 rhythm argmax P(yes) (Alp)          n=460 balanced=0.334 AFIB=0.17 SBRAD=0.00 SR=0.95 STACH=0.22  counts {'SR': 395, 'AFIB': 30, 'STACH': 18, 'SBRAD': 17}
+   D7 rhythm POST HOC AFIB line + own HR  n=460 balanced=0.477 AFIB=0.17 SBRAD=0.65 SR=0.87 STACH=0.22  counts {'SR': 395, 'AFIB': 30, 'STACH': 18, 'SBRAD': 17}
+
+photo / rate-consistent + masked: n=477 | SR pos=332 sens=0.93 spec=0.17; AFIB pos=30 sens=0.17 spec=0.95; STACH pos=20 sens=0.20 spec=0.98; SBRAD pos=92 sens=0.00 spec=1.00
+   D7 rhythm argmax P(yes) (Alp)          n=474 balanced=0.324 AFIB=0.17 SBRAD=0.00 SR=0.93 STACH=0.20  counts {'SR': 332, 'AFIB': 30, 'STACH': 20, 'SBRAD': 92}
+   D7 rhythm POST HOC AFIB line + own HR  n=474 balanced=0.425 AFIB=0.17 SBRAD=0.41 SR=0.92 STACH=0.20  counts {'SR': 332, 'AFIB': 30, 'STACH': 20, 'SBRAD': 92}
+
+== (3) folds 1-8 eligible 17084: dropped (no rhythm statement) 585 (3.4%); relabelled prevalence over 16499: SR=11959 (72.5%) AFIB=1160 (7.0%) STACH=686 (4.2%) SBRAD=2522 (15.3%)
+== (4) fold-9 eligible 2146: AFIB 147, CD 495, STACH 83, HYP 268

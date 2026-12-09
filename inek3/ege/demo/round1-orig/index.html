@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ECG photo reader · Glimmer 30B fine-tuned with Halo</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Mono:wght@400;600&family=Atkinson+Hyperlegible+Next:ital,wght@0,400;0,600;0,700;1,400&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <p class="notice" role="note">
+    <strong>Research demo, not for clinical use.</strong>
+    It does not diagnose and its answers can be wrong. Never use it to make a decision about a patient.
+  </p>
+
+  <header class="masthead">
+    <div>
+      <h1>ECG photo reader</h1>
+      <p class="lede">Muse Glimmer 30B, fine-tuned with Halo to read paper ECGs and phone photos of them.
+        Every answer is shown next to the base model's answer to the same image and the same question.</p>
+    </div>
+    <p class="status" id="status" data-state="mock" aria-live="polite">
+      <span class="status-dot" aria-hidden="true"></span>
+      <span id="status-text">Mock data: no model connected</span>
+    </p>
+  </header>
+
+  <main>
+    <section class="workbench" aria-label="Choose an ECG">
+      <div class="sheet" id="sheet">
+        <div class="sheet-empty" id="sheet-empty">
+          <p class="sheet-title">Add a photo of a 12-lead ECG</p>
+          <p class="sheet-hint">Drop it here, upload it, or pick an example. A flat sheet, even light and the whole page in frame read best.</p>
+        </div>
+        <img id="preview" alt="" hidden>
+        <p class="sheet-caption" id="sheet-caption" hidden></p>
+      </div>
+
+      <div class="actions">
+        <button class="btn btn-quiet" id="upload-btn" type="button">Upload an image</button>
+        <button class="btn btn-quiet only-touch" id="camera-btn" type="button">Take a photo</button>
+        <input id="file-input" type="file" accept="image/*" hidden>
+        <input id="camera-input" type="file" accept="image/*" capture="environment" hidden>
+        <button class="btn btn-primary" id="read-btn" type="button" disabled>Read this ECG</button>
+      </div>
+      <p class="privacy">Your image goes to a GPU server for this one request and is not stored or logged.
+        Crop out names, dates of birth and record numbers before you upload.</p>
+    </section>
+
+    <aside class="examples" aria-labelledby="examples-h">
+      <h2 id="examples-h">Examples</h2>
+      <p class="examples-note" id="examples-note">Synthetic placeholder sheets drawn for this prototype. The live demo uses
+        held-out PTB-XL test records (fold 10) rendered with ecg-image-kit, including ones our model gets wrong.</p>
+      <ul class="example-list" id="example-list"></ul>
+    </aside>
+
+    <section class="reading" id="reading" aria-labelledby="reading-h" data-state="empty">
+      <div class="reading-head">
+        <h2 id="reading-h">Reading</h2>
+        <p class="stamp" id="mock-stamp" hidden>Mock data, not model output</p>
+        <p class="stored-note" id="stored-note" hidden></p>
+      </div>
+
+      <p class="reading-empty" id="reading-empty">Pick an example to see its stored answers, or upload a photo and choose <em>Read this ECG</em>.
+        The base model and the fine-tuned model each answer three questions: rhythm, heart rate and diagnostic class.</p>
+
+      <div class="reading-wait" id="reading-wait" hidden>
+        <p id="wait-text">Reading…</p>
+        <p class="wait-clock"><span id="wait-seconds">0</span> s</p>
+      </div>
+
+      <p class="reading-error" id="reading-error" role="alert" hidden></p>
+
+      <div class="table-wrap" id="table-wrap" hidden>
+        <table class="compare">
+          <caption class="visually-hidden">Answers from the base model and the fine-tuned model, with the reference label</caption>
+          <thead>
+            <tr>
+              <th scope="col" class="q-col"><span class="visually-hidden">Question</span></th>
+              <th scope="col" class="m-base">Base Glimmer 30B</th>
+              <th scope="col" class="m-ecg">Glimmer + ECG LoRA</th>
+              <th scope="col" class="m-ref" id="ref-head">Reference</th>
+            </tr>
+          </thead>
+          <tbody id="compare-body"></tbody>
+          <tfoot>
+            <tr>
+              <th scope="row">Time</th>
+              <td id="lat-base" class="lat"></td>
+              <td id="lat-ecg" class="lat"></td>
+              <td class="lat ref-src" id="ref-src"></td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    </section>
+
+    <section class="about" aria-labelledby="about-h">
+      <h2 id="about-h">What this is</h2>
+      <div class="about-cols">
+        <p>The model reads an image of a printed 12-lead ECG and answers three questions. First, the rhythm (sinus, atrial fibrillation, sinus tachycardia, sinus bradycardia). Second,
+          the heart rate in beats per minute. Third, the PTB-XL diagnostic class
+          (normal, myocardial infarction, ST/T change, conduction disturbance, hypertrophy).
+          It was trained on PTB-XL signals rendered as paper sheets and phone photos, with a patient-wise split.</p>
+        <p>It is a research artefact. It has not been validated on patients. It was trained on one hospital's
+          recordings from the 1990s. The rhythm labels it learned from contain known errors.
+          The <a href="#writeup">writeup</a> gives the numbers, the failure cases and how to reproduce the model.</p>
+      </div>
+      <p class="links">
+        <a href="#writeup" id="writeup-link">Writeup</a>
+        <a href="#model" id="model-link">Model on Hugging Face</a>
+        <a href="#dataset" id="dataset-link">Dataset</a>
+        <a href="#code" id="code-link">Code (Halo fork)</a>
+      </p>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <p>Built for the White Circle Halo Competition, track ft-meta. Base model: Muse Glimmer 30B (Apache-2.0).
+      Data: PTB-XL 1.0.3 and PTB-XL+ 1.0.1 (CC BY 4.0), rendered with ecg-image-kit (BSD-3-Clause).</p>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>

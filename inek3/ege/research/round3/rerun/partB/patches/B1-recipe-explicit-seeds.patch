@@ -1,0 +1,16 @@
+diff --git a/inek3/ecg/configs/pilot-lora.yaml b/inek3/ecg/configs/pilot-lora.yaml
+index 9c3a1b5..e9fee27 100644
+--- a/inek3/ecg/configs/pilot-lora.yaml
++++ b/inek3/ecg/configs/pilot-lora.yaml
+@@ -24,6 +24,11 @@ lora_alpha: 128
+ lora_target_modules: '.*language_model\.layers\.\d+\.(self_attn\.(original_attention\.)?(q_proj|k_proj|v_proj|o_proj)|mlp\.(gate_proj|up_proj|down_proj))'
+ 
+ # --- Training ---
++# Explicit seeds (the jury retrains "with your recipe and seed", submission.yaml:108 -> result.seed). Unset, they
++# were transformers' default 42 (training_args.py:1293) and data_seed fell back to seed
++# (halo/trainers/loop/dataloaders.py:115-116); the values below keep the pilot's behaviour.
++seed: 42
++data_seed: 42
+ per_device_train_batch_size: 1        # image rows on FA4 train one row per device step
+ per_device_eval_batch_size: 1
+ num_train_epochs: 1.0

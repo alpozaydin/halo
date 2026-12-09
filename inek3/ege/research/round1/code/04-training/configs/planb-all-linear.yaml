@@ -1,0 +1,61 @@
+# DRAFT (inek[3]). Plan B: LoRA on every linear layer, so the vision tower (300 linears) and the projector
+# (vision_adapter.fc1/fc2, vision_projection) adapt too. Use only if the pilot misses the gate AND the cheaper
+# servable fixes (lead crops / a resolution change, stock targets) also miss it.
+# Consequence for serving: vLLM 0.32.0 ignores tower/connector LoRA on Glimmer (MuseGlimmerForCausalLM does not set
+# supports_tower_connector_lora; vllm/lora/model_manager.py logs "will be ignored"), so this adapter must be merged
+# (scripts/after_training/merge_peft_adapters.py) and the ~60 GB merged model served and uploaded.
+# At r 64 this trains ~527M parameters: 383.4M language model + 35.8M attention gates + 106.5M tower + 1.9M projector
+# (counted from the safetensors headers, lora_param_count.py). PEFT's all-linear leaves lm_head out.
+
+model_name_or_path: meta-models/Muse-Glimmer-30B
+model_revision: 1297fd7dfeac4598948a5d15886968435c81c2b7
+use_liger_kernel: false
+
+# save_to_disk copy of the pilot dataset (see pilot-lora.yaml).
+dataset:
+- /mnt/data/ecg-sft-pilot
+conversation_field: messages
+images_field: images
+
+train_on_completions_only: true
+assistant_message_template: "<|start|>assistant"
+
+use_peft: true
+lora_r: 64
+lora_alpha: 128
+lora_dropout: 0.0                       # dropout in the tower path would also stop offline GRPO reusing image features later
+lora_target_modules: all-linear
+
+seed: 1234
+data_seed: 1234
+per_device_train_batch_size: 4
+per_device_eval_batch_size: 4
+gradient_accumulation_steps: 4
+num_train_epochs: 2.0
+gradient_checkpointing: true
+gradient_checkpointing_kwargs:
+  use_reentrant: false
+learning_rate: 1.0e-04
+lr_scheduler_type: cosine
+warmup_steps: 0.05
+weight_decay: 0.0
+max_grad_norm: 1.0
+
+max_length: 2304
+packing: false
+
+output_dir: /mnt/runs/planb
+eval_strategy: steps
+eval_steps: 50
+save_strategy: steps
+save_steps: 125
+save_total_limit: 2
+save_only_model: true
+
+logging_steps: 1
+logging_first_step: true
+report_to: none
+dataloader_num_workers: 8
+
+chat_template: jinja-templates/muse-glimmer/muse-glimmer-reasoning-effort.jinja
+force_chat_template: true

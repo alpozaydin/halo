@@ -1,0 +1,35 @@
+
+== pilot clean
+  SR    ties= 11 (line yes 0) true pos among ties 8 | sens 376/395->384/395  spec 0.295->0.267 | distinct P at ties: [0.500005, 0.500006, 0.500007, 0.500008]
+  AFIB  ties=  6 (line yes 0) true pos among ties 3 | sens 7/30->10/30  spec 0.940->0.934 | distinct P at ties: [0.500001, 0.500002]
+  STACH ties=  4 (line yes 0) true pos among ties 1 | sens 2/18->3/18  spec 0.992->0.985 | distinct P at ties: [0.500002, 0.500003, 0.500004]
+  NORM  ties= 18 (line yes 0) true pos among ties 5 | sens 181/222->186/222  spec 0.824->0.777 | distinct P at ties: [0.500002, 0.500003, 0.500004, 0.500005]
+  MI    ties= 45 (line yes 0) true pos among ties 13 | sens 56/122->69/122  spec 0.878->0.794 | distinct P at ties: [0.500002, 0.500003, 0.500004, 0.500005]...
+  STTC  ties= 15 (line yes 0) true pos among ties 3 | sens 56/127->59/127  spec 0.842->0.810 | distinct P at ties: [0.500001, 0.500002]
+  CD    ties= 11 (line yes 0) true pos among ties 4 | sens 33/110->37/110  spec 0.895->0.877 | distinct P at ties: [0.500003]
+
+== pilot photo
+  SR    ties=  7 (line yes 0) true pos among ties 5 | sens 372/395->377/395  spec 0.295->0.276 | distinct P at ties: [0.500006, 0.500007, 0.500008]
+  AFIB  ties=  9 (line yes 0) true pos among ties 3 | sens 5/30->8/30  spec 0.945->0.932 | distinct P at ties: [0.500001, 0.500002]
+  STACH ties=  2 (line yes 0) true pos among ties 0 | sens 4/18->4/18  spec 0.979->0.975 | distinct P at ties: [0.500002, 0.500003]
+  NORM  ties= 14 (line yes 0) true pos among ties 7 | sens 187/222->194/222  spec 0.788->0.763 | distinct P at ties: [0.500002, 0.500003, 0.500004]
+  MI    ties= 70 (line yes 0) true pos among ties 22 | sens 55/122->77/122  spec 0.886->0.759 | distinct P at ties: [0.500002, 0.500003, 0.500004, 0.500005]
+  STTC  ties= 17 (line yes 0) true pos among ties 5 | sens 65/127->70/127  spec 0.831->0.799 | distinct P at ties: [0.500001, 0.500002, 0.500003]
+  CD    ties=  6 (line yes 0) true pos among ties 5 | sens 19/110->24/110  spec 0.944->0.941 | distinct P at ties: [0.500003, 0.500004]
+
+== R clean
+  SR    ties= 11 (line yes 0) true pos among ties 6 | sens 374/395->380/395  spec 0.295->0.248 | distinct P at ties: [0.500007, 0.500009, 0.50001, 0.500011]...
+  AFIB  ties= 18 (line yes 0) true pos among ties 2 | sens 7/30->9/30  spec 0.960->0.926 | distinct P at ties: [0.500003, 0.500004]
+  NORM  ties= 12 (line yes 0) true pos among ties 7 | sens 190/222->197/222  spec 0.763->0.745 | distinct P at ties: [0.500002, 0.500003, 0.500004]
+  MI    ties= 92 (line yes 0) true pos among ties 30 | sens 52/122->82/122  spec 0.955->0.791 | distinct P at ties: [0.500001, 0.500002, 0.500003]
+  STTC  ties= 10 (line yes 0) true pos among ties 6 | sens 63/127->69/127  spec 0.890->0.879 | distinct P at ties: [0.500001, 0.500002]
+  HYP   ties=  2 (line yes 0) true pos among ties 2 | sens 9/64->11/64  spec 0.993->0.993 | distinct P at ties: [0.500001]
+
+== R photo
+  SR    ties= 10 (line yes 0) true pos among ties 7 | sens 371/395->378/395  spec 0.276->0.248 | distinct P at ties: [0.500007, 0.50001, 0.500012, 0.500013]...
+  AFIB  ties=  9 (line yes 0) true pos among ties 3 | sens 5/30->8/30  spec 0.930->0.917 | distinct P at ties: [0.500003, 0.500004]
+  NORM  ties=  7 (line yes 0) true pos among ties 2 | sens 191/222->193/222  spec 0.752->0.734 | distinct P at ties: [0.500002, 0.500003, 0.500004]
+  MI    ties= 90 (line yes 0) true pos among ties 34 | sens 59/122->93/122  spec 0.905->0.757 | distinct P at ties: [0.500001, 0.500002, 0.500003]
+  STTC  ties=  3 (line yes 0) true pos among ties 0 | sens 64/127->64/127  spec 0.839->0.831 | distinct P at ties: [0.500001, 0.500002]
+  CD    ties=  1 (line yes 0) true pos among ties 1 | sens 24/110->25/110  spec 0.972->0.972 | distinct P at ties: [0.500002]
+  HYP   ties=  1 (line yes 0) true pos among ties 1 | sens 9/64->10/64  spec 0.995->0.995 | distinct P at ties: [0.500003]

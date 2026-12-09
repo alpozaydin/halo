@@ -1,0 +1,12 @@
+PTB-XL records: 21799; folds: {1: 2175, 2: 2181, 3: 2192, 4: 2174, 5: 2174, 6: 2173, 7: 2176, 8: 2173, 9: 2183, 10: 2198}
+patients in >1 fold: 0; fold-10 patients 1904, also in folds 1-8: 0, also in fold 9: 0
+fold 10: 2198 records, 2158 eligible (>=1 superclass), 40 without one; eligible patients 1877, patients with >1 eligible record 218 (499 records)
+Dec 7 probe: 286 distinct ecg_ids (items.jsonl rows 300); folds {10: 286}; eligible fold-10 among them 284
+demo gallery: 6 distinct fold-10 records [318, 892, 5826, 5915, 14170, 14937]; probed among them 2; eligible 6
+eligible fold-10 not probed: 1874 (EVAL-PLAN.md:22 'about 1,900'); minus gallery: 1870
+HR__Global: SR with HR<60: 2551 of 16748 SR (all folds); SBRAD records 637; fold 10: 261 of 1674 SR (261 eligible)
+HR_Ventr_Global: SR with HR<60: 2551 of 16748 SR (all folds); SBRAD records 637; fold 10: 261 of 1674 SR (261 eligible)
+PROPOSED (salt inek3-fold10-v1, 25% of patients to fresh): frozen eval 1410 records / 1244 patients; fresh pool 460 / 415 patients; gallery 6; probed 284 eligible (kept out of both)
+  frozen superclasses {'NORM': 679, 'MI': 357, 'STTC': 346, 'CD': 326, 'HYP': 153} rhythms {'SR': 1125, 'AFIB': 89, 'STACH': 33, 'SBRAD': 29}
+  fresh  superclasses {'NORM': 211, 'MI': 126, 'STTC': 110, 'CD': 106, 'HYP': 56} rhythms {'SR': 375, 'AFIB': 23, 'STACH': 15, 'SBRAD': 7}
+wrote id lists to inek3/ege/research/round3/rerun/partB/fold10-split
