@@ -182,14 +182,24 @@ def train(config: str, overrides: str = "", env: str = "", seed: int = -1, card:
     _train(["python"], 1, config, overrides, env, seed, card)
 
 
-@app.function(image=train_image, gpu=f"B200:{MULTI_GPUS}", volumes={str(MOUNT): volume}, timeout=24 * 3600)
+# Without a CPU request Modal throttles a container at 16.125 cores (request 0.125 + 16). Four ranks, each with its
+# dataloader workers and the dataset maps, then starve: the first four-GPU dry run prepared its rows six times
+# slower than one GPU and missed Modal's heartbeat for four minutes. 24 cores (limit 40) and 128 GiB are reserved.
+@app.function(
+    image=train_image, gpu=f"B200:{MULTI_GPUS}", cpu=24.0, memory=131072, volumes={str(MOUNT): volume},
+    timeout=24 * 3600,
+)
 def train_multi(config: str, overrides: str = "", env: str = "", seed: int = -1, card: str = "") -> None:
     """``train`` on ``MULTI_GPUS`` B200s of one node: Halo's data-parallel path, ``torchrun`` on FSDP2.
 
     The effective batch is rows per device x accumulation x ranks, so pass ``--gradient_accumulation_steps=4`` to
     keep the 16 rows of the one-GPU configs. A checkpoint written here holds one optimizer shard per rank: it
     resumes under ``train_multi`` only, and a one-GPU checkpoint does not resume here. The route-token mask reads
-    its variable in every rank, which inherits ``env``."""
+    its variable in every rank, which inherits ``env``.
+
+    Two Halo options cut the per-micro-step traffic of the frozen base without changing what is computed:
+    ``--fsdp_reshard_after_backward=false`` (same arithmetic) and ``--fsdp_defer_grad_sync=true`` (the same sum in
+    another order, so equal to rounding)."""
     _train(["torchrun", f"--nproc_per_node={MULTI_GPUS}"], MULTI_GPUS, config, overrides, env, seed, card)
 
 
