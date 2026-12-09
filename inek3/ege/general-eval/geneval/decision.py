@@ -32,8 +32,13 @@ THE RULE (per jury category: instruction, knowledge, math, tool; vision is repor
   The r3 scorer bugfix (length/timeout rows score 0, geneval/scorers/__init__.py) feeds the verdicts through the
   scores themselves, identically for base and LoRA.
 
+BENCH TRIGGERS (amendment of 2026-12-09, fixed before any full-run number was seen): MATH-500 and BFCL are also
+  judged alone, with their category's margin and the same verdict scale (benches with fewer than 100 paired items are
+  skipped). A pooled category can hide a drop on one of them: on 2026-12-09 MATH-500 at default effort fell 3.5 pt
+  [-7.0, -0.9] in both Gate 1 arms while the math category stayed INCONCLUSIVE.
+
 SHIP CALL
-  BLOCK     any LARGE DROP on any leg, or a CLEAR DROP on the primary leg.
+  BLOCK     any LARGE DROP on any leg, or a CLEAR DROP on the primary leg, of a category or a trigger bench.
   MITIGATE  a CLEAR DROP on a secondary leg only, or any SMALL DROP/INCONCLUSIVE/UNCALIBRATED jury category on
             the primary leg: try adapter scaling (geneval.scale_adapter), more replay, or more items/seeds, then rerun.
   OK        every jury category NO DROP on the primary leg and no CLEAR/LARGE DROP on any leg.
@@ -56,7 +61,8 @@ from .compare import diagnostics, load_tag, split_errors
 from .config import BENCHES, CATEGORIES, JURY_CATEGORIES, benches_for, subset_size
 from .stats import CATEGORY_MARGIN_PT, DEFAULT_MARGIN_PT, pair_rows, summarize_category  # noqa: F401
 
-RULE_FIXED_ON = "2026-12-08"
+RULE_FIXED_ON = "2026-12-08, bench triggers 2026-12-09"
+BENCH_TRIGGERS = ("math500", "bfcl")
 FLAG_TRUNC_PT, FLAG_EMPTY_PT, FLAG_LEAK, FLAG_CALLS_REL = 2.0, 1.0, 0.005, 0.10
 
 
@@ -83,6 +89,19 @@ def category_results(rows_a: list[dict], rows_b: list[dict]) -> dict:
         s["sd_item_diff"] = float(d.std(ddof=1)) if len(d) > 1 else float("nan")
         s["margin"] = margin(cat)
         out[cat] = s
+    return out
+
+
+def bench_results(rows_a: list[dict], rows_b: list[dict]) -> dict:
+    """The trigger benches judged alone: summarize_category over one bench, with its category's margin."""
+    (A, _), (B, _) = split_errors(rows_a), split_errors(rows_b)
+    out = {}
+    for b in BENCH_TRIGGERS:
+        p = pair_rows(A, B, b)
+        if len(p.ids) >= 100:
+            s = summarize_category([p], margin(BENCHES[b].category))
+            s["margin"] = margin(BENCHES[b].category)
+            out[b] = s
     return out
 
 
@@ -143,7 +162,7 @@ def decide(results: Path, efforts: list[str], primary: str, require_noise: bool 
                                     "sd_item_diff": n.get("sd_item_diff")}
                 if not ok and s["verdict"] in ("NO DROP", "SMALL DROP", "INCONCLUSIVE"):
                     s["verdict"] = "UNCALIBRATED"
-        legs[e] = {"categories": cats, "flags": behaviour_flags(a, b),
+        legs[e] = {"categories": cats, "benches": bench_results(a, b), "flags": behaviour_flags(a, b),
                    "runaways": {"base": runaway_rows(a), "lora": runaway_rows(b)}}
     reasons, call = [], "OK"
     for e, leg in legs.items():
@@ -162,6 +181,14 @@ def decide(results: Path, efforts: list[str], primary: str, require_noise: bool 
             elif e == primary and v != "NO DROP":
                 call = call if call in ("BLOCK",) else ("MITIGATE" if call != "INCOMPLETE" else call)
                 reasons.append(f"{e}/{cat}: {v}")
+        for bench, s in leg.get("benches", {}).items():
+            v = s.get("verdict")
+            if v == "LARGE DROP" or (v == "CLEAR DROP" and e == primary):
+                call = "BLOCK"
+                reasons.append(f"{e}/{bench} (trigger bench): {v}")
+            elif v == "CLEAR DROP":
+                call = call if call == "BLOCK" else ("MITIGATE" if call != "INCOMPLETE" else call)
+                reasons.append(f"{e}/{bench} (trigger bench): {v} (secondary leg)")
     return {"rule_fixed_on": RULE_FIXED_ON, "primary": primary, "call": call, "reasons": reasons, "legs": legs}
 
 
@@ -186,6 +213,10 @@ def to_markdown(d: dict) -> str:
             nf_txt = nf if isinstance(nf, str) else f"{nf['delta']:+.1f} ({nf['verdict']})"
             L.append(f"| {cat}{star} | {s['n']} | {s['delta']:+.1f} | [{s['ci95'][0]:+.1f}, {s['ci95'][1]:+.1f}] | "
                      f"{s['lower95_1s']:+.1f} | -{s['margin']:.1f} | {nf_txt} | **{s['verdict']}** |")
+        for bench, s in (leg.get("benches") or {}).items():
+            ci = f"[{s['ci95'][0]:+.1f}, {s['ci95'][1]:+.1f}]"
+            L.append(f"| {bench} (trigger) | {s['n']} | {s['delta']:+.1f} | {ci} | "
+                     f"{s['lower95_1s']:+.1f} | -{s['margin']:.1f} | | **{s['verdict']}** |")
         L += ["", "Behaviour flags: " + ("; ".join(leg["flags"]) if leg["flags"] else "none"), ""]
         rw = leg.get("runaways") or {}
         for side in ("base", "lora"):

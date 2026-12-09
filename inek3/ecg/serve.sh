@@ -7,7 +7,7 @@
 # Then, from the same checkout (any machine that reaches the server):
 #   VLLM_SERVER_URL=http://<host>:8000/v1 python -m inek3.ecg.run_eval --model <base|ecg> --seeds <seed> \
 #       --rows hf:<org>/<eval dataset>@<rev>:test.jsonl --controls hf:<org>/<eval dataset>@<rev>:test-controls.jsonl \
-#       --prevalence inek3/ecg/prevalence-full.json --out runs/<model>
+#       --prevalence <prevalence.json written from the final train.jsonl, committed with the adapter> --out runs/<model>
 #
 # The chat template is Halo's Glimmer template plus the answer_route kwarg our eval command sends (forced answer
 # route, decision D14); without it the first answer stops run_eval. Both parsers keep the " to=user" header and any
