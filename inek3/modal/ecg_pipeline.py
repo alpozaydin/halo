@@ -8,6 +8,7 @@ Run from the repo root:
     modal run inek3/modal/ecg_pipeline.py::train --config inek3/ecg/configs/pilot-lora.yaml
     modal run inek3/modal/ecg_pipeline.py::merge_adapter --adapter-dir <checkpoint dir> --output-dir <merged dir>
     modal run inek3/modal/ecg_pipeline.py::predict --rows <split jsonl> --out-dir <dir> --model tuned --model-path <merged dir>
+    modal run inek3/modal/ecg_pipeline.py::run_eval_lora --rows <eval jsonl> --out-dir <dir> --adapter <checkpoint dir>
 Halo refuses a vLLM adapter export for this dense model (adapter decode measured over 5% slower than merged
 weights), so a trained adapter is merged on CPU and the merged checkpoint is served.
 The build image clones ecg-image-kit (BSD-3) at a pinned commit, so nothing large is uploaded from the laptop.
@@ -304,6 +305,45 @@ def predict_lora(rows: str, out_dir: str, loras: str, passes: str, smoke_model: 
                 cwd="/repo",
                 check=True,
             )
+            volume.commit()
+    finally:
+        volume.commit()
+        server.terminate()
+        server.wait(timeout=120)
+
+
+@app.function(image=serve_image, gpu="B200", volumes={str(MOUNT): volume}, timeout=6 * 3600)
+def run_eval_lora(rows: str, out_dir: str, adapter: str = "", models: str = "base,ecg", seeds: str = "0,1,2",
+                  controls: str = "", prevalence: str = "", extra: str = "") -> None:
+    """The ECG eval command as the jury runs it: the launch line ``inek3/ecg/serve.sh`` (base Glimmer as ``base``,
+    ``adapter`` as ``ecg``), then ``inek3.ecg.run_eval`` for each of ``models`` against it. Base runs first, so a
+    later model gets ``--base-out`` and the paired difference. ``rows`` and ``controls`` are paths on the Volume or
+    ``hf:`` specs; ``extra`` holds run_eval's other flags (e.g. ``--part all --answer-route free``).
+
+        modal run --detach inek3/modal/ecg_pipeline.py::run_eval_lora --rows /mnt/halo/ecg/final/test.jsonl \\
+            --out-dir /mnt/halo/eval/fold10 --adapter /mnt/halo/checkpoints/<run>/checkpoint-<n> \\
+            --controls /mnt/halo/ecg/final/test-controls.jsonl --prevalence /repo/inek3/ecg/<prevalence>.json
+    """
+    names = [m.strip() for m in models.split(",") if m.strip()]
+    if "ecg" in names and not adapter:
+        raise ValueError("model 'ecg' needs --adapter")
+    cmd = ["bash", "/repo/inek3/ecg/serve.sh", *([adapter] if adapter else [])]
+    Path(out_dir).mkdir(parents=True, exist_ok=True)
+    env = {**os.environ, "VLLM_SERVER_URL": "http://localhost:8000/v1", "VLLM_IMAGE": VLLM_IMAGE}
+    server = subprocess.Popen(cmd)
+    try:
+        _wait_for_server(server)
+        for name in names:
+            flags = ["--model", name, "--rows", rows, "--out", f"{out_dir}/{name}", "--seeds", seeds]
+            if controls:
+                flags += ["--controls", controls]
+            if prevalence:
+                flags += ["--prevalence", prevalence]
+            if name != "base" and "base" in names:
+                flags += ["--base-out", f"{out_dir}/base"]
+            logger.info(f"[run_eval_lora] {name}: {shlex.join(flags + shlex.split(extra))}")
+            subprocess.run(["python", "-m", "inek3.ecg.run_eval", *flags, *shlex.split(extra)], cwd="/repo",
+                           env=env, check=True)
             volume.commit()
     finally:
         volume.commit()
