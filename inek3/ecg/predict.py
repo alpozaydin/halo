@@ -280,11 +280,15 @@ def main() -> None:
                     help="sampling temperature of generation requests (default 0, greedy, as every eval uses)")
     ap.add_argument("--repetition-penalty", type=float, default=0.0,
                     help="vLLM repetition_penalty for generation requests; 0 sends none (the default)")
+    ap.add_argument("--system-file", type=Path,
+                    help="send this file's text as a system turn before the user turn (default: no system turn, "
+                         "as every eval uses)")
     ap.add_argument("--probe", action="store_true",
                     help="instead of generating, score P(yes) for each statement with an independent one-token "
                          "probe: assistant prefill '<NAME>:' (no trailing space), continue_final_message")
     args = ap.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(message)s")
+    system_text = args.system_file.read_text().strip() if args.system_file else ""
     conditions = args.conditions.split(",")
     if set(conditions) - set(CONDITIONS):
         ap.error(f"unknown conditions {sorted(set(conditions) - set(CONDITIONS))}")
@@ -357,6 +361,8 @@ def main() -> None:
         i, condition = item
         row = rows[i]
         messages = build_messages(row, condition, rows[shuffle[i]] if shuffle else None, image_root)
+        if system_text:
+            messages = [{"role": "system", "content": system_text}, *messages]
         if args.probe:
             probs = probe(messages)
             out = {"ecg_id": row["ecg_id"], "variant": row["variant"], "condition": condition, "model": args.model,
