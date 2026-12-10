@@ -239,6 +239,65 @@ def merge_adapter(adapter_dir: str, output_dir: str) -> None:
         volume.commit()
 
 
+HUB_EXPORT_DIR = MOUNT / "hub-export"
+# Present only when the launching shell holds HF_TOKEN; the token then lives in this app's ephemeral secret.
+_HF_SECRETS = [modal.Secret.from_local_environ(["HF_TOKEN"])] if modal.is_local() and os.environ.get("HF_TOKEN") else []
+
+
+@app.function(image=train_image, volumes={str(MOUNT): volume}, cpu=8, memory=32768, timeout=3 * 3600)
+def export_hf(name: str, ecg: str, replay: str, source_prefix: str) -> None:
+    """Write the run's two JSONL files as the two Hub configs under /mnt/halo/hub-export/<name>
+    (``inek3.ecg.export_hf export``); no token and no upload. Refuses a folder that already holds an export."""
+    out = HUB_EXPORT_DIR / name
+    cmd = [
+        "python", "-m", "inek3.ecg.export_hf", "export", "--ecg", ecg, "--replay", replay, "--out", str(out),
+        "--source-prefix", source_prefix, "--workers", "8",
+    ]
+    logger.info(f"[export_hf] {shlex.join(cmd)}")
+    try:
+        subprocess.run(cmd, cwd="/repo", check=True)
+        logger.info((out / "manifest.json").read_text()[:1500])
+    finally:
+        volume.commit()
+
+
+@app.function(
+    image=train_image, volumes={str(MOUNT): volume}, cpu=16, memory=65536, timeout=3 * 3600, secrets=_HF_SECRETS
+)
+def hub_check(files: str, hub: str, test_size: float, limit: int = 0, out: str = "") -> None:
+    """``inek3.ecg.hub_check``: Halo's own loader and row processor on the JSONL ``files`` and on the ``hub`` form
+    (comma-separated entries, the same order), compared row by row. ``hub`` takes Hub ids (``org/name:config``; a
+    private repo needs HF_TOKEN in the launching shell) or Parquet globs of an export on the Volume. The datasets
+    cache stays on the container's disk, so the check leaves nothing on the Volume but ``out``."""
+    cmd = [
+        "python", "-m", "inek3.ecg.hub_check", "--files", *files.split(","), "--hub", *hub.split(","),
+        "--test-size", str(test_size), "--workers", "16", "--limit", str(limit), *(["--out", out] if out else []),
+    ]
+    logger.info(f"[hub_check] {shlex.join(cmd)}")
+    env = {**os.environ, "HF_DATASETS_CACHE": "/tmp/hf-datasets", "HF_HOME": "/tmp/hf-home"}
+    try:
+        subprocess.run(cmd, cwd="/repo", check=True, env=env)
+    finally:
+        if out:
+            volume.commit()
+
+
+@app.function(
+    image=train_image, volumes={str(MOUNT): volume}, cpu=8, memory=16384, timeout=6 * 3600, secrets=_HF_SECRETS
+)
+def push_hf(name: str, repo: str, public: bool = False) -> None:
+    """Upload /mnt/halo/hub-export/<name> to the dataset repo ``repo`` (``inek3.ecg.export_hf push``), private unless
+    ``public``. HF_TOKEN comes from the launching shell; it is never written to the Volume or the log."""
+    cmd = [
+        "python", "-m", "inek3.ecg.export_hf", "push", "--folder", str(HUB_EXPORT_DIR / name), "--repo", repo,
+        "--workers", "8", *(["--public"] if public else []),
+    ]
+    logger.info(f"[push_hf] {shlex.join(cmd)}")
+    # HF_HOME moves off the Volume for this process, so no client cache of the upload lands there. The upload keeps
+    # its resume notes in <folder>/.cache, which the push leaves out of the repo.
+    subprocess.run(cmd, cwd="/repo", check=True, env={**os.environ, "HF_HOME": "/tmp/hf-home"})
+
+
 def _wait_for_server(server: subprocess.Popen) -> None:
     deadline = time.monotonic() + SERVER_START_TIMEOUT_S
     while time.monotonic() < deadline:
