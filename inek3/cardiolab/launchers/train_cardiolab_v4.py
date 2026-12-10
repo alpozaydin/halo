@@ -8,7 +8,7 @@ Halo's unmodified `scripts/training/grpo/environmental.py`.
 from __future__ import annotations
 
 import inek3.cardiolab.register  # noqa: F401 — registers "cardiolab_forensics"
-from halo.distributed.lifecycle import with_distributed_teardown
+from halo.entrypoints.script import with_distributed_teardown
 from scripts.training.grpo.environmental import main
 
 if __name__ == "__main__":

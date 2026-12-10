@@ -149,8 +149,8 @@ def main() -> int:
         tool_req = {
             "model": "meta-models/Muse-Glimmer-30B",
             "messages": [
-                {"role": "system", "content": "You have tools acquire_leads and run_python. Call run_python immediately."},
-                {"role": "user", "content": "Run Python to print numpy version."},
+                {"role": "system", "content": "You have tools acquire_leads and run_python. Think briefly, then call run_python."},
+                {"role": "user", "content": "An ECG has RR interval 0.82 seconds. First reason briefly, then run Python to compute heart rate in bpm and print numpy version."},
             ],
             "tools": [
                 {
@@ -164,7 +164,7 @@ def main() -> int:
             ],
             "temperature": 0.2,
             "max_tokens": 1024,
-            "reasoning_effort": "low",
+            "reasoning_effort": "medium",
         }
         tresp = _http_json(f"{vllm_url}/v1/chat/completions", tool_req)
         msg = tresp["choices"][0]["message"]
