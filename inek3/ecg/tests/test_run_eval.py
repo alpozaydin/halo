@@ -2,15 +2,18 @@
 accuracy, the floors, the prevalence decision rule and the selection score S."""
 
 import json
+import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import numpy as np
 
 from inek3.ecg import evaluate, sweep_readout
 from inek3.ecg.fold10_split import EXCLUDED_FILE, SPLITS_DIR, load_split, read_excluded
 from inek3.ecg.labels import read_ecg_ids
+from inek3.ecg import predict
 from inek3.ecg.predict import resolve_image
 from inek3.ecg.prevalence import training_prevalence
 from inek3.ecg import run_eval
@@ -273,6 +276,77 @@ class TestSelectionScore(unittest.TestCase):
                                                             for r in self.rows])
         self.assertIsNone(sweep_readout.selection(no_rate, perfect, "clean"))
         self.assertIn("n/a", run_eval.block("ecg", 0, setting, self._reports(perfect), None, None).splitlines()[2])
+
+
+class TestResume(unittest.TestCase):
+    """A second run into the same answer file or --out must never skip rows it did not answer."""
+
+    SETTING = {"model": "ecg", "seed": 0, "reasoning_effort": "low", "mode": "route-user"}
+
+    @staticmethod
+    def _row(ecg_id, variant="clean", size="full"):
+        image = f"images/val/{size}/{variant}/{ecg_id}.jpg"
+        prompt = [{"role": "user", "content": [{"type": "image", "image": image}, {"type": "text", "text": "Q"}]}]
+        return {"ecg_id": ecg_id, "patient_id": ecg_id, "variant": variant, "prompt": json.dumps(prompt),
+                "superclasses": ["NORM"], "rhythms": ["SR"], "heart_rate": 70.0}
+
+    def _answer(self, row, **setting):
+        return {"ecg_id": row["ecg_id"], "variant": row["variant"], "condition": "image",
+                "image": predict.image_ref(row), **{**self.SETTING, **setting}}
+
+    def test_same_rows_resume_and_another_variant_is_answered(self):
+        clean, photo = self._row(1), self._row(1, "photo")
+        done = predict.resume_keys([self._answer(clean)], [clean, photo], self.SETTING, Path("x"))
+        self.assertEqual(done, {(1, "clean", "image")})  # the photo row of the same ECG stays to do
+
+    def test_another_image_under_the_same_key_is_refused(self):
+        # A low-resolution build keeps the variant name "clean": its rows must not reuse the full-size answers.
+        with self.assertRaises(SystemExit):
+            predict.resume_keys([self._answer(self._row(1))], [self._row(1, size="low")], self.SETTING, Path("x"))
+        old = {k: v for k, v in self._answer(self._row(1)).items() if k != "image"}  # answers from before the field
+        self.assertEqual(predict.resume_keys([old], [self._row(1, size="low")], self.SETTING, Path("x")),
+                         {(1, "clean", "image")})
+
+    def test_another_route_or_model_is_refused(self):
+        row = self._row(1)
+        for other in ({"mode": "free"}, {"model": "base"}, {"seed": 1}, {"reasoning_effort": "high"}):
+            with self.assertRaises(SystemExit):
+                predict.resume_keys([self._answer(row, **other)], [row], self.SETTING, Path("x"))
+
+    def test_predict_writes_the_image_and_refuses_other_rows(self):
+        reply = {"choices": [{"message": {"content": _answer({"SR", "NORM"})}, "finish_reason": "stop"}]}
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for size in ("full", "low"):
+                image = root / "images" / "val" / size / "clean" / "1.jpg"
+                image.parent.mkdir(parents=True)
+                image.write_bytes(b"jpeg")
+            out = root / "preds.jsonl"
+
+            def run(size):
+                rows = _write_jsonl(root / f"rows-{size}.jsonl", [self._row(1, size=size)])
+                argv = ["predict", "--rows", str(rows), "--out", str(out), "--base-url", "http://x/v1",
+                        "--model", "ecg", "--answer-route", "user", "--workers", "1"]
+                with mock.patch.object(predict, "_post", return_value=reply) as post, \
+                        mock.patch.object(sys, "argv", argv):
+                    predict.main()
+                return post.call_count
+
+            self.assertEqual(run("full"), 1)
+            self.assertEqual(json.loads(out.read_text())["image"], "images/val/full/clean/1.jpg")
+            self.assertEqual(run("full"), 0)  # a plain resume asks nothing again
+            with self.assertRaises(SystemExit):
+                run("low")
+
+    def test_run_eval_refuses_an_out_with_other_rows(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "runs" / "ecg"
+            clean, photo = [self._row(1)], [self._row(1, "photo")]
+            path = run_eval.write_rows(out, clean)
+            self.assertEqual(run_eval.write_rows(out, clean), path)  # the same command resumes
+            with self.assertRaises(SystemExit):
+                run_eval.write_rows(out, photo)
+            self.assertEqual(path.read_text(), json.dumps(clean[0]) + "\n")  # left as it was
 
 
 if __name__ == "__main__":

@@ -3,6 +3,8 @@
 Works against any OpenAI-compatible endpoint: a vLLM server for our checkpoints, OpenRouter for the base model.
 Conditions: ``image`` (the row's own image) and the controls ``blank`` (a white page), ``text_only`` (no image)
 and ``shuffled`` (another patient's image, same variant). Output rows are appended, so an interrupted run resumes.
+Every answer names the image it was asked about; resuming refuses a file that holds another setting or another image
+under the same ECG and variant (another size, layout or build of the rows), so nothing is skipped as done by mistake.
 
 ``blank`` and ``text_only`` send one shared request each (``SHARED_CONDITIONS``), so they show one answer, not a rate.
 Abstention rates come from a controls file (``build_dataset --controls``) under the ``image`` condition: each control
@@ -64,6 +66,32 @@ def read_jsonl_tolerant(path: Path) -> list[dict]:
             except json.JSONDecodeError:
                 logger.warning("dropping a torn line in %s", path)
     return rows
+
+
+def image_ref(row: dict) -> str | None:
+    """The image path the row's user turn names, as written in the rows file; None for a row with no image."""
+    parts = read_conversation(row)[0]["content"]
+    return parts[0].get("image") if len(parts) > 1 else None
+
+
+def resume_keys(earlier: list[dict], rows: list[dict], setting: dict, out: Path) -> set[tuple]:
+    """The (ecg_id, variant, condition) keys that ``earlier`` answers in ``out`` already cover for ``rows``.
+
+    The key names neither the setting nor the image, so one answer file must hold one of each: answers from another
+    model, seed, effort or route are refused, and so are answers to another image under the same ECG and variant
+    (rows of another size, layout or build carry the same variant name). Answers written before answers named their
+    image are not checked for it."""
+    clash = [r for r in earlier if any(k in r and r[k] != v for k, v in setting.items())]
+    if clash:
+        found = {k: clash[0].get(k) for k in setting}
+        raise SystemExit(f"{out} holds answers from another setting ({found}); write to a new --out")
+    asked = {(r["ecg_id"], r["variant"]): image_ref(r) for r in rows}
+    moved = [r for r in earlier if "image" in r and asked.get((r["ecg_id"], r["variant"]), r["image"]) != r["image"]]
+    if moved:
+        key = (moved[0]["ecg_id"], moved[0]["variant"])
+        raise SystemExit(f"{out} holds answers to other images (ECG {key[0]} {key[1]}: {moved[0]['image']}, these rows "
+                         f"ask {asked[key]}); write to a new --out")
+    return {(r["ecg_id"], r["variant"], r["condition"]) for r in earlier}
 
 
 def build_shuffle(rows: list[dict], seed: int) -> dict[int, int]:
@@ -263,16 +291,9 @@ def main() -> None:
     shuffle = build_shuffle(rows, args.seed) if "shuffled" in conditions else {}
     done = set()
     if args.out.exists():
-        earlier = read_jsonl_tolerant(args.out)
-        # The resume key is the row and condition only, so an answer file must hold one setting: refuse to append a
-        # run with another model, seed, effort or route instead of silently keeping the old answers.
         setting = {"model": args.model, "seed": args.seed, "reasoning_effort": args.reasoning_effort,
                    "mode": "probe" if args.probe else ("route-" + args.answer_route if args.answer_route else "free")}
-        clash = [r for r in earlier if any(k in r and r[k] != v for k, v in setting.items())]
-        if clash:
-            found = {k: clash[0].get(k) for k in setting}
-            raise SystemExit(f"{args.out} holds answers from another setting ({found}); write to a new --out")
-        done = {(r["ecg_id"], r["variant"], r["condition"]) for r in earlier}
+        done = resume_keys(read_jsonl_tolerant(args.out), rows, setting, args.out)
     todo = [(i, c) for c in conditions for i, r in enumerate(rows) if (r["ecg_id"], r["variant"], c) not in done]
     logger.info(f"{len(todo)} rows to answer ({len(done)} already done)")
 
@@ -333,7 +354,8 @@ def main() -> None:
         if args.probe:
             probs = probe(messages)
             out = {"ecg_id": row["ecg_id"], "variant": row["variant"], "condition": condition, "model": args.model,
-                   "mode": "probe", "seed": args.seed, "reasoning_effort": args.reasoning_effort,
+                   "image": image_ref(row), "mode": "probe", "seed": args.seed,
+                   "reasoning_effort": args.reasoning_effort,
                    "content": "", "reasoning": None, "finish_reason": None,
                    "statement_probs": probs, "statements": {n: (None if p is None else p >= 0.5)
                                                             for n, p in probs.items()},
@@ -370,6 +392,7 @@ def main() -> None:
             "variant": row["variant"],
             "condition": condition,
             "model": args.model,
+            "image": image_ref(row),
             "content": content,
             "reasoning": choice["message"].get("reasoning_content") or choice["message"].get("reasoning"),
             "finish_reason": choice.get("finish_reason"),

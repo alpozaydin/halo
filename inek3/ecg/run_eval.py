@@ -16,6 +16,10 @@ and seeds) adds the paired, patient-bootstrap difference ours minus base. ``--pr
 ``inek3.ecg.prevalence`` from the training rows) adds the prevalence decision rule as a second, separately labelled
 condition; it is off by default.
 
+One ``--out`` holds one model on one set of rows with one route: another ``--variant``, ``--part``, rows file or
+``--answer-route`` needs its own ``--out``. run_eval and predict refuse a mixed one instead of skipping rows as done;
+rerunning the same command into the same ``--out`` resumes.
+
 The block opens with the selection score S, the checkpoint rule's number: the mean of superclass macro balanced
 accuracy (PTB-XL labels) and rhythm macro balanced accuracy on the rate-consistent labels (``rhythms_rate``), from the
 decisions ``report.parse_answer`` reads in the answer text. It is computed by ``sweep_readout.selection``, the code
@@ -76,6 +80,20 @@ def select_rows(rows: list[dict], part: str, split_file: Path) -> list[dict]:
         raise SystemExit(f"no row of --rows is in the {part} half of {split_file.name}; use --part all for other sets")
     print(f"rows: {len(chosen)} of {len(rows)} in the {part} half ({len(stray)} excluded records dropped)", flush=True)
     return chosen
+
+
+def write_rows(out: Path, rows: list[dict]) -> Path:
+    """Write the rows this call scores to ``<out>/rows.jsonl``. An ``--out`` that holds a run on other rows (another
+    ``--variant``, ``--part``, rows file or build) is refused: its answers would be mixed with this run's and its
+    reports and summary overwritten. Rerunning the same command into the same ``--out`` resumes."""
+    path = out / "rows.jsonl"
+    text = "".join(json.dumps(r) + "\n" for r in rows)
+    if path.exists() and path.read_text() != text:
+        raise SystemExit(f"{out} holds a run on other rows (another --variant, --part or rows file); "
+                         "write to a new --out")
+    out.mkdir(parents=True, exist_ok=True)
+    path.write_text(text)
+    return path
 
 
 def _fmt(ci: dict) -> str:
@@ -230,9 +248,7 @@ def main() -> None:
         ap.error("--variant must name one variant (clean, photo or phone)")
     rows = [r for r in rows if r["variant"] == args.variant]
     rows = select_rows(rows, args.part, args.split_file)
-    args.out.mkdir(parents=True, exist_ok=True)
-    rows_path = args.out / "rows.jsonl"
-    rows_path.write_text("".join(json.dumps(r) + "\n" for r in rows))
+    rows_path = write_rows(args.out, rows)
     label_sets = [s for s in LABEL_SETS if s == "rhythms" or all(s in r for r in rows)]
     route = "" if args.answer_route == "free" else args.answer_route
     setting = {"effort": args.reasoning_effort, "route": args.answer_route,
