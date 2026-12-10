@@ -114,6 +114,7 @@ class _EpisodeRuntimeState:
     acquired_cal_strip: bool = False
     python_calls: list[dict[str, Any]] = field(default_factory=list)
     staged_version: int = 0
+    turns_used: int = 0
 
 
 def _stage_npz_in_session(
@@ -286,23 +287,32 @@ class CardioLabForensicsEnvironment(AsyncNativeToolUseEnvironment):
             keys = ["signal", "leads", "fs_reported"]
             if cal_to_stage is not None:
                 keys.append("calibration_strip")
-            return json.dumps(
-                {
-                    "file": "ecg.npz",
-                    "acquired_leads": state.acquired_leads,
-                    "shape": [int(state.observed_sig12.shape[0]), len(state.acquired_leads)],
-                    "fs_reported": float(state.spec.reported_fs),
-                    "calibration_strip_requested": bool(include_calibration_strip),
-                    "calibration_strip_available": cal_to_stage is not None,
-                    "keys": keys,
-                },
-                sort_keys=True,
-            )
+            rem = max(0, int(self.max_turns) - int(state.turns_used))
+            resp_obj: dict[str, Any] = {
+                "file": "ecg.npz",
+                "acquired_leads": state.acquired_leads,
+                "shape": [int(state.observed_sig12.shape[0]), len(state.acquired_leads)],
+                "fs_reported": float(state.spec.reported_fs),
+                "calibration_strip_requested": bool(include_calibration_strip),
+                "calibration_strip_available": cal_to_stage is not None,
+                "keys": keys,
+                "turn": int(state.turns_used),
+                "max_turns": int(self.max_turns),
+                "turns_remaining": rem,
+            }
+            if rem <= 1:
+                resp_obj["notice"] = "FINAL TURN NEXT: Do NOT call any tool next turn; emit your final <assessment> JSON in a plain assistant message now."
+            return json.dumps(resp_obj, sort_keys=True)
 
         def run_python(code: str) -> str:
             state = _ACTIVE_STATE.get()
             if state is None:
                 raise SandboxInfraError("no active CardioLab episode state")
+            rem = max(0, int(self.max_turns) - int(state.turns_used))
+            if rem <= 1:
+                footer = f"\n[Turn {state.turns_used}/{self.max_turns} — FINAL TURN NEXT: emit your final <assessment> JSON in a plain message with NO tool call.]"
+            else:
+                footer = f"\n[Turn {state.turns_used}/{self.max_turns} — {rem} turns remaining]"
             try:
                 out = run_code_via_sandbox(
                     code,
@@ -311,7 +321,7 @@ class CardioLabForensicsEnvironment(AsyncNativeToolUseEnvironment):
                     language="python",
                 )
                 state.python_calls.append({"code": code, "stdout": out, "ok": True})
-                return out
+                return (out or "") + footer
             except SandboxInfraError:
                 raise
             except Exception as exc:
@@ -419,7 +429,9 @@ class CardioLabForensicsEnvironment(AsyncNativeToolUseEnvironment):
     @contextmanager
     def _episode_binding(self, trajectory: Trajectory) -> Iterator[None]:
         with super()._episode_binding(trajectory):
-            token = _ACTIVE_STATE.set(self._state_for(trajectory))
+            state = self._state_for(trajectory)
+            state.turns_used = sum(1 for m in trajectory.messages if m.role == "assistant")
+            token = _ACTIVE_STATE.set(state)
             try:
                 yield
             finally:

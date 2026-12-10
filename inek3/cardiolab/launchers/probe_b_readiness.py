@@ -198,10 +198,13 @@ async def _run_one_episode(
             if m.role != "system"
         ]
 
-        return {
+        verdict_correct = bool(float((bd.get("components") or {}).get("verdict", 0.0)) >= 0.999)
+        ep_out: dict[str, Any] = {
             "episode_uid": row["episode_spec"]["episode_uid"],
             "task_family": row["task_family"],
             "expected_abstain": bool(row["episode_spec"]["expected_abstain"]),
+            "expected_verdict": row["episode_spec"]["expected_verdict"],
+            "unseen_corruption": bool((row["episode_spec"].get("corruption_params") or {}).get("unseen_corruption", False)),
             "completed": bool(traj.info.get(COMPLETED_KEY, False)),
             "truncated": truncated,
             "invalid": bool(traj.info.get(EPISODE_INVALID_KEY, False)),
@@ -209,8 +212,11 @@ async def _run_one_episode(
             "total_reward": float(traj.total_reward),
             "schema_ok": bool(bd.get("schema_ok", False)),
             "gate_passed": bool(bd.get("gate_passed", False)),
+            "verdict_correct": verdict_correct,
             "gate_failures": list(bd.get("gate_failures") or []),
             "components": dict(bd.get("components") or {}),
+            "meas_errors": dict(bd.get("meas_errors") or {}),
+            "recon_metrics": dict(bd.get("recon_metrics") or {}),
             "turns": turns_taken,
             "valid_tool_calls": valid_tool_calls,
             "parser_error_turns": parser_error_turns,
@@ -224,7 +230,10 @@ async def _run_one_episode(
             "completion_tokens": completion_tokens,
             "latency_s": round(elapsed, 3),
             "transcript_preview": compact_transcript,
+            "final_response": str(traj.info.get("final_response", ""))[:4000],
+            "full_messages": [m.to_dict(include_thinking=True) for m in traj.messages],
         }
+        return ep_out
     finally:
         env.cleanup([ep_id])
 
@@ -278,15 +287,20 @@ def diagnose_cold_start_behavior(summary: dict[str, Any]) -> dict[str, Any]:
 
 
 async def run_probe_b(args: argparse.Namespace) -> dict[str, Any]:
+    all_rows: list[dict[str, Any]] = []
     buckets: dict[str, list[dict[str, Any]]] = defaultdict(list)
     with args.dataset.open("r", encoding="utf-8") as f:
         for line in f:
             row = json.loads(line)
+            all_rows.append(row)
             buckets[row["task_family"]].append(row)
 
     selected: list[dict[str, Any]] = []
-    for fam in PILOT1_TASK_FAMILIES:
-        selected.extend(buckets[fam][: args.per_family])
+    if args.per_family <= 0:
+        selected = all_rows
+    else:
+        for fam in PILOT1_TASK_FAMILIES:
+            selected.extend(buckets[fam][: args.per_family])
 
     # Run deterministic DSP & acquisition baselines on the EXACT same 36 dev tasks for direct comparison!
     selected_specs = [EpisodeSpec.from_dict(r["episode_spec"]) for r in selected]
@@ -300,23 +314,34 @@ async def run_probe_b(args: argparse.Namespace) -> dict[str, Any]:
             "mean_leads_acquired": round(float(np.mean([x["n_leads_acquired"] for x in pruns])), 2),
         }
 
-    env = build_environment(
-        "cardiolab_forensics",
-        {
-            "sandbox_backend": args.sandbox_backend,
-            "max_turns": args.max_turns,
-            "code_timeout": 15.0,
-            "carry_reasoning": True,
-            "reasoning_effort": args.reasoning_effort,
-        },
-    )
+    envs = [
+        build_environment(
+            "cardiolab_forensics",
+            {
+                "sandbox_backend": args.sandbox_backend,
+                "max_turns": args.max_turns,
+                "code_timeout": 15.0,
+                "carry_reasoning": True,
+                "reasoning_effort": args.reasoning_effort,
+            },
+        )
+        for _ in range(max(1, args.num_envs))
+    ]
 
     sem = asyncio.Semaphore(args.concurrency)
     t_wall_start = time.perf_counter()
+    stream_path = args.output_json.with_suffix(".episodes.jsonl")
+    stream_path.parent.mkdir(parents=True, exist_ok=True)
+    stream_path.write_text("", encoding="utf-8")
+    completed_count = 0
+    total_episodes = len(selected) * args.k
+    write_lock = asyncio.Lock()
 
-    async def _bounded(row: dict[str, Any]) -> dict[str, Any]:
+    async def _bounded(idx: int, row: dict[str, Any]) -> dict[str, Any]:
+        nonlocal completed_count
+        env = envs[idx % len(envs)]
         async with sem:
-            return await _run_one_episode(
+            res = await _run_one_episode(
                 env,
                 row,
                 base_url=args.base_url,
@@ -328,12 +353,24 @@ async def run_probe_b(args: argparse.Namespace) -> dict[str, Any]:
                 request_timeout=args.request_timeout,
                 with_tools=(not args.no_tools),
             )
+            async with write_lock:
+                completed_count += 1
+                with stream_path.open("a", encoding="utf-8") as sf:
+                    sf.write(json.dumps(res) + "\n")
+                if completed_count % 8 == 0 or completed_count == total_episodes:
+                    print(
+                        f"[{completed_count}/{total_episodes}] elapsed={time.perf_counter() - t_wall_start:.1f}s "
+                        f"last_fam={res['task_family']} obj={res['objective']:.3f} turns={res['turns']} trunc={res['truncated']}",
+                        flush=True,
+                    )
+            return res
 
     try:
-        tasks = [_bounded(row) for row in selected for _ in range(args.k)]
+        tasks = [_bounded(i, row) for i, (row, _) in enumerate((r, rep) for r in selected for rep in range(args.k))]
         results = await asyncio.gather(*tasks)
     finally:
-        env.close()
+        for e in envs:
+            e.close()
 
     wall_s = time.perf_counter() - t_wall_start
 
@@ -411,6 +448,20 @@ async def run_probe_b(args: argparse.Namespace) -> dict[str, Any]:
         "completion_rate": round(float(np.mean([1.0 if r["completed"] else 0.0 for r in results])), 4),
         "truncation_rate": round(float(np.mean([1.0 if r["truncated"] else 0.0 for r in results])), 4),
         "infra_invalid_rate": round(float(np.mean([1.0 if r["invalid"] else 0.0 for r in results])), 4),
+        "artifact_verdict_accuracy": round(float(np.mean([1.0 if r["verdict_correct"] else 0.0 for r in results])), 4),
+        "measurement_mae": {
+            mk: round(float(np.mean([float(r["meas_errors"][mk]) for r in results if mk in (r.get("meas_errors") or {})])), 2)
+            for mk in ("hr_bpm", "qrs_ms", "qt_ms", "qtc_ms", "axis_deg")
+            if any(mk in (r.get("meas_errors") or {}) for r in results)
+        },
+        "reconstruction_valid_rate": round(
+            float(np.mean([float((r.get("recon_metrics") or {}).get("valid", 0.0)) for r in results if r.get("recon_metrics")])),
+            4,
+        ) if any(r.get("recon_metrics") for r in results) else None,
+        "reconstruction_mean_corr": round(
+            float(np.mean([float((r.get("recon_metrics") or {}).get("corr", 0.0)) for r in results if (r.get("recon_metrics") or {}).get("valid", 0.0) > 0.5])),
+            4,
+        ) if any((r.get("recon_metrics") or {}).get("valid", 0.0) > 0.5 for r in results) else None,
         "schema_ok_rate": round(float(np.mean([1.0 if r["schema_ok"] else 0.0 for r in results])), 4),
         "reward_objective_dist": _dist_stats([r["objective"] for r in results]),
         "reward_component_dists": {ck: _dist_stats(vs) for ck, vs in sorted(comp_vals.items())},
@@ -457,7 +508,8 @@ async def run_probe_b(args: argparse.Namespace) -> dict[str, Any]:
         "unsuccessful_examples": sorted(fail, key=lambda x: x["objective"])[:4],
         "reward_hacking_candidates": hack_candidates[:4],
     }
-    return {"summary": summary, "representative_trajectories": representative, "episodes": results}
+    compact_episodes = [{k: v for k, v in r.items() if k != "full_messages"} for r in results]
+    return {"summary": summary, "representative_trajectories": representative, "episodes": compact_episodes}
 
 
 def main() -> None:
@@ -468,6 +520,7 @@ def main() -> None:
     p.add_argument("--per-family", type=int, default=4, help="Tasks per family (4 x 9 = 36 stratified dev tasks)")
     p.add_argument("--k", type=int, default=8, help="Rollouts per task for pass@1 / pass@8 & group variance")
     p.add_argument("--concurrency", type=int, default=16)
+    p.add_argument("--num-envs", type=int, default=4, help="Parallel sandbox environments for concurrency")
     p.add_argument("--max-turns", type=int, default=8)
     p.add_argument("--temperature", type=float, default=1.0)
     p.add_argument("--max-tokens", type=int, default=4096)
