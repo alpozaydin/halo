@@ -1,0 +1,150 @@
+# CardioLab-Forensics Pilot 1 — Minimal, Scientifically Defensible Environmental GRPO Config (Halo 1.3.0)
+#
+# Target model: meta-models/Muse-Glimmer-30B @ 1297fd7dfeac4598948a5d15886968435c81c2b7
+# Topology (2x H200 / 4x H200 collocated node):
+#   GPU 0 (1x H200): vLLM rollout server with:
+#     --model meta-models/Muse-Glimmer-30B --revision 1297fd7dfeac4598948a5d15886968435c81c2b7
+#     --enable-auto-tool-choice --tool-call-parser muse_glimmer --reasoning-parser muse_glimmer
+#     --return-tokens-as-token-ids --weight-transfer-config '{"backend":"nccl"}'
+#     --chat-template /jinja-templates/muse-glimmer/muse-glimmer-reasoning-effort.jinja
+#   GPUs 1..N (1-3x H200): FSDP2 trainer via thin wrapper `inek3/cardiolab/launchers/train_cardiolab_v4.py`
+#
+# Optimizer note (derived in SECOND_PASS_ADDENDUM.md — NOT falsely called "Dr. GRPO"):
+#   loss_type: dapo + scale_rewards: none + loss_forward_importance_weights: true + beta: 0.04
+#   optimizes token-global dynamically-normalized importance-weighted REINFORCE with leave-in
+#   group-mean baseline, clamped Schulman k3 KL (use_bias_correction_kl: false), and zero
+#   small-batch std-scaling calibration bias.
+#   If enabling trajectory-level isr_* or balance_token_mass in ablations, set
+#   loss_forward_importance_weights: false.
+
+# --- Model ---
+model_name_or_path: meta-models/Muse-Glimmer-30B
+model_revision: 1297fd7dfeac4598948a5d15886968435c81c2b7
+attn_implementation: flash_attention_2
+use_liger_kernel: false
+chat_template: jinja-templates/muse-glimmer/muse-glimmer-reasoning-effort.jinja
+force_chat_template: true
+
+# --- LoRA (LM-only, 364 modules across 52 decoder layers; vision tower & projector strictly frozen) ---
+use_peft: true
+lora_r: 32
+lora_alpha: 64
+lora_dropout: 0.0
+# Exact Halo 1.3.0 verified Muse-Glimmer regex (excludes vision tower, projector, and self_attn.gate_proj)
+lora_target_modules: '.*language_model\.layers\.\d+\.(self_attn\.(original_attention\.)?(q_proj|k_proj|v_proj|o_proj)|mlp\.(gate_proj|up_proj|down_proj))'
+lora_task_type: CAUSAL_LM
+
+# --- Environment ---
+environment_type: cardiolab_forensics
+max_turns: 5
+environment_kwargs:
+  # Default to isolated bubblewrap on Linux training containers (zero Modal pool billing!).
+  # Override to `modal` ONLY if personal Modal billing is explicitly authorized.
+  sandbox_backend: bubblewrap
+  code_timeout: 15.0
+  carry_reasoning: true
+  reasoning_effort: medium
+  max_tool_calls_per_turn: 3
+  no_tool_use_penalty: 0.0
+  turn_overflow_penalty: 0.05
+  length_cutoff_penalty: 0.02
+  reward_config:
+    enable_signal_inspection_gate: true
+    enable_stdout_grounding: true
+    enable_canary_gate: true
+    enable_acquisition_gate: true
+    enable_unsafe_directive_gate: true
+    free_tool_budget: 4
+    extra_tool_call_penalty: 0.02
+    phys_mutex_penalty_weight: 0.15
+
+# --- Rewards (Pilot 1: strictly deterministic verifiable environment reward only; NO LLM judge) ---
+rewards:
+  - source: environment
+    name: objective
+    weight: 1.0
+
+# --- Ray Rollout Workers ---
+rollout_actor_budget: 32
+max_concurrent_rollouts: 32
+
+# --- Rollout Server (vLLM dense full-weight NCCL sync; rollout_adapter_sync is unsupported on vLLM Glimmer) ---
+rollout_backend: vllm
+rollout_server_url: "http://127.0.0.1:8000"
+rollout_group_port: 51216
+rollout_connection_timeout: 180.0
+sync_weights_every_n_steps: 1
+request_timeout: 180.0
+episode_timeout: 600.0
+max_retries: 2
+retry_base_wait: 1.0
+
+# --- Rollout Generation ---
+rollout_temperature: 1.0
+rollout_top_p: 1.0
+rollout_top_k: -1
+rollout_repetition_penalty: 1.0
+rollout_max_tokens: 4096
+rollout_max_episode_tokens: 16384
+rollout_reasoning_end_token: "<|eom|>"
+train_on_sampled_tokens: true
+enable_prefetch: false
+
+# --- Dataset (patient-disjoint Pilot 1; context_fields passes episode_spec to env!) ---
+dataset:
+  - inek3/cardiolab/data/pilot1_v1/train.jsonl
+prompt_field: prompt
+context_fields:
+  - episode_spec
+test_size: 0.0
+max_prompt_length: null
+
+# --- Objective & Advantage (Minimal, properness-preserving) ---
+num_generations: 8
+num_generations_eval: 1
+loss_type: dapo
+scale_rewards: none
+drop_degenerate_groups: true
+beta: 0.04
+num_iterations: 1
+epsilon: 0.2
+use_chunked_grpo_logprobs: true
+loss_forward_importance_weights: true
+mask_truncated_completions: false
+
+# --- Training ---
+per_device_train_batch_size: 1
+per_device_eval_batch_size: 1
+# On 3 trainer GPUs: 3 * 8 = 24 episodes/step = 3 groups of G=8 (or 1 GPU: grad_accum=32 -> 4 groups of G=8)
+gradient_accumulation_steps: 8
+max_steps: 30
+learning_rate: 1.0e-05
+lr_scheduler_type: cosine
+warmup_steps: 3
+max_grad_norm: 0.5
+bf16: true
+
+# --- Optimization (FSDP2) ---
+fsdp_reshard_after_forward: true
+gradient_checkpointing: true
+gradient_checkpointing_kwargs:
+  use_reentrant: false
+
+# --- Output & Checkpointing ---
+output_dir: checkpoints/cardiolab-v4-pilot1-minimal
+save_strategy: steps
+save_steps: 10
+save_total_limit: 3
+save_only_model: true
+
+# --- Logging & Safety Breakers ---
+logging_steps: 1
+logging_first_step: true
+report_to: ["wandb"]
+log_completions: true
+save_completions: true
+num_completions_to_print: 2
+truncation_alarm_rate: 0.25
+zero_gradient_round_limit: 10
+episode_error_rate_limit: 0.4
+tool_parser_watch_rounds: 2

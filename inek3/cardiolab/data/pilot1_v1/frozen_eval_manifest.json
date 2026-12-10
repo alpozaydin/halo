@@ -1,0 +1,85 @@
+{
+  "base_seed": 20261211,
+  "comparison_baselines": [
+    "base_no_tools",
+    "base_with_tools",
+    "conventional_dsp_reference",
+    "oracle_measurement_upper_bound",
+    "rft_cold_start_if_triggered",
+    "environmental_rl_pilot1"
+  ],
+  "dev_split_sha256": "6715777a4f271e573a2b6eb4d2da82222c62543563d707cf60f32a808bd94797",
+  "eval_frozen_split": {
+    "family_counts": {
+      "cal_pulse_identifiable_speed": 12,
+      "clean_quantitative": 12,
+      "dextrocardia_control": 12,
+      "lead_reversal_invertible": 12,
+      "non_ecg_trace_other": 12,
+      "non_invertible_rl_swap": 12,
+      "recoverable_noise_drift": 12,
+      "uncalibrated_speed_ambiguous": 12,
+      "unrecoverable_dropout_clip": 12
+    },
+    "n_episodes": 108,
+    "n_unique_patients": 108,
+    "path": "/Users/ahmeterdempmk/Desktop/halo-competition/worktrees/cardiolab-v4/inek3/cardiolab/data/pilot1_v1/eval_frozen.jsonl",
+    "sha256": "fc335735af5c289e0c4792e9670797dfbbd0f5d9dc3698ea180c794c4f19ab3d",
+    "unseen_corruption_episodes": 12
+  },
+  "eval_patient_ids_sha256": "ea941e93a8901ff3bc41dfeec6863537371855cc59d26325c29c12568ebdf539",
+  "external_dataset_slots": [
+    {
+      "license": "CC BY 4.0",
+      "name": "PTB-XL fold 9 (dev/held-out real 12-lead ECGs)",
+      "patient_isolation": "Strict PTB-XL stratified fold 9; fold 10 untouched for Stage-1 final lock",
+      "status": "compatible_when_wfdb_staged"
+    },
+    {
+      "license": "ODC-By 1.0",
+      "name": "LUDB (Lobachevsky University ECG Database, 200 cardiologist-delineated 12-lead ECGs)",
+      "status": "compatible_external_measurement_benchmark",
+      "tasks": [
+        "clean_quantitative",
+        "recoverable_noise_drift"
+      ]
+    },
+    {
+      "license": "CC0 1.0",
+      "name": "SPH (Chapman-Shaoxing / Shandong Provincial Hospital 12-lead ECG)",
+      "status": "compatible_external_rhythm_benchmark",
+      "tasks": [
+        "clean_quantitative",
+        "lead_reversal_invertible",
+        "dextrocardia_control"
+      ]
+    },
+    {
+      "license": "CC BY 4.0",
+      "name": "CODE-test (Ribeiro et al. 827 cardiologist-annotated 12-lead ECGs)",
+      "status": "compatible_external_diagnostic_benchmark",
+      "tasks": [
+        "clean_quantitative"
+      ]
+    },
+    {
+      "license": "PhysioNet Credentialed Health Data License 1.5.0",
+      "name": "MIMIC-IV-ECG",
+      "status": "EXCLUDED_from_third_party_cloud_eval_due_to_DUA"
+    }
+  ],
+  "frozen_utc_date": "2026-12-11",
+  "manifest_version": "cardiolab_pilot1_eval_v1",
+  "patient_disjointness_verified": true,
+  "preregistered_success_criteria": {
+    "metric_1_overall_frozen_eval_gain": "+0.15 absolute mean objective over Base-with-tools on eval_frozen (95% bootstrap CI > 0)",
+    "metric_2_unseen_corruption_generalization": "+0.12 absolute mean objective over Base-with-tools on unseen ra_ll_swap + 60Hz/0.38Hz slice",
+    "metric_3_justified_abstention_f1": ">= 0.85 abstention F1 across uncalibrated_speed, rl_swap, dropout/clip, and non_ecg without hurting answerable recall (> 0.90)",
+    "metric_4_active_sensing_precision": ">= 0.85 rate of acquiring V2-V6 on LA-RA vs dextrocardia and calibration_strip on speed-ambiguity tasks",
+    "metric_5_calibration_non_degradation": "Weighted Brier score strictly better than prevalence-constant baseline and ECE <= Base-with-tools",
+    "metric_6_compute_normalized_gain": "Positive gain persists when matched on <= 4 tool calls and <= 2.5k assistant tokens per episode",
+    "metric_7_visual_retention": "Stage-1 visual ECG macro-AUROC delta >= -0.015 (guaranteed 0.0 drift on frozen vision encoder + LM-only LoRA unless text adapter merged; evaluated explicitly before any merge!)",
+    "primary_hypothesis": "Environmental RL on CardioLab-Forensics teaches Muse-Glimmer-30B active POMDP ECG investigation (lead/calibration acquisition, artifact discrimination, ST-preserving denoising, and justified abstention) beyond base-with-tools and at comparable or better compute-normalized efficiency."
+  },
+  "train_split_sha256": "de1365e2f5826d8becc93f2f9df97220ca4d068db94a4efa49faf6008d279eaa"
+}
