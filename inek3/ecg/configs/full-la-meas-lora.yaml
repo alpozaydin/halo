@@ -1,0 +1,73 @@
+# SFT, the full run (U2.1) in format (b), L+A-meas: the recipe of Gate 1 arm L+A-meas (gate1-la-meas-lora.yaml) on
+# all of folds 1 to 8. Against that arm's config only these lines differ: the two dataset paths, test_size, the
+# checkpoint and eval interval, save_total_limit and output_dir. Nothing that changes training does.
+# ECG rows: 19,591 (card 2026-12-09-full-dataset-build: rate-consistent rhythm labels, oversampling, 3% abstain rows,
+# measurement lines). Replay rows: the 6,900 fresh ones of card 2026-12-09-replay-rows-full, in the same row format
+# and mix as the arms' 666.
+# The route-token mask is on only through the environment, so launch with
+#   modal run inek3/modal/ecg_pipeline.py::train --config inek3/ecg/configs/full-la-meas-lora.yaml \
+#     --seed 42 --env HALO_MASK_TURN_START_ROUTE=76976
+# A second launch into the same output_dir resumes from its newest checkpoint; a new run needs a new output_dir.
+
+# --- Model ---
+model_name_or_path: meta-models/Muse-Glimmer-30B
+model_revision: 1297fd7dfeac4598948a5d15886968435c81c2b7
+use_liger_kernel: false
+
+# --- Dataset ---
+dataset:
+- /mnt/halo/ecg/full/train-la-meas.jsonl
+# The 6,900 fresh replay rows, 26.0% of this mix, in shuffled order. replay.jsonl holds the same rows ordered by
+# source with the tool rows last; the JSON loader then types `tools` as null from the first 10 MB and fails.
+- /mnt/halo/replay/replay-full/train-mix.jsonl
+conversation_field: prompt
+reasoning_effort_field: reasoning_effort
+tools_field: tools                            # declared, so Halo keeps it when it mixes the two datasets
+# Monitors the loss only; the fold-9 generation eval (inek3/ecg/predict.py, evaluate.py) decides the gate.
+test_size: 0.01                               # by row over the mix; 0.02 would be about 550 rows at every eval
+remove_unused_columns: false
+
+# --- LoRA ---
+use_peft: true
+lora_r: 64
+lora_alpha: 128
+lora_target_modules: '.*language_model\.layers\.\d+\.(self_attn\.(original_attention\.)?(q_proj|k_proj|v_proj|o_proj)|mlp\.(gate_proj|up_proj|down_proj))'
+
+# --- Training ---
+seed: 42                              # written out; the pilot and arms R and M ran with it by default
+data_seed: 42
+per_device_train_batch_size: 1        # image rows on FA4 train one row per device step
+per_device_eval_batch_size: 1
+num_train_epochs: 1.0
+gradient_accumulation_steps: 16
+gradient_checkpointing_kwargs:
+  use_reentrant: false
+learning_rate: 1.0e-04
+lr_scheduler_type: cosine
+warmup_steps: 10
+
+# --- Sequence Length & Packing ---
+max_length: 8192                      # ECG rows ~4,300 tokens; replay rows with reasoning up to 8,192
+packing: false
+
+# --- Output ---
+output_dir: /mnt/halo/checkpoints/full-la-meas-lora
+eval_strategy: steps
+eval_steps: 205                       # one eighth of an epoch: 26,491 rows, 1% held out, 1,640 steps at 16 rows
+save_strategy: steps
+save_steps: 205
+save_total_limit: 9                   # every checkpoint of the run is kept (about 2.3 GB each)
+save_only_model: false               # an adapter's optimizer state is small; keeps a crashed run resumable
+
+# --- Logging ---
+logging_steps: 1
+logging_first_step: true
+report_to: none
+
+# --- Data ---
+dataloader_num_workers: 4
+
+# --- Tokens & chat template ---
+chat_template: jinja-templates/muse-glimmer/muse-glimmer-reasoning-effort.jinja
+force_chat_template: true
+assistant_message_template: "<|start|>assistant"

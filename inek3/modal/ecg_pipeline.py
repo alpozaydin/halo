@@ -14,9 +14,13 @@ weights), so a trained adapter is merged on CPU and the merged checkpoint is ser
 The build image clones ecg-image-kit (BSD-3) at a pinned commit, so nothing large is uploaded from the laptop.
 """
 
+import hashlib
+import json
 import logging
+import math
 import os
 import shlex
+import struct
 import subprocess
 import time
 import urllib.request
@@ -53,6 +57,7 @@ PTBXL_PLUS_STATEMENTS_URL = "https://physionet.org/files/ptb-xl-plus/1.0.1/label
 PTBXL_DIR = MOUNT / "ecg" / "raw" / "ptb-xl-1.0.3"
 BUILD_CPUS = 32
 B200_USD_PER_HOUR = 7.49  # Modal's list price on Dec 8, 2026; the cost line in the training log uses it
+MULTI_GPUS = 4  # ranks of train_multi; with gradient_accumulation_steps 4 the effective batch stays 16 rows
 
 app = modal.App("inek3-ecg")
 volume = modal.Volume.from_name("halo-runs", create_if_missing=True, version=2)
@@ -142,20 +147,12 @@ def build(name: str, split: str, extra: str = "") -> None:
         volume.commit()  # keep the images already rendered if the build dies
 
 
-# Modal can preempt a GPU function and then reruns it on the same input, so the timeout covers a full-resolution
-# run of 1.5 epochs (about 10.7 h) and every launch resumes.
-@app.function(image=train_image, gpu="B200", volumes={str(MOUNT): volume}, timeout=24 * 3600)
-def train(config: str, overrides: str = "", env: str = "", seed: int = -1, card: str = "") -> None:
-    """Run Halo's SFT script on ``config`` (a repo-relative YAML) with optional ``--key=value`` overrides and
-    ``KEY=VALUE`` environment variables, comma separated (e.g. ``HALO_MASK_TURN_START_ROUTE=76976``).
-
-    ``seed`` (0 or more) sets both ``seed`` and ``data_seed``; ``card`` is the run's result card id, printed in the
-    log. Every launch passes ``resume_from_checkpoint=true``: Halo resumes from the newest complete checkpoint in
-    ``output_dir`` and starts fresh when there is none, so a new run needs a new ``output_dir``."""
+def _train(launcher: list[str], gpus: int, config: str, overrides: str, env: str, seed: int, card: str) -> None:
+    """Run Halo's SFT script through ``launcher`` and log the command, the wall time and the cost of ``gpus`` B200s."""
     extra_env = dict(kv.split("=", 1) for kv in env.split(",") if kv.strip())
     seed_flags = [f"--seed={seed}", f"--data_seed={seed}"] if seed >= 0 else []
     resume = "--resume_from_checkpoint=true"
-    cmd = ["python", "scripts/training/sft.py", config, *shlex.split(overrides), *seed_flags, resume]
+    cmd = [*launcher, "scripts/training/sft.py", config, *shlex.split(overrides), *seed_flags, resume]
     logger.info(f"[train] card: {card or 'none'}; extra env: {extra_env}; command: {shlex.join(cmd)}")
     for sub in ("hf", "hf/datasets", "checkpoints"):
         (MOUNT / sub).mkdir(parents=True, exist_ok=True)
@@ -168,9 +165,66 @@ def train(config: str, overrides: str = "", env: str = "", seed: int = -1, card:
         # Wall time of the training process only: container start and the image pull are billed on top.
         logger.info(
             f"[train] card: {card or 'none'}; wall time {hours * 60:.1f} min; "
-            f"about ${hours * B200_USD_PER_HOUR:.2f} at ${B200_USD_PER_HOUR}/h for one B200"
+            f"about ${hours * B200_USD_PER_HOUR * gpus:.2f} at ${B200_USD_PER_HOUR}/h for {gpus} B200"
         )
         volume.commit()
+
+
+# Modal can preempt a GPU function and then reruns it on the same input, so the timeout covers a full-resolution
+# run of 1.5 epochs (about 10.7 h) and every launch resumes.
+@app.function(image=train_image, gpu="B200", volumes={str(MOUNT): volume}, timeout=24 * 3600)
+def train(config: str, overrides: str = "", env: str = "", seed: int = -1, card: str = "") -> None:
+    """Run Halo's SFT script on ``config`` (a repo-relative YAML) with optional ``--key=value`` overrides and
+    ``KEY=VALUE`` environment variables, comma separated (e.g. ``HALO_MASK_TURN_START_ROUTE=76976``).
+
+    ``seed`` (0 or more) sets both ``seed`` and ``data_seed``; ``card`` is the run's result card id, printed in the
+    log. Every launch passes ``resume_from_checkpoint=true``: Halo resumes from the newest complete checkpoint in
+    ``output_dir`` and starts fresh when there is none, so a new run needs a new ``output_dir``."""
+    _train(["python"], 1, config, overrides, env, seed, card)
+
+
+# Without a CPU request Modal throttles a container at 16.125 cores (request 0.125 + 16). Four ranks, each with its
+# dataloader workers and the dataset maps, then starve: the first four-GPU dry run prepared its rows six times
+# slower than one GPU and missed Modal's heartbeat for four minutes. 24 cores (limit 40) and 128 GiB are reserved.
+@app.function(
+    image=train_image, gpu=f"B200:{MULTI_GPUS}", cpu=24.0, memory=131072, volumes={str(MOUNT): volume},
+    timeout=24 * 3600,
+)
+def train_multi(config: str, overrides: str = "", env: str = "", seed: int = -1, card: str = "") -> None:
+    """``train`` on ``MULTI_GPUS`` B200s of one node: Halo's data-parallel path, ``torchrun`` on FSDP2.
+
+    The effective batch is rows per device x accumulation x ranks, so pass ``--gradient_accumulation_steps=4`` to
+    keep the 16 rows of the one-GPU configs. A checkpoint written here holds one optimizer shard per rank: it
+    resumes under ``train_multi`` only, and a one-GPU checkpoint does not resume here. The route-token mask reads
+    its variable in every rank, which inherits ``env``.
+
+    Two Halo options cut the per-micro-step traffic of the frozen base without changing what is computed:
+    ``--fsdp_reshard_after_backward=false`` (same arithmetic) and ``--fsdp_defer_grad_sync=true`` (the same sum in
+    another order, so equal to rounding)."""
+    _train(["torchrun", f"--nproc_per_node={MULTI_GPUS}"], MULTI_GPUS, config, overrides, env, seed, card)
+
+
+@app.function(image=train_image, volumes={str(MOUNT): volume}, cpu=2, memory=4096, timeout=600)
+def adapter_keys(adapters: str) -> None:
+    """Print the tensor names, shapes and dtypes of each ``adapter_model.safetensors`` under the comma-separated
+    adapter folders, and whether they all match the first one. Reads only the file headers."""
+    tables = {}
+    for folder in (a.strip() for a in adapters.split(",") if a.strip()):
+        with open(Path(folder) / "adapter_model.safetensors", "rb") as f:
+            header = json.loads(f.read(struct.unpack("<Q", f.read(8))[0]))
+        table = {k: (v["dtype"], tuple(v["shape"])) for k, v in header.items() if k != "__metadata__"}
+        digest = hashlib.sha256(json.dumps(sorted(table.items())).encode()).hexdigest()[:16]
+        params = sum(math.prod(shape) for _, shape in table.values())
+        dtypes = sorted({dtype for dtype, _ in table.values()})
+        logger.info(f"[adapter] {folder}: {len(table)} tensors, {params:,} values, dtypes {dtypes}, digest {digest}")
+        tables[folder] = table
+    first = next(iter(tables.values()))
+    for folder, table in tables.items():
+        same = table == first
+        logger.info(f"[adapter] {folder}: names, shapes and dtypes {'match' if same else 'DIFFER from'} the first")
+        if not same:
+            diff = sorted(set(table) ^ set(first))[:5] or [k for k in table if table[k] != first[k]][:5]
+            logger.info(f"[adapter]   e.g. {diff}")
 
 
 @app.function(image=train_image, volumes={str(MOUNT): volume}, cpu=8, memory=32768, timeout=2 * 3600)

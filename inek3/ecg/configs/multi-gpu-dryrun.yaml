@@ -1,0 +1,71 @@
+# SFT dry run for the multi-GPU launcher (train_multi, torchrun on 4 B200s), not a training recipe.
+# 72 rows: 15 with an image (ECG rows, oversample copies, image abstain rows), 5 no-image abstain rows and 52 text
+# replay rows. With test_size 0.1 that is 64 train rows, one epoch in 4 steps of 16 rows. With at most 15 image rows
+# in 4 steps, one step has at most 3 of them, so in that step a rank trains on no-image rows only.
+# One GPU (the reference):   train       --overrides "--max_steps=4 --output_dir=/mnt/halo/checkpoints/dry4-1gpu"
+# Four GPUs:                 train_multi --overrides "--max_steps=4 --gradient_accumulation_steps=4 \
+#                                         --average_tokens_across_devices=true --output_dir=/mnt/halo/checkpoints/dry4-4gpu"
+# Both with --seed 42 --env HALO_MASK_TURN_START_ROUTE=76976. After 4 steps both have seen the same 64 rows once,
+# so num_unmasked_output_tokens_seen must be equal if every rank applies the route mask.
+
+# --- Model ---
+model_name_or_path: meta-models/Muse-Glimmer-30B
+model_revision: 1297fd7dfeac4598948a5d15886968435c81c2b7
+use_liger_kernel: false
+
+# --- Dataset ---
+dataset:
+- /mnt/halo/ecg/g1/dry4-ecg.jsonl
+- /mnt/halo/ecg/g1/dry4-replay.jsonl
+conversation_field: prompt
+reasoning_effort_field: reasoning_effort
+tools_field: tools                            # declared, so Halo keeps it when it mixes the two datasets
+# Monitors the loss only; the fold-9 generation eval (inek3/ecg/predict.py, evaluate.py) decides the gate.
+test_size: 0.1
+remove_unused_columns: false
+
+# --- LoRA ---
+use_peft: true
+lora_r: 64
+lora_alpha: 128
+lora_target_modules: '.*language_model\.layers\.\d+\.(self_attn\.(original_attention\.)?(q_proj|k_proj|v_proj|o_proj)|mlp\.(gate_proj|up_proj|down_proj))'
+
+# --- Training ---
+seed: 42                              # written out; the pilot and arms R and M ran with it by default
+data_seed: 42
+per_device_train_batch_size: 1        # image rows on FA4 train one row per device step
+per_device_eval_batch_size: 1
+num_train_epochs: 2.0                 # max_steps stops the run; the second epoch leaves room for the resume check
+gradient_accumulation_steps: 16
+gradient_checkpointing_kwargs:
+  use_reentrant: false
+learning_rate: 1.0e-04
+lr_scheduler_type: cosine
+warmup_steps: 10
+
+# --- Sequence Length & Packing ---
+max_length: 8192                      # ECG rows ~4,300 tokens; replay rows with reasoning up to 8,192
+packing: false
+
+# --- Output ---
+output_dir: /mnt/halo/checkpoints/dry4-1gpu
+eval_strategy: steps
+eval_steps: 2
+save_strategy: steps
+save_steps: 2
+save_total_limit: 2
+save_only_model: false               # an adapter's optimizer state is small; keeps a crashed run resumable
+
+# --- Logging ---
+enable_efficiency_metrics: true       # step time, tokens/s per GPU and peak memory in the log
+logging_steps: 1
+logging_first_step: true
+report_to: none
+
+# --- Data ---
+dataloader_num_workers: 4
+
+# --- Tokens & chat template ---
+chat_template: jinja-templates/muse-glimmer/muse-glimmer-reasoning-effort.jinja
+force_chat_template: true
+assistant_message_template: "<|start|>assistant"
