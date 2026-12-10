@@ -1,0 +1,11 @@
+
+Definitions used to score your answer:
+- SR: sinus rhythm at 60 to 100 bpm. A sinus rhythm under 60 bpm is SBRAD, not SR; over 100 bpm it is STACH, not SR.
+- AFIB: atrial fibrillation.
+- STACH: sinus rhythm over 100 bpm. SBRAD: sinus rhythm under 60 bpm.
+- NORM: normal ECG.
+- MI includes any of: inferior myocardial infarction; anteroseptal myocardial infarction; inferolateral myocardial infarction; anterior myocardial infarction; anterolateral myocardial infarction; subendocardial injury in anteroseptal leads; lateral myocardial infarction; subendocardial injury in anterolateral leads; inferoposterolateral myocardial infarction; inferoposterior myocardial infarction; subendocardial injury in inferior leads; subendocardial injury in lateral leads; posterior myocardial infarction; subendocardial injury in inferolateral leads.
+- STTC includes any of: non-diagnostic T abnormalities; non-specific ST changes; digitalis-effect; long QT-interval; non-specific ischemic; ischemic in anterolateral leads; ischemic in inferior leads; ischemic in inferolateral leads; ischemic in anteroseptal leads; ischemic in lateral leads; ST-T changes compatible with ventricular aneurysm; electrolytic disturbance or drug (former EDIS); ischemic in anterior leads.
+- CD includes any of: left anterior fascicular block; incomplete right bundle branch block; first degree AV block; non-specific intraventricular conduction disturbance (block); complete right bundle branch block; complete left bundle branch block; left posterior fascicular block; Wolf-Parkinson-White syndrome; incomplete left bundle branch block; third degree AV block; second degree AV block.
+- HYP includes any of: left ventricular hypertrophy; left atrial overload/enlargement; right ventricular hypertrophy; right atrial overload/enlargement; septal hypertrophy.
+- More than one superclass can be present; NORM can also be present alongside a rhythm statement.
