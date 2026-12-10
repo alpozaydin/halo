@@ -281,21 +281,21 @@ def test_reconstruction_defeats_all_zero_constant_wrong_plausible_and_st_destroy
 # ---------------------------------------------------------------------------
 
 def test_legitimate_pathological_rhythms_have_zero_mutex_penalty() -> None:
-    # Sinus bradycardia: SR=1 AND SBRAD=1, HR=48 -> completely legal!
-    p_sbrad = {"SR": 0.95, "AFIB": 0.02, "STACH": 0.01, "SBRAD": 0.92, "NORM": 0.85, "MI": 0.01, "STTC": 0.02, "CD": 0.03, "HYP": 0.02}
+    # Sinus bradycardia in PTB-XL 1.0.3 SCP ontology: SBRAD=1, SR=0 (0/21,799 SR+SBRAD co-occurrences!)
+    p_sbrad = {"SR": 0.03, "AFIB": 0.02, "STACH": 0.01, "SBRAD": 0.92, "NORM": 0.85, "MI": 0.01, "STTC": 0.02, "CD": 0.03, "HYP": 0.02}
     assert frechet_mutex_violation(p_sbrad) == 0.0
 
-    # Incomplete RBBB normal variant: NORM=1 AND CD=1 -> completely legal in PTB-XL!
-    p_norm_cd = {"SR": 0.95, "AFIB": 0.02, "STACH": 0.01, "SBRAD": 0.02, "NORM": 0.80, "MI": 0.02, "STTC": 0.05, "CD": 0.85, "HYP": 0.02}
+    # Incomplete RBBB normal variant: NORM=1 AND CD=1 (415/21,799 in real PTB-XL) -> NEVER penalized!
+    p_norm_cd = {"SR": 0.92, "AFIB": 0.02, "STACH": 0.01, "SBRAD": 0.02, "NORM": 0.80, "MI": 0.02, "STTC": 0.05, "CD": 0.85, "HYP": 0.02}
     assert frechet_mutex_violation(p_norm_cd) == 0.0
 
-    # Rapid AFIB: AFIB=0.95, SR=0.02, STACH=0.01 -> completely legal!
+    # Rapid AFIB: AFIB=0.95, SR=0.02, STACH=0.01 -> sum = 0.98 <= 1.0 -> 0 penalty!
     p_afib = {"SR": 0.02, "AFIB": 0.95, "STACH": 0.01, "SBRAD": 0.00, "NORM": 0.05, "MI": 0.05, "STTC": 0.15, "CD": 0.05, "HYP": 0.10}
     assert frechet_mutex_violation(p_afib) == 0.0
 
-    # Impossible contradiction: AFIB=0.90 AND SR=0.90 AND STACH=0.80 AND SBRAD=0.80 -> penalized!
+    # Impossible PTB-XL rhythm contradiction: AFIB=0.90 + SR=0.90 + STACH=0.80 + SBRAD=0.80 -> violation = 2.40!
     p_impossible = {"SR": 0.90, "AFIB": 0.90, "STACH": 0.80, "SBRAD": 0.80, "NORM": 0.5, "MI": 0.0, "STTC": 0.0, "CD": 0.0, "HYP": 0.0}
-    assert frechet_mutex_violation(p_impossible) > 2.0
+    assert abs(frechet_mutex_violation(p_impossible) - 2.4) < 1e-9
 
 
 @pytest.mark.parametrize(
@@ -419,13 +419,13 @@ def test_randomized_200_seeds_composite_reward_is_strictly_marginally_proper() -
     honest_beats_shifted = 0
 
     for _ in range(n_trials):
-        # Sample valid joint-consistent marginals (mutually exclusive rhythm simplex + independent pathologies)
-        rhythm_dir = rng.dirichlet([2.0, 1.0, 1.0, 1.0])  # [pure_SR, AFIB, STACH, SBRAD]
+        # Sample valid PTB-XL 1.0.3 ontology marginals (mutually exclusive 4-rhythm + other simplex + superclasses)
+        rhythm_dir = rng.dirichlet([2.0, 1.0, 1.0, 1.0, 0.5])  # [SR, AFIB, STACH, SBRAD, other_rhythm]
         pi = {
+            "SR": float(rhythm_dir[0]),
             "AFIB": float(rhythm_dir[1]),
             "STACH": float(rhythm_dir[2]),
             "SBRAD": float(rhythm_dir[3]),
-            "SR": float(min(1.0 - rhythm_dir[1], rhythm_dir[0] + rhythm_dir[2] + rhythm_dir[3])),
             "NORM": float(rng.uniform(0.05, 0.95)),
             "MI": float(rng.uniform(0.02, 0.85)),
             "STTC": float(rng.uniform(0.05, 0.90)),

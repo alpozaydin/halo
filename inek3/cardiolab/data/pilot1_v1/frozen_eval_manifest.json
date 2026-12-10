@@ -8,7 +8,7 @@
     "rft_cold_start_if_triggered",
     "environmental_rl_pilot1"
   ],
-  "dev_split_sha256": "6715777a4f271e573a2b6eb4d2da82222c62543563d707cf60f32a808bd94797",
+  "dev_split_sha256": "cd2ede07ac4723a08636d8239c6bfe0c86085618cfdcd46971ba0891e7ce5da5",
   "eval_frozen_split": {
     "family_counts": {
       "cal_pulse_identifiable_speed": 12,
@@ -24,7 +24,7 @@
     "n_episodes": 108,
     "n_unique_patients": 108,
     "path": "/Users/ahmeterdempmk/Desktop/halo-competition/worktrees/cardiolab-v4/inek3/cardiolab/data/pilot1_v1/eval_frozen.jsonl",
-    "sha256": "fc335735af5c289e0c4792e9670797dfbbd0f5d9dc3698ea180c794c4f19ab3d",
+    "sha256": "48c0334d3b020b3b84b78b99e6bf5ac0dec4f3b1dd9750e7316002d2e33f9b12",
     "unseen_corruption_episodes": 12
   },
   "eval_patient_ids_sha256": "ea941e93a8901ff3bc41dfeec6863537371855cc59d26325c29c12568ebdf539",
@@ -81,5 +81,5 @@
     "metric_7_visual_retention": "Stage-1 visual ECG macro-AUROC delta >= -0.015 (guaranteed 0.0 drift on frozen vision encoder + LM-only LoRA unless text adapter merged; evaluated explicitly before any merge!)",
     "primary_hypothesis": "Environmental RL on CardioLab-Forensics teaches Muse-Glimmer-30B active POMDP ECG investigation (lead/calibration acquisition, artifact discrimination, ST-preserving denoising, and justified abstention) beyond base-with-tools and at comparable or better compute-normalized efficiency."
   },
-  "train_split_sha256": "de1365e2f5826d8becc93f2f9df97220ca4d068db94a4efa49faf6008d279eaa"
+  "train_split_sha256": "764b051a4defdda805ec30d18470df88719871cd88d61f9faeca2641e330aa23"
 }

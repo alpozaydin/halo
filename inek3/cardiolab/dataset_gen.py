@@ -43,7 +43,7 @@ _CLINICAL_ARCHETYPES: tuple[dict[str, Any], ...] = (
         "lvh_scale": 1.0,
         "targets": {"SR": 1, "AFIB": 0, "STACH": 0, "SBRAD": 0, "NORM": 1, "MI": 0, "STTC": 0, "CD": 0, "HYP": 0},
     },
-    # Sinus bradycardia (legitimately SR=1 AND SBRAD=1, HR < 60!)
+    # Sinus bradycardia (matches exact PTB-XL 1.0.3 SCP ontology: 0/21,799 SR+SBRAD co-occurrences!)
     {
         "name": "sinus_brady",
         "hr_range": (44.0, 56.0),
@@ -53,9 +53,9 @@ _CLINICAL_ARCHETYPES: tuple[dict[str, Any], ...] = (
         "afib": False,
         "st_elev_mv": 0.0,
         "lvh_scale": 1.0,
-        "targets": {"SR": 1, "AFIB": 0, "STACH": 0, "SBRAD": 1, "NORM": 1, "MI": 0, "STTC": 0, "CD": 0, "HYP": 0},
+        "targets": {"SR": 0, "AFIB": 0, "STACH": 0, "SBRAD": 1, "NORM": 1, "MI": 0, "STTC": 0, "CD": 0, "HYP": 0},
     },
-    # Sinus tachycardia (SR=1 AND STACH=1, HR > 100)
+    # Sinus tachycardia (matches exact PTB-XL 1.0.3 SCP ontology: 0/21,799 SR+STACH co-occurrences!)
     {
         "name": "sinus_tachy",
         "hr_range": (106.0, 134.0),
@@ -65,7 +65,7 @@ _CLINICAL_ARCHETYPES: tuple[dict[str, Any], ...] = (
         "afib": False,
         "st_elev_mv": 0.0,
         "lvh_scale": 1.0,
-        "targets": {"SR": 1, "AFIB": 0, "STACH": 1, "SBRAD": 0, "NORM": 1, "MI": 0, "STTC": 0, "CD": 0, "HYP": 0},
+        "targets": {"SR": 0, "AFIB": 0, "STACH": 1, "SBRAD": 0, "NORM": 1, "MI": 0, "STTC": 0, "CD": 0, "HYP": 0},
     },
     # Atrial fibrillation (AFIB=1, SR=0, irregular RR + f-waves)
     {

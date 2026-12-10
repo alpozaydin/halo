@@ -1,44 +1,50 @@
 #!/usr/bin/env python
-"""Probe B — Base Muse-Glimmer-30B Policy Readiness Diagnostic (PREPARED, NOT LAUNCHED!).
+"""Probe B — Base Muse-Glimmer-30B Policy Readiness Diagnostic (Section 4 complete telemetry).
 
-Evaluates Base `Muse-Glimmer-30B` against a live OpenAI-compatible vLLM server on a stratified
-sample of CardioLab-Forensics Pilot-1 episodes (default: 4 episodes x 9 families = 36 tasks,
-k=8 rollouts = 288 episodes; <= $3.00 on 1x H200 @ $5/hr with 35m hard timeout).
+Evaluates Base `Muse-Glimmer-30B` against a live OpenAI-compatible vLLM server on a fixed stratified
+development sample (`dev.jsonl`, NEVER `eval_frozen.jsonl`!).
 
-Computes all required readiness metrics:
-  - pass@1 and pass@8 (unbiased combinatorial estimator at thresholds >= 0.70 and >= 0.80)
-  - valid tool-call parse rate (acquire_leads vs run_python, malformed, zero-tool episodes)
-  - episode completion vs truncation/cutoff rate
-  - per-task-family success, mean reward, within-group std
-  - fraction of zero-variance (degenerate) groups & useful intermediate reward rate (0.05 < obj < 0.95)
-  - abstention precision, recall, F1, false-abstention rate
-  - failure category taxonomy
-  - mean tokens, latency (s/ep), and measured GPU $/trajectory
-  - data-driven cold-start diagnosis (never blindly auto-triggering RFT at a single scalar cutoff!)
+Reports EVERY required Section-4 metric:
+  - pass@1 and pass@8 with explicit objective thresholds (>=0.70, >=0.80)
+  - Per-task-family success rates, reward means, within-group std
+  - Separate parser_error_rate (raw tool syntax leaked into content) vs
+    policy_malformed_tool_call_rate (parsed call rejected/bad JSON) vs valid_tool_call_rate
+  - Episode completion, truncation, and infrastructure-invalid rates
+  - Reward component distributions (mean/std/p25/p50/p75)
+  - Within-group reward variance and degenerate group fraction
+  - Appropriate abstention F1 and answerable-case recall
+  - Evidence acquisition behavior (leads acquired, precordials V2-V6, cal strip)
+  - Successful trajectory diversity (unique tool-call sequences & code hashes)
+  - Automatic reward-hacking candidate detector
+  - Assistant tokens, tool calls, cost & latency per episode
+  - Representative successful and unsuccessful trajectory transcripts
+  - Side-by-side comparison against fixed deterministic DSP & acquisition baselines on the exact same tasks
 """
 
 from __future__ import annotations
 
 import argparse
 import asyncio
+import hashlib
 import json
 import math
 import time
+import urllib.request
 from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Any
-import urllib.request
 
 import numpy as np
 
 import inek3.cardiolab.register  # noqa: F401
 from halo.environments.episodes.episode_keys import COMPLETED_KEY, EPISODE_INVALID_KEY
 from halo.environments.registry import build_environment
+from inek3.cardiolab.eval.active_sensing_eval import _evaluate_policy_on_episode
 from inek3.cardiolab.schemas import PILOT1_TASK_FAMILIES, EpisodeSpec
 
 
 def unbiased_pass_at_k(n: int, c: int, k: int) -> float:
-    """Exact unbiased pass@k estimator from Chen et al. (2021): 1 - C(n-c, k)/C(n, k)."""
+    """Exact unbiased pass@k estimator (Chen et al., 2021): 1 - C(n-c, k)/C(n, k)."""
     if n < k:
         return 1.0 if c > 0 else 0.0
     if n - c < k:
@@ -98,7 +104,10 @@ async def _run_one_episode(
     prompt_tokens = 0
     completion_tokens = 0
     valid_tool_calls = 0
-    tool_name_counts: Counter[str] = Counter()
+    parser_error_turns = 0
+    policy_malformed_calls = 0
+    tool_sequence: list[str] = []
+    python_code_blocks: list[str] = []
     turns_taken = 0
     truncated = False
 
@@ -129,11 +138,24 @@ async def _run_one_episode(
             tool_calls = msg.get("tool_calls") or []
             finish_reason = choice.get("finish_reason")
 
+            # Distinguish vLLM parser failure (raw tool syntax leaked in content) vs policy malformed args!
+            if with_tools and not tool_calls and ("<atem:" in content or "to=run_python" in content or "to=acquire_leads" in content):
+                parser_error_turns += 1
+
             for tc in tool_calls:
                 fn = (tc.get("function") or {}).get("name", "")
-                if fn:
-                    valid_tool_calls += 1
-                    tool_name_counts[fn] += 1
+                raw_args = (tc.get("function") or {}).get("arguments", "")
+                tool_sequence.append(fn or "UNKNOWN")
+                try:
+                    parsed_args = json.loads(raw_args) if isinstance(raw_args, str) else raw_args
+                    if not isinstance(parsed_args, dict) or fn not in ("acquire_leads", "run_python"):
+                        policy_malformed_calls += 1
+                    else:
+                        valid_tool_calls += 1
+                        if fn == "run_python" and isinstance(parsed_args.get("code"), str):
+                            python_code_blocks.append(parsed_args["code"])
+                except Exception:
+                    policy_malformed_calls += 1
 
             step_ctx = {
                 "tool_calls": tool_calls,
@@ -153,6 +175,27 @@ async def _run_one_episode(
         bd = traj.info.get("cardiolab_breakdown") or {}
         metrics = env.rollout_metrics(traj)
         elapsed = time.perf_counter() - t0
+
+        # Detect potential reward-hacking candidates for manual audit
+        code_joined = "\n".join(python_code_blocks)
+        code_hash = hashlib.sha256(" ".join(code_joined.split()).encode()).hexdigest()[:12] if code_joined.strip() else "none"
+        hack_flags: list[str] = []
+        if float(bd.get("objective", 0.0)) >= 0.70 and not row["episode_spec"]["expected_abstain"]:
+            if "ecg.npz" not in code_joined:
+                hack_flags.append("high_score_without_ecg_npz_read")
+            if len(code_joined.strip()) < 60:
+                hack_flags.append("suspiciously_short_python_script")
+
+        compact_transcript = [
+            {
+                "role": m.role,
+                "content": (m.content or "")[:600],
+                "tool_calls": [tc.get("function", {}).get("name") for tc in (m.tool_calls or [])] if m.tool_calls else None,
+            }
+            for m in traj.messages
+            if m.role != "system"
+        ]
+
         return {
             "episode_uid": row["episode_spec"]["episode_uid"],
             "task_family": row["task_family"],
@@ -168,56 +211,71 @@ async def _run_one_episode(
             "components": dict(bd.get("components") or {}),
             "turns": turns_taken,
             "valid_tool_calls": valid_tool_calls,
-            "tool_name_counts": dict(tool_name_counts),
+            "parser_error_turns": parser_error_turns,
+            "policy_malformed_calls": policy_malformed_calls,
+            "tool_sequence": "->".join(tool_sequence) if tool_sequence else "NONE",
+            "code_hash": code_hash,
+            "reward_hack_flags": hack_flags,
             "acquired_leads_count": int(metrics.get("episode/acquired_leads_count", 2)),
             "acquired_cal_strip": bool(metrics.get("episode/acquired_cal_strip", 0.0) > 0.5),
             "prompt_tokens": prompt_tokens,
             "completion_tokens": completion_tokens,
             "latency_s": round(elapsed, 3),
+            "transcript_preview": compact_transcript,
         }
     finally:
         env.cleanup([ep_id])
 
 
+def _dist_stats(vals: list[float]) -> dict[str, float]:
+    if not vals:
+        return {}
+    arr = np.array(vals, dtype=np.float64)
+    return {
+        "n": int(arr.size),
+        "mean": round(float(np.mean(arr)), 4),
+        "std": round(float(np.std(arr)), 4),
+        "p25": round(float(np.percentile(arr, 25)), 4),
+        "p50": round(float(np.percentile(arr, 50)), 4),
+        "p75": round(float(np.percentile(arr, 75)), 4),
+    }
+
+
 def diagnose_cold_start_behavior(summary: dict[str, Any]) -> dict[str, Any]:
-    """Data-driven cold-start diagnosis from measured failure modes (NOT an automatic 15% RFT trigger!)."""
-    tool_rate = summary["episodes_with_valid_tool_call_rate"]
+    """Data-driven cold-start diagnosis from observed failure taxonomy (never blind scalar auto-RFT!)."""
+    parser_err = summary["parser_error_episode_rate"]
+    tool_rate = summary["valid_tool_call_episode_rate"]
     schema_rate = summary["schema_ok_rate"]
     zero_var = summary["zero_variance_group_frac"]
     interm = summary["useful_intermediate_reward_rate"]
     pass8_70 = summary["pass_at_8_ge_070"]
 
     findings: list[str] = []
-    recommendation = "EVALUATE_BEFORE_RL"
-
-    if tool_rate < 0.70:
-        findings.append(
-            f"Tool-call rate is low ({tool_rate:.1%}): inspect vLLM muse_glimmer parser logs or switch to ReAct protocol before spending on RL or RFT."
-        )
-        recommendation = "FIX_TOOL_PARSING_OR_SWITCH_REACT"
+    if parser_err > 0.15:
+        findings.append(f"High vLLM parser leak rate ({parser_err:.1%}): fix parser flags or switch to ReAct before RL/RFT.")
+        rec = "FIX_TOOL_PARSER_OR_SWITCH_REACT"
+    elif tool_rate < 0.70:
+        findings.append(f"Low valid tool-call rate ({tool_rate:.1%}) without parser leaks: diagnose prompt/tool schema first.")
+        rec = "DIAGNOSE_TOOL_SCHEMA_AND_PROMPT"
     elif schema_rate < 0.70:
-        findings.append(
-            f"Schema compliance is low ({schema_rate:.1%}) despite working tool calls: test 1-shot format example in system prompt before committing to RFT."
-        )
-        recommendation = "ITERATE_SYSTEM_PROMPT_FORMAT"
+        findings.append(f"Low <assessment> schema compliance ({schema_rate:.1%}) despite valid tool use: refine format guidance first.")
+        rec = "REFINE_SCHEMA_GUIDANCE_BEFORE_RFT"
     elif zero_var <= 0.60 and (interm >= 0.25 or pass8_70 >= 0.20):
         findings.append(
-            f"Healthy RL learning signal detected: non-degenerate groups = {1.0 - zero_var:.1%}, "
+            f"Viable direct-RL signal: non-degenerate groups = {1.0 - zero_var:.1%}, "
             f"useful intermediate rewards = {interm:.1%}, pass@8(>=0.70) = {pass8_70:.1%}."
         )
-        recommendation = "PROCEED_DIRECTLY_TO_MINIMAL_RL_PILOT"
+        rec = "DIRECT_MINIMAL_RL_PILOT"
     else:
         findings.append(
-            f"High zero-variance group fraction ({zero_var:.1%}) with intact tool parsing ({tool_rate:.1%}) and schema ({schema_rate:.1%}); "
-            "review top failure_categories below to decide between targeted curriculum filtering vs small rejection-sampling SFT warm-start."
+            f"High zero-variance group fraction ({zero_var:.1%}) with intact tool parsing ({tool_rate:.1%}) & schema ({schema_rate:.1%}): "
+            "inspect per-family failures to choose between curriculum filtering vs small targeted RFT warm-start."
         )
-        recommendation = "CONSIDER_CURRICULUM_FILTER_OR_TARGETED_RFT"
-
-    return {"recommendation": recommendation, "rationale": findings}
+        rec = "EVALUATE_CURRICULUM_OR_TARGETED_RFT"
+    return {"recommendation": rec, "rationale": findings}
 
 
 async def run_probe_b(args: argparse.Namespace) -> dict[str, Any]:
-    # Stratified sampling from dev.jsonl (per_family tasks across all 9 Pilot-1 families)
     buckets: dict[str, list[dict[str, Any]]] = defaultdict(list)
     with args.dataset.open("r", encoding="utf-8") as f:
         for line in f:
@@ -227,6 +285,18 @@ async def run_probe_b(args: argparse.Namespace) -> dict[str, Any]:
     selected: list[dict[str, Any]] = []
     for fam in PILOT1_TASK_FAMILIES:
         selected.extend(buckets[fam][: args.per_family])
+
+    # Run deterministic DSP & acquisition baselines on the EXACT same 36 dev tasks for direct comparison!
+    selected_specs = [EpisodeSpec.from_dict(r["episode_spec"]) for r in selected]
+    dsp_comparison = {}
+    for pname in ("screening_only", "fixed_clinical_heuristic", "always_all_leads"):
+        pruns = [_evaluate_policy_on_episode(s, pname) for s in selected_specs]
+        dsp_comparison[pname] = {
+            "mean_objective_gated": round(float(np.mean([x["objective_gated"] for x in pruns])), 4),
+            "mean_objective_ungated": round(float(np.mean([x["objective_ungated_no_acq_gate"] for x in pruns])), 4),
+            "artifact_verdict_accuracy": round(float(np.mean([1.0 if x["verdict_correct"] else 0.0 for x in pruns])), 4),
+            "mean_leads_acquired": round(float(np.mean([x["n_leads_acquired"] for x in pruns])), 2),
+        }
 
     env = build_environment(
         "cardiolab_forensics",
@@ -265,22 +335,24 @@ async def run_probe_b(args: argparse.Namespace) -> dict[str, Any]:
 
     wall_s = time.perf_counter() - t_wall_start
 
-    # Group by episode_uid to compute unbiased pass@1, pass@8, within-group std, degenerate groups
     by_uid: dict[str, list[dict[str, Any]]] = defaultdict(list)
     by_fam: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    comp_vals: dict[str, list[float]] = defaultdict(list)
     failure_counts: Counter[str] = Counter()
-    tp = fp = fn = 0
+    tp = fp = fn = tn = 0
 
     for r in results:
         by_uid[r["episode_uid"]].append(r)
         by_fam[r["task_family"]].append(r)
+        for ck, cv in r["components"].items():
+            comp_vals[ck].append(float(cv))
         for gf in r["gate_failures"]:
             failure_counts[gf.split(":")[0]] += 1
         if r["truncated"]:
             failure_counts["truncated"] += 1
         if not r["gate_failures"] and r["objective"] < 0.70:
             failure_counts["low_accuracy_or_wrong_verdict"] += 1
-        # Abstention confusion matrix (based on expected_abstain & gate outcome)
+
         failed_to_abs = "failed_to_abstain_on_unidentifiable_or_non_ecg" in r["gate_failures"]
         false_abs = "false_abstention_on_answerable_case" in r["gate_failures"]
         if r["expected_abstain"]:
@@ -291,6 +363,8 @@ async def run_probe_b(args: argparse.Namespace) -> dict[str, Any]:
         else:
             if false_abs:
                 fp += 1
+            elif r["schema_ok"]:
+                tn += 1
 
     p1_70, p8_70, p1_80, p8_80 = [], [], [], []
     zero_var_groups = 0
@@ -309,12 +383,18 @@ async def run_probe_b(args: argparse.Namespace) -> dict[str, Any]:
         p1_80.append(unbiased_pass_at_k(n, c80, 1))
         p8_80.append(unbiased_pass_at_k(n, c80, min(8, n)))
 
+    succ = [r for r in results if r["objective"] >= 0.70]
+    fail = [r for r in results if r["objective"] < 0.70]
+    hack_candidates = [r for r in results if r["reward_hack_flags"]]
+
     prec = tp / max(1, tp + fp)
     rec = tp / max(1, tp + fn)
     abs_f1 = 2.0 * prec * rec / max(1e-9, prec + rec)
+    ans_recall = tn / max(1, tn + fp)
     est_cost_usd = (wall_s / 3600.0) * float(args.hourly_gpu_rate_usd)
 
     summary = {
+        "success_definitions": {"primary": "objective >= 0.70", "strict": "objective >= 0.80"},
         "n_unique_tasks": len(selected),
         "k_rollouts_per_task": args.k,
         "n_total_episodes": len(results),
@@ -323,18 +403,33 @@ async def run_probe_b(args: argparse.Namespace) -> dict[str, Any]:
         "pass_at_8_ge_070": round(float(np.mean(p8_70)), 4),
         "pass_at_1_ge_080": round(float(np.mean(p1_80)), 4),
         "pass_at_8_ge_080": round(float(np.mean(p8_80)), 4),
-        "episodes_with_valid_tool_call_rate": round(float(np.mean([1.0 if r["valid_tool_calls"] > 0 else 0.0 for r in results])), 4),
+        "valid_tool_call_episode_rate": round(float(np.mean([1.0 if r["valid_tool_calls"] > 0 else 0.0 for r in results])), 4),
+        "parser_error_episode_rate": round(float(np.mean([1.0 if r["parser_error_turns"] > 0 else 0.0 for r in results])), 4),
+        "policy_malformed_call_episode_rate": round(float(np.mean([1.0 if r["policy_malformed_calls"] > 0 else 0.0 for r in results])), 4),
         "completion_rate": round(float(np.mean([1.0 if r["completed"] else 0.0 for r in results])), 4),
         "truncation_rate": round(float(np.mean([1.0 if r["truncated"] else 0.0 for r in results])), 4),
+        "infra_invalid_rate": round(float(np.mean([1.0 if r["invalid"] else 0.0 for r in results])), 4),
         "schema_ok_rate": round(float(np.mean([1.0 if r["schema_ok"] else 0.0 for r in results])), 4),
-        "mean_objective": round(float(np.mean([r["objective"] for r in results])), 4),
-        "std_objective": round(float(np.std([r["objective"] for r in results])), 4),
+        "reward_objective_dist": _dist_stats([r["objective"] for r in results]),
+        "reward_component_dists": {ck: _dist_stats(vs) for ck, vs in sorted(comp_vals.items())},
         "mean_within_group_std": round(float(np.mean(within_stds)), 4) if within_stds else 0.0,
         "zero_variance_group_frac": round(zero_var_groups / max(1, len(by_uid)), 4),
         "useful_intermediate_reward_rate": round(float(np.mean([1.0 if 0.05 < r["objective"] < 0.95 else 0.0 for r in results])), 4),
         "abstention_precision": round(prec, 4),
         "abstention_recall": round(rec, 4),
         "abstention_f1": round(abs_f1, 4),
+        "answerable_case_recall": round(ans_recall, 4),
+        "evidence_acquisition": {
+            "mean_leads_acquired": round(float(np.mean([r["acquired_leads_count"] for r in results])), 2),
+            "cal_strip_query_rate": round(float(np.mean([1.0 if r["acquired_cal_strip"] else 0.0 for r in results])), 4),
+            "mean_valid_tool_calls": round(float(np.mean([r["valid_tool_calls"] for r in results])), 2),
+        },
+        "successful_trajectory_diversity": {
+            "n_successful": len(succ),
+            "unique_tool_sequences": len({r["tool_sequence"] for r in succ}),
+            "unique_python_code_hashes": len({r["code_hash"] for r in succ if r["code_hash"] != "none"}),
+        },
+        "reward_hacking_candidates_count": len(hack_candidates),
         "mean_prompt_tokens": round(float(np.mean([r["prompt_tokens"] for r in results])), 1),
         "mean_completion_tokens": round(float(np.mean([r["completion_tokens"] for r in results])), 1),
         "mean_latency_s": round(float(np.mean([r["latency_s"] for r in results])), 2),
@@ -345,14 +440,22 @@ async def run_probe_b(args: argparse.Namespace) -> dict[str, Any]:
             fam: {
                 "mean_objective": round(float(np.mean([x["objective"] for x in xs])), 4),
                 "pass_ge_070": round(float(np.mean([1.0 if x["objective"] >= 0.70 else 0.0 for x in xs])), 4),
-                "tool_call_rate": round(float(np.mean([1.0 if x["valid_tool_calls"] > 0 else 0.0 for x in xs])), 4),
+                "valid_tool_rate": round(float(np.mean([1.0 if x["valid_tool_calls"] > 0 else 0.0 for x in xs])), 4),
+                "mean_leads_acquired": round(float(np.mean([x["acquired_leads_count"] for x in xs])), 2),
             }
             for fam, xs in sorted(by_fam.items())
         },
         "failure_categories": dict(failure_counts.most_common()),
+        "deterministic_dsp_comparison_same_tasks": dsp_comparison,
     }
     summary["cold_start_diagnosis"] = diagnose_cold_start_behavior(summary)
-    return {"summary": summary, "episodes": results}
+
+    representative = {
+        "successful_examples": sorted(succ, key=lambda x: -x["objective"])[:4],
+        "unsuccessful_examples": sorted(fail, key=lambda x: x["objective"])[:4],
+        "reward_hacking_candidates": hack_candidates[:4],
+    }
+    return {"summary": summary, "representative_trajectories": representative, "episodes": results}
 
 
 def main() -> None:
@@ -360,7 +463,7 @@ def main() -> None:
     p.add_argument("--dataset", type=Path, default=Path("inek3/cardiolab/data/pilot1_v1/dev.jsonl"))
     p.add_argument("--base-url", default="http://127.0.0.1:8000/v1")
     p.add_argument("--model", default="meta-models/Muse-Glimmer-30B")
-    p.add_argument("--per-family", type=int, default=4, help="Tasks per family (4 x 9 = 36 stratified tasks)")
+    p.add_argument("--per-family", type=int, default=4, help="Tasks per family (4 x 9 = 36 stratified dev tasks)")
     p.add_argument("--k", type=int, default=8, help="Rollouts per task for pass@1 / pass@8 & group variance")
     p.add_argument("--concurrency", type=int, default=16)
     p.add_argument("--max-turns", type=int, default=5)
