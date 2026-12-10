@@ -276,6 +276,10 @@ def main() -> None:
                     "under; default: the folder of --rows")
     ap.add_argument("--answer-route", default="", choices=("", "user"),
                     help="'user' asks the template to open the answer channel (to=user) itself: no reasoning turn")
+    ap.add_argument("--temperature", type=float, default=0.0,
+                    help="sampling temperature of generation requests (default 0, greedy, as every eval uses)")
+    ap.add_argument("--repetition-penalty", type=float, default=0.0,
+                    help="vLLM repetition_penalty for generation requests; 0 sends none (the default)")
     ap.add_argument("--probe", action="store_true",
                     help="instead of generating, score P(yes) for each statement with an independent one-token "
                          "probe: assistant prefill '<NAME>:' (no trailing space), continue_final_message")
@@ -310,12 +314,14 @@ def main() -> None:
         body = {
             "model": args.model,
             "messages": messages,
-            "temperature": 0,
+            "temperature": args.temperature,
             "max_tokens": args.max_tokens,
             "logprobs": True,
             "top_logprobs": TOP_LOGPROBS,
             "seed": args.seed,  # changes nothing at temperature 0 but serving nondeterminism; makes the seed visible
         }
+        if args.repetition_penalty:
+            body["repetition_penalty"] = args.repetition_penalty
         if args.openrouter:
             body["reasoning"] = {"effort": args.reasoning_effort}
         else:
