@@ -540,6 +540,7 @@ def main(argv: list[str] | None = None) -> None:
         out = readout(args.rows, args.preds_dir)
         print(format_report(out))  # noqa: T201  the printed read-out is the interface
         if args.out is not None:
+            args.out.parent.mkdir(parents=True, exist_ok=True)
             args.out.write_text(json.dumps(rnd(out), indent=1) + "\n")
 
 
