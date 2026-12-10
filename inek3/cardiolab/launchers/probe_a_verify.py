@@ -305,7 +305,7 @@ def main() -> int:
                 role="assistant",
                 content="",
                 thinking="Check leads.",
-                tool_calls=[{"id": "c1", "type": "function", "function": {"name": "run_python", "arguments": "{\"code\": \"print('hr_bpm=72.0')\"}"}}],
+                tool_calls=[{"id": "c1", "type": "function", "function": {"name": "run_python", "arguments": {"code": "print('hr_bpm=72.0')"}}}],
             ),
             _HaloMsg(role="tool", tool_call_id="c1", name="run_python", content="SENTINEL_TOOL_ONLY_OUTPUT_99182"),
             _HaloMsg(role="assistant", content="<assessment>{\"verdict\":\"clean\",\"abstain\":false}</assessment>", thinking="Done."),
