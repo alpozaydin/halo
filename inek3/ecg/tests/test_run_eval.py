@@ -87,29 +87,51 @@ class TestReadEcgIds(unittest.TestCase):
 
 
 class TestHubData(unittest.TestCase):
+    @staticmethod
+    def _row(image):
+        content = [{"type": "text", "text": "Q"}] if image is None else [
+            {"type": "image", "image": image}, {"type": "text", "text": "Q"}]
+        return {"ecg_id": 1, "variant": "clean", "prompt": json.dumps([{"role": "user", "content": content}])}
+
+    def _resolve(self, spec, inner, images):
+        """resolve_data against a fake Hub whose snapshot holds a rows file naming ``images``; returns the path and
+        every snapshot_download call."""
+        calls = []
+        with tempfile.TemporaryDirectory() as tmp:
+            snap = Path(tmp) / "snapshots" / ("c" * 40)
+
+            def fake_snapshot(**kwargs):
+                calls.append(kwargs)
+                if len(calls) == 1:  # the rows file arrives with the first call
+                    (snap / inner).parent.mkdir(parents=True)
+                    _write_jsonl(snap / inner, [self._row(i) for i in images])
+                return str(snap)
+
+            with mock.patch("huggingface_hub.snapshot_download", fake_snapshot):
+                path = run_eval.resolve_data(spec, Path("/c"))
+            self.assertEqual(path, snap / inner)
+        return calls
+
     def test_local_path_and_hub_spec(self):
         self.assertEqual(run_eval.resolve_data("runs/test.jsonl", Path("/c")), Path("runs/test.jsonl"))
-        calls = []
-
-        def fake_snapshot(**kwargs):
-            calls.append(kwargs)
-            return "/snap"
-
-        import huggingface_hub
-
-        real = huggingface_hub.snapshot_download
-        huggingface_hub.snapshot_download = fake_snapshot
-        try:
-            path = run_eval.resolve_data("hf:inek3/ecg-eval@abc123:test.jsonl", Path("/c"))
-        finally:
-            huggingface_hub.snapshot_download = real
-        self.assertEqual(path, Path("/snap/test.jsonl"))
+        calls = self._resolve("hf:inek3/ecg-eval@abc123:test.jsonl", "test.jsonl",
+                              ["images/test/full/clean/1.jpg", "images/test/full/clean/2.jpg", None])
         self.assertEqual(calls[0]["repo_id"], "inek3/ecg-eval")
         self.assertEqual(calls[0]["revision"], "abc123")
         self.assertEqual(calls[0]["repo_type"], "dataset")
-        self.assertIn("images/**", calls[0]["allow_patterns"])
+        self.assertEqual(calls[0]["allow_patterns"], ["test.jsonl"])  # the rows first, nothing else
+        self.assertEqual(calls[1]["allow_patterns"], ["images/test/full/clean/*"])  # then only their image folders
+        self.assertEqual(calls[1]["revision"], "c" * 40)  # from the commit the rows came from
         with self.assertRaises(SystemExit):
             run_eval.resolve_data("hf:inek3/ecg-eval", Path("/c"))
+
+    def test_only_the_folders_the_rows_name(self):
+        # Rows in a subfolder; one built on Modal names an absolute /mnt/halo path, read from its images/ part on.
+        calls = self._resolve("hf:inek3/ecg-data@abc123:eval/test.jsonl", "eval/test.jsonl",
+                              ["images/test/full/clean/1.jpg", "/mnt/halo/ecg/final/images/test/full/photo/1.jpg"])
+        self.assertEqual(calls[1]["allow_patterns"], ["eval/images/test/full/clean/*", "eval/images/test/full/photo/*"])
+        self.assertFalse(any("images/**" in p or p.startswith("images/") for c in calls for p in c["allow_patterns"]))
+        self.assertEqual(len(self._resolve("hf:inek3/ecg-data@abc123:controls.jsonl", "controls.jsonl", [None])), 1)
 
 
 class TestImagePaths(unittest.TestCase):

@@ -33,20 +33,40 @@ import json
 import os
 import subprocess
 import sys
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 from inek3.ecg import sweep_readout
 from inek3.ecg.fold10_split import load_split
+from inek3.ecg.predict import image_ref
 
 SPLIT_FILE = Path(__file__).resolve().parent / "splits" / "fold10-v1.json"
 HF_PREFIX = "hf:"
 LABEL_SETS = ("rhythms", "rhythms_rate")
 
 
+def image_dirs(rows_file: Path, folder: str) -> list[str]:
+    """The repo folders that hold the images ``rows_file`` names, for a rows file at ``folder`` in the repo. Paths
+    resolve as predict reads them: a relative path under the rows' folder, an absolute one from its ``images/`` part
+    on; an absolute path with no ``images/`` part is read where it is."""
+    dirs = set()
+    for line in rows_file.read_text().splitlines():
+        ref = image_ref(json.loads(line)) if line.strip() else None
+        if ref is None:
+            continue
+        path = PurePosixPath(ref)
+        if path.is_absolute():
+            if "images" not in path.parts:
+                continue
+            path = PurePosixPath(*path.parts[path.parts.index("images"):])
+        dirs.add((PurePosixPath(folder) / path.parent).as_posix())
+    return sorted(dirs)
+
+
 def resolve_data(spec: str, cache: Path) -> Path:
     """A rows or controls file given as a local path, or as ``hf:<org>/<dataset>@<revision>:<path in the repo>`` (the
-    eval data on the Hub; the jury's rerun has no /mnt/halo volume). A Hub file comes down with the repo snapshot at
-    that revision, images included, so relative image paths resolve under the snapshot's folder."""
+    eval data on the Hub; the jury's rerun has no /mnt/halo volume). The rows file comes down first, then only the
+    folders of the images its rows name, from the same commit: a repo that also holds training images or other sets
+    is not pulled whole. Relative image paths resolve under the rows' folder in the snapshot."""
     if not spec.startswith(HF_PREFIX):
         return Path(spec)
     repo_rev, _, inner = spec[len(HF_PREFIX):].partition(":")
@@ -55,11 +75,13 @@ def resolve_data(spec: str, cache: Path) -> Path:
         raise SystemExit(f"bad Hub data spec {spec!r}; expected hf:<org>/<dataset>@<revision>:<path>")
     from huggingface_hub import snapshot_download  # in the Halo image; only needed for Hub data
 
-    folder = Path(inner).parent.as_posix()
-    patterns = [inner] if folder == "." else [inner, f"{folder}/**"]
-    local = snapshot_download(repo_id=repo, repo_type="dataset", revision=revision or None,
-                              allow_patterns=patterns + ["images/**"], cache_dir=str(cache))
-    return Path(local) / inner
+    local = Path(snapshot_download(repo_id=repo, repo_type="dataset", revision=revision or None,
+                                   allow_patterns=[inner], cache_dir=str(cache)))
+    dirs = image_dirs(local / inner, PurePosixPath(inner).parent.as_posix())
+    if dirs:  # the snapshot folder is named by the commit it resolved, so the images match the rows
+        snapshot_download(repo_id=repo, repo_type="dataset", revision=local.name,
+                          allow_patterns=[f"{d}/*" for d in dirs], cache_dir=str(cache))
+    return local / inner
 
 
 def _run(module: str, *args: str) -> None:
