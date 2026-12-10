@@ -298,6 +298,21 @@ def push_hf(name: str, repo: str, public: bool = False) -> None:
     subprocess.run(cmd, cwd="/repo", check=True, env={**os.environ, "HF_HOME": "/tmp/hf-home"})
 
 
+@app.function(
+    image=train_image, volumes={str(MOUNT): volume}, cpu=4, memory=8192, timeout=2 * 3600, secrets=_HF_SECRETS
+)
+def push_adapter(adapter_dir: str, repo: str, public: bool = False) -> None:
+    """Upload one checkpoint's adapter files to the model repo ``repo`` (``inek3.ecg.push_adapter``): the weights,
+    the config, the tokenizer and template files and the loss log, not the optimizer state. Private unless
+    ``public``. HF_TOKEN comes from the launching shell."""
+    cmd = [
+        "python", "-m", "inek3.ecg.push_adapter", "--folder", adapter_dir, "--repo", repo,
+        *(["--public"] if public else []),
+    ]
+    logger.info(f"[push_adapter] {shlex.join(cmd)}")
+    subprocess.run(cmd, cwd="/repo", check=True, env={**os.environ, "HF_HOME": "/tmp/hf-home"})
+
+
 def _wait_for_server(server: subprocess.Popen) -> None:
     deadline = time.monotonic() + SERVER_START_TIMEOUT_S
     while time.monotonic() < deadline:
