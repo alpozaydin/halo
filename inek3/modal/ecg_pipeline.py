@@ -61,9 +61,13 @@ MULTI_GPUS = 4  # ranks of train_multi; with gradient_accumulation_steps 4 the e
 app = modal.App("inek3-ecg")
 volume = modal.Volume.from_name("halo-runs", create_if_missing=True, version=2)
 HUB_EXPORT_DIR = MOUNT / "hub-export"
-# Present only when the launching shell holds HF_TOKEN; the token then lives in this app's ephemeral secret. The
-# training functions take it too, so a recipe can read a dataset repo that is still private.
-_HF_SECRETS = [modal.Secret.from_local_environ(["HF_TOKEN"])] if modal.is_local() and os.environ.get("HF_TOKEN") else []
+# The launching shell's HF_TOKEN, when it has one, as this app's ephemeral secret; the training functions take it
+# too, so a recipe can read a dataset repo that is still private. The list always holds ONE secret (an empty one
+# without a token, and in the container): Modal compares a function's dependencies between the launching process
+# and the container, and a list that is empty on one side only fails at start-up.
+_HF_SECRETS = [modal.Secret.from_dict(
+    {"HF_TOKEN": os.environ["HF_TOKEN"]} if modal.is_local() and os.environ.get("HF_TOKEN") else {}
+)]
 
 build_image = (
     modal.Image.debian_slim(python_version="3.11")
