@@ -163,7 +163,7 @@ def main() -> int:
                 }
             ],
             "temperature": 0.2,
-            "max_tokens": 512,
+            "max_tokens": 1024,
             "reasoning_effort": "low",
         }
         tresp = _http_json(f"{vllm_url}/v1/chat/completions", tool_req)
@@ -203,8 +203,14 @@ def main() -> int:
             str(config_path),
             "--rollout_server_url",
             vllm_url,
+            "--rollout_actor_budget",
+            "2",
+            "--max_concurrent_rollouts",
+            "8",
             "--max_steps",
             "2",
+            "--warmup_steps",
+            "0",
             "--num_generations",
             "4",
             "--gradient_accumulation_steps",
@@ -216,15 +222,53 @@ def main() -> int:
             "--report_to",
             "none",
         ]
-        proc = subprocess.run(cmd, cwd=str(src_root), env=env_vars, capture_output=True, text=True, timeout=900)
+        proc = subprocess.run(cmd, cwd=str(src_root), env=env_vars, capture_output=True, text=True, timeout=960)
         train_elapsed = round(time.perf_counter() - t_train0, 2)
         combined_log = proc.stdout + "\n" + proc.stderr
         train_log_path.write_text(combined_log, encoding="utf-8")
 
-        # Parse training telemetry (loss, grad_norm, sampling/logratio_mean) from Halo logs
-        losses = [float(x) for x in re.findall(r"['\"]loss['\"]:\s*([-+]?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?)", combined_log)]
-        grad_norms = [float(x) for x in re.findall(r"['\"]grad_norm['\"]:\s*([-+]?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?)", combined_log)]
-        logratios = [float(x) for x in re.findall(r"['\"]sampling/logratio_mean['\"]:\s*([-+]?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?)", combined_log)]
+        def _extract_metric(name: str) -> list[float]:
+            pat = rf"['\"]{re.escape(name)}['\"]:\s*([-+]?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?)"
+            return [float(x) for x in re.findall(pat, combined_log)]
+
+        losses = _extract_metric("loss")
+        grad_norms = _extract_metric("grad_norm")
+        kls = _extract_metric("kl")
+        rewards = _extract_metric("reward")
+        reward_stds = _extract_metric("reward_std")
+        logratios = _extract_metric("sampling/logratio_mean")
+        logratio_max = _extract_metric("sampling/logratio_abs_max") or _extract_metric("sampling/logratio_max")
+        untrainable_rowless = _extract_metric("sampling/untrainable_turns_rowless_frac")
+        mean_turns = _extract_metric("rollout/mean_turns") or _extract_metric("env/mean_turns")
+        mean_tool_calls = _extract_metric("rollout/mean_tool_calls") or _extract_metric("env/mean_tool_calls")
+
+        # Inspect saved completions artifacts (if present) for multi-turn ECG evidence & token-masking check
+        comp_files = sorted(glob.glob(str(ckpt_dir / "**/*completion*"), recursive=True))
+        saved_ep_stats: dict[str, Any] = {"files_found": [Path(p).name for p in comp_files[:5]]}
+        if comp_files:
+            sample_lines: list[Any] = []
+            for cf in comp_files:
+                if Path(cf).is_file() and cf.endswith((".jsonl", ".json")):
+                    txt = Path(cf).read_text(encoding="utf-8", errors="ignore")
+                    if cf.endswith(".jsonl"):
+                        for ln in txt.splitlines():
+                            if ln.strip():
+                                try:
+                                    sample_lines.append(json.loads(ln))
+                                except Exception:
+                                    pass
+                    else:
+                        try:
+                            obj = json.loads(txt)
+                            sample_lines.extend(obj if isinstance(obj, list) else [obj])
+                        except Exception:
+                            pass
+            saved_ep_stats["n_records"] = len(sample_lines)
+            if sample_lines:
+                (out_dir / "probe_a_completions_sample.json").write_text(
+                    json.dumps(sample_lines[:6], indent=2, default=str)[:200000] + "\n",
+                    encoding="utf-8",
+                )
 
         report["checks"]["grpo_2step_and_nccl_sync"] = {
             "passed": (proc.returncode == 0 and bool(losses) and all(abs(x) < 1e6 for x in losses)),
@@ -232,10 +276,83 @@ def main() -> int:
             "elapsed_s": train_elapsed,
             "losses": losses,
             "grad_norms": grad_norms,
+            "kls": kls,
+            "rewards": rewards,
+            "reward_stds": reward_stds,
             "sampling_logratio_mean": logratios,
+            "sampling_logratio_max": logratio_max,
+            "untrainable_turns_rowless_frac": untrainable_rowless,
+            "mean_turns": mean_turns,
+            "mean_tool_calls": mean_tool_calls,
+            "saved_completions_summary": saved_ep_stats,
             "nvidia_smi_after_train": _check_nvidia_smi(),
         }
         assert proc.returncode == 0, f"2-step GRPO failed with rc={proc.returncode}; inspect {train_log_path}"
+
+        # 5b. Verify exact assistant/tool token masking on real Muse-Glimmer chat template!
+        from transformers import AutoTokenizer as _AT
+        from halo.environments.episodes.messages import Message as _HaloMsg
+        from halo.trainers.grpo.environmental.trajectory_spans import locate_assistant_spans
+
+        _tok = _AT.from_pretrained("meta-models/Muse-Glimmer-30B", revision="1297fd7dfeac4598948a5d15886968435c81c2b7")
+        _tok.chat_template = (src_root / "jinja-templates/muse-glimmer/muse-glimmer-reasoning-effort.jinja").read_text(encoding="utf-8")
+        _probe_tools = [
+            {
+                "type": "function",
+                "function": {
+                    "name": "run_python",
+                    "description": "Execute Python.",
+                    "parameters": {"type": "object", "properties": {"code": {"type": "string"}}, "required": ["code"]},
+                },
+            }
+        ]
+        _probe_msgs = [
+            _HaloMsg(role="system", content="CardioLab ECG system."),
+            _HaloMsg(role="user", content="Analyze ./ecg.npz."),
+            _HaloMsg(
+                role="assistant",
+                content="",
+                thinking="Check leads.",
+                tool_calls=[{"id": "c1", "type": "function", "function": {"name": "run_python", "arguments": "{\"code\": \"print('hr_bpm=72.0')\"}"}}],
+            ),
+            _HaloMsg(role="tool", tool_call_id="c1", name="run_python", content="SENTINEL_TOOL_ONLY_OUTPUT_99182"),
+            _HaloMsg(role="assistant", content="<assessment>{\"verdict\":\"clean\",\"abstain\":false}</assessment>", thinking="Done."),
+        ]
+
+        def _render_probe(msgs, add_gen_prompt: bool, include_thinking: bool) -> list[int]:
+            rendered = _tok.apply_chat_template(
+                [m.to_dict(include_thinking=include_thinking) for m in msgs],
+                tools=_probe_tools,
+                tokenize=False,
+                add_generation_prompt=add_gen_prompt,
+                reasoning_effort="medium",
+            )
+            return _tok(rendered, add_special_tokens=False)["input_ids"]
+
+        _spans = locate_assistant_spans(_render_probe, _probe_msgs, first_assistant_idx=2)
+        _comp_ids = _spans.full_ids[_spans.prompt_len :]
+        _loss_mask = [0] * len(_comp_ids)
+        for _s, _e in _spans.turn_spans:
+            for _i in range(_s - _spans.prompt_len, _e - _spans.prompt_len):
+                if 0 <= _i < len(_loss_mask):
+                    _loss_mask[_i] = 1
+        _active_ids = [_tid for _tid, _m in zip(_comp_ids, _loss_mask) if _m == 1]
+        _masked_ids = [_tid for _tid, _m in zip(_comp_ids, _loss_mask) if _m == 0]
+        _active_text = _tok.decode(_active_ids, skip_special_tokens=False)
+        _masked_text = _tok.decode(_masked_ids, skip_special_tokens=False)
+        _tool_leak = "SENTINEL_TOOL_ONLY_OUTPUT_99182" in _active_text
+        _tool_in_masked = "SENTINEL_TOOL_ONLY_OUTPUT_99182" in _masked_text
+        report["checks"]["assistant_tool_token_masking"] = {
+            "passed": (len(_active_ids) > 0 and len(_masked_ids) > 0 and not _tool_leak and _tool_in_masked),
+            "prompt_tokens": _spans.prompt_len,
+            "completion_tokens": len(_comp_ids),
+            "assistant_loss_tokens": len(_active_ids),
+            "masked_non_assistant_tokens": len(_masked_ids),
+            "n_turn_spans": len(_spans.turn_spans),
+            "tool_output_leaked_into_loss_mask": _tool_leak,
+            "tool_output_verified_masked_out": _tool_in_masked,
+        }
+        assert report["checks"]["assistant_tool_token_masking"]["passed"], f"Token masking check failed: {report['checks']['assistant_tool_token_masking']}"
 
         # 6. Deep checkpoint validation: tensor names, shapes, NaN/Inf, nonzero LoRA updates, frozen vision, PEFT reload equivalence!
         from safetensors import safe_open

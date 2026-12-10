@@ -70,8 +70,8 @@ rewards:
     weight: 1.0
 
 # --- Ray Rollout Workers ---
-rollout_actor_budget: 32
-max_concurrent_rollouts: 32
+rollout_actor_budget: 8
+max_concurrent_rollouts: 16
 
 # --- Rollout Server (vLLM dense full-weight NCCL sync; rollout_adapter_sync is unsupported on vLLM Glimmer) ---
 rollout_backend: vllm
