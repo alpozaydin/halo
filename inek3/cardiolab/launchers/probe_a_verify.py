@@ -178,10 +178,12 @@ def main() -> int:
                 malformed_policy_args = not isinstance(args_obj, dict) or "code" not in args_obj
             except Exception:
                 malformed_policy_args = True
+        reasoning_txt = msg.get("reasoning") or msg.get("reasoning_content") or ""
         report["checks"]["muse_glimmer_tool_parser"] = {
             "passed": bool(tcalls) and not raw_markup_leak and not malformed_policy_args,
             "n_tool_calls": len(tcalls),
-            "has_reasoning_content": bool(msg.get("reasoning_content")),
+            "has_reasoning_content": bool(reasoning_txt),
+            "reasoning_chars": len(reasoning_txt),
             "parser_error_raw_markup_leaked": raw_markup_leak,
             "policy_malformed_arguments": malformed_policy_args,
             "finish_reason": tresp["choices"][0].get("finish_reason"),
@@ -201,26 +203,16 @@ def main() -> int:
             "--nproc_per_node=1",
             str(src_root / "inek3/cardiolab/launchers/train_cardiolab_v4.py"),
             str(config_path),
-            "--rollout_server_url",
-            vllm_url,
-            "--rollout_actor_budget",
-            "2",
-            "--max_concurrent_rollouts",
-            "8",
-            "--max_steps",
-            "2",
-            "--warmup_steps",
-            "0",
-            "--num_generations",
-            "4",
-            "--gradient_accumulation_steps",
-            "8",
-            "--save_steps",
-            "2",
-            "--output_dir",
-            str(ckpt_dir),
-            "--report_to",
-            "none",
+            f"--rollout_server_url={vllm_url}",
+            "--rollout_actor_budget=2",
+            "--max_concurrent_rollouts=8",
+            "--max_steps=2",
+            "--warmup_steps=0",
+            "--num_generations=4",
+            "--gradient_accumulation_steps=8",
+            "--save_steps=2",
+            f"--output_dir={ckpt_dir}",
+            "--report_to=none",
         ]
         proc = subprocess.run(cmd, cwd=str(src_root), env=env_vars, capture_output=True, text=True, timeout=960)
         train_elapsed = round(time.perf_counter() - t_train0, 2)

@@ -68,6 +68,8 @@ def _chat_completion(
         "messages": messages,
         "temperature": temperature,
         "top_p": 1.0,
+        "top_k": -1,
+        "repetition_penalty": 1.0,
         "max_tokens": max_tokens,
         "reasoning_effort": reasoning_effort,
     }
@@ -115,7 +117,7 @@ async def _run_one_episode(
         for turn in range(max_turns):
             turns_taken = turn + 1
             traj = env.get_trajectories([ep_id])[0]
-            msgs = [m.to_dict(include_thinking=False) for m in env.observation_view(traj.messages)]
+            msgs = [m.to_dict(include_thinking=bool(getattr(env, "carry_reasoning", False))) for m in env.observation_view(traj.messages)]
             resp = await asyncio.to_thread(
                 _chat_completion,
                 base_url,
@@ -134,7 +136,7 @@ async def _run_one_episode(
             choice = resp["choices"][0]
             msg = choice["message"]
             content = msg.get("content") or ""
-            reasoning = msg.get("reasoning_content")
+            reasoning = msg.get("reasoning") or msg.get("reasoning_content")
             tool_calls = msg.get("tool_calls") or []
             finish_reason = choice.get("finish_reason")
 
