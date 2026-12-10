@@ -60,6 +60,10 @@ MULTI_GPUS = 4  # ranks of train_multi; with gradient_accumulation_steps 4 the e
 
 app = modal.App("inek3-ecg")
 volume = modal.Volume.from_name("halo-runs", create_if_missing=True, version=2)
+HUB_EXPORT_DIR = MOUNT / "hub-export"
+# Present only when the launching shell holds HF_TOKEN; the token then lives in this app's ephemeral secret. The
+# training functions take it too, so a recipe can read a dataset repo that is still private.
+_HF_SECRETS = [modal.Secret.from_local_environ(["HF_TOKEN"])] if modal.is_local() and os.environ.get("HF_TOKEN") else []
 
 build_image = (
     modal.Image.debian_slim(python_version="3.11")
@@ -171,7 +175,9 @@ def _train(launcher: list[str], gpus: int, config: str, overrides: str, env: str
 
 # Modal can preempt a GPU function and then reruns it on the same input, so the timeout covers a full-resolution
 # run of 1.5 epochs (about 10.7 h) and every launch resumes.
-@app.function(image=train_image, gpu="B200", volumes={str(MOUNT): volume}, timeout=24 * 3600)
+@app.function(
+    image=train_image, gpu="B200", volumes={str(MOUNT): volume}, timeout=24 * 3600, secrets=_HF_SECRETS
+)
 def train(config: str, overrides: str = "", env: str = "", seed: int = -1, card: str = "") -> None:
     """Run Halo's SFT script on ``config`` (a repo-relative YAML) with optional ``--key=value`` overrides and
     ``KEY=VALUE`` environment variables, comma separated (e.g. ``HALO_MASK_TURN_START_ROUTE=76976``).
@@ -187,7 +193,7 @@ def train(config: str, overrides: str = "", env: str = "", seed: int = -1, card:
 # slower than one GPU and missed Modal's heartbeat for four minutes. 24 cores (limit 40) and 128 GiB are reserved.
 @app.function(
     image=train_image, gpu=f"B200:{MULTI_GPUS}", cpu=24.0, memory=131072, volumes={str(MOUNT): volume},
-    timeout=24 * 3600,
+    timeout=24 * 3600, secrets=_HF_SECRETS,
 )
 def train_multi(config: str, overrides: str = "", env: str = "", seed: int = -1, card: str = "") -> None:
     """``train`` on ``MULTI_GPUS`` B200s of one node: Halo's data-parallel path, ``torchrun`` on FSDP2.
@@ -237,11 +243,6 @@ def merge_adapter(adapter_dir: str, output_dir: str) -> None:
         subprocess.run(cmd, cwd="/repo", check=True)
     finally:
         volume.commit()
-
-
-HUB_EXPORT_DIR = MOUNT / "hub-export"
-# Present only when the launching shell holds HF_TOKEN; the token then lives in this app's ephemeral secret.
-_HF_SECRETS = [modal.Secret.from_local_environ(["HF_TOKEN"])] if modal.is_local() and os.environ.get("HF_TOKEN") else []
 
 
 @app.function(image=train_image, volumes={str(MOUNT): volume}, cpu=8, memory=32768, timeout=3 * 3600)
