@@ -9,6 +9,7 @@ Run from the repo root:
     modal run inek3/modal/ecg_pipeline.py::merge_adapter --adapter-dir <checkpoint dir> --output-dir <merged dir>
     modal run inek3/modal/ecg_pipeline.py::predict --rows <split jsonl> --out-dir <dir> --model tuned --model-path <merged dir>
     modal run inek3/modal/ecg_pipeline.py::run_eval_lora --rows <eval jsonl> --out-dir <dir> --adapter <checkpoint dir>
+    modal run inek3/modal/ecg_pipeline.py::ecgbench_build --extra '--question-from <rows> --smoke-from <rows>'
 Halo refuses a vLLM adapter export for this dense model (adapter decode measured over 5% slower than merged
 weights), so a trained adapter is merged on CPU and the merged checkpoint is served.
 The build image clones ecg-image-kit (BSD-3) at a pinned commit, so nothing large is uploaded from the laptop.
@@ -51,6 +52,11 @@ PTBXL_PLUS_FILES = ("12sl_features.csv", "feature_description.csv")
 # release's SHA256SUMS.txt.
 PTBXL_PLUS_STATEMENTS_URL = "https://physionet.org/files/ptb-xl-plus/1.0.1/labels/12sl_statements.csv"
 PTBXL_DIR = MOUNT / "ecg" / "raw" / "ptb-xl-1.0.3"
+# ECGBench ptb-test (PULSE-ECG/ECGBench, no stated licence: its images stay on the Volume), pinned to one revision.
+ECGBENCH_REVISION = "cc7bfe06da6b7ca5b4e890d95e1a4099e4b248e2"
+ECGBENCH_URL = (f"https://huggingface.co/datasets/PULSE-ECG/ECGBench/resolve/{ECGBENCH_REVISION}/"
+                "ptb-test/test-00000-of-00001.parquet")
+ECGBENCH_DIR = MOUNT / "ecgbench"
 BUILD_CPUS = 32
 B200_USD_PER_HOUR = 7.49  # Modal's list price on Dec 8, 2026; the cost line in the training log uses it
 
@@ -70,6 +76,16 @@ build_image = (
         f"git clone --quiet {KIT_REPO} /kit && git -C /kit checkout --quiet {KIT_COMMIT}"
         " && rm -rf /kit/.git /kit/codes/ecg-image-generator/SampleData"
     )
+    .add_local_dir(REPO_ROOT / "inek3", remote_path="/repo/inek3", ignore=["**/__pycache__"])
+)
+
+# For inek3.ecg.ecgbench: Pillow as in build_image, so its JPEGs come from the same encoder as the training renders;
+# pyarrow reads the parquet, tesseract reads the printed headers.
+ecgbench_image = (
+    modal.Image.debian_slim(python_version="3.11")
+    .apt_install("curl", "tesseract-ocr")
+    .pip_install("numpy==1.26.4", "pillow==10.3.0", "pyarrow==17.0.0")
+    .env({"PYTHONPATH": "/repo"})
     .add_local_dir(REPO_ROOT / "inek3", remote_path="/repo/inek3", ignore=["**/__pycache__"])
 )
 
@@ -140,6 +156,29 @@ def build(name: str, split: str, extra: str = "") -> None:
         subprocess.run(cmd, cwd="/repo", check=True)
     finally:
         volume.commit()  # keep the images already rendered if the build dies
+
+
+@app.function(image=ecgbench_image, volumes={str(MOUNT): volume}, cpu=BUILD_CPUS, memory=32768, timeout=2 * 3600)
+def ecgbench_build(extra: str = "") -> None:
+    """Download ECGBench ptb-test at ``ECGBENCH_REVISION`` once (3.08 GB), then run ``inek3.ecg.ecgbench build`` into
+    /mnt/halo/ecgbench with the Volume's PTB-XL and 12SL tables; ``extra`` holds its other flags."""
+    parquet = ECGBENCH_DIR / "raw" / ECGBENCH_REVISION / "test-00000-of-00001.parquet"
+    if not parquet.exists():
+        parquet.parent.mkdir(parents=True, exist_ok=True)
+        partial = parquet.with_suffix(".part")
+        subprocess.run(["curl", "-fL", "--retry", "5", "-o", str(partial), ECGBENCH_URL], check=True)
+        partial.rename(parquet)
+        volume.commit()
+    plus = PTBXL_DIR.parent / "ptb-xl-plus"
+    cmd = [
+        "python", "-m", "inek3.ecg.ecgbench", "build", "--parquet", str(parquet), "--ptbxl", str(PTBXL_DIR),
+        "--heart-rates", str(plus / "12sl_features.csv"), "--twelve-sl", str(plus / "12sl_statements.csv"),
+        "--out-dir", str(ECGBENCH_DIR), "--workers", str(BUILD_CPUS), *shlex.split(extra),
+    ]
+    try:
+        subprocess.run(cmd, cwd="/repo", check=True)
+    finally:
+        volume.commit()
 
 
 # Modal can preempt a GPU function and then reruns it on the same input, so the timeout covers a full-resolution

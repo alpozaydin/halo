@@ -87,6 +87,14 @@ def _install_generator(kit_dir: Path) -> None:
         imgaug = None
 
 
+def flatten_on_white(image: Image.Image) -> Image.Image:
+    """``image`` laid on a white page through its alpha channel, as RGB; an image without alpha keeps its pixels."""
+    page = image.convert("RGBA")
+    flat = Image.new("RGB", page.size, "white")
+    flat.paste(page, mask=page.getchannel("A"))
+    return flat
+
+
 def _render(job: RenderJob) -> Path:
     if job.dest.exists():
         return job.dest
@@ -103,9 +111,7 @@ def _render(job: RenderJob) -> Path:
         pngs = sorted(Path(tmp).glob("*.png"))
         if not pngs:
             raise RuntimeError(f"ecg-image-kit rendered no image for {job.record} ({job.variant})")
-        page = Image.open(pngs[-1]).convert("RGBA")
-        flat = Image.new("RGB", page.size, "white")
-        flat.paste(page, mask=page.getchannel("A"))
+        flat = flatten_on_white(Image.open(pngs[-1]))
         if job.variant == "phone":
             flat = _phone(flat, job.seed)
         job.dest.parent.mkdir(parents=True, exist_ok=True)
