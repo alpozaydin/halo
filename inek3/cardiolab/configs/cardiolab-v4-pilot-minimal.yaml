@@ -101,7 +101,7 @@ dataset:
 prompt_field: prompt
 context_fields:
   - episode_spec
-test_size: 0.0
+test_size: null
 max_prompt_length: null
 
 # --- Objective & Advantage (Minimal, properness-preserving) ---
