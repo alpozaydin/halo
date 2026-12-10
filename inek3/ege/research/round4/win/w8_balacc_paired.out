@@ -1,0 +1,7 @@
+clean superclass base 0.537 pilot 0.645 R 0.688 M 0.619 | R-base +0.151 [+0.125,+0.178] | M-base +0.082 [+0.060,+0.106] | R-M +0.069 [+0.048,+0.089]
+clean rhythm     base 0.589 pilot 0.565 R 0.606 M 0.642 | R-base +0.016 [-0.039,+0.069] | M-base +0.053 [+0.009,+0.096] | R-M -0.036 [-0.082,+0.010]
+   per-class bal.acc base {'SR': 0.53, 'AFIB': 0.539, 'STACH': 0.528, 'SBRAD': 0.761, 'NORM': 0.519, 'MI': 0.515, 'STTC': 0.458, 'CD': 0.545, 'HYP': 0.65}
+   per-class bal.acc R {'SR': 0.621, 'AFIB': 0.596, 'STACH': 0.706, 'SBRAD': 0.5, 'NORM': 0.809, 'MI': 0.691, 'STTC': 0.693, 'CD': 0.68, 'HYP': 0.567}
+   per-class bal.acc M {'SR': 0.639, 'AFIB': 0.527, 'STACH': 0.904, 'SBRAD': 0.499, 'NORM': 0.729, 'MI': 0.733, 'STTC': 0.537, 'CD': 0.575, 'HYP': 0.521}
+photo superclass base 0.531 pilot 0.643 R 0.667 M 0.615 | R-base +0.136 [+0.107,+0.167] | M-base +0.084 [+0.057,+0.110] | R-M +0.052 [+0.032,+0.072]
+photo rhythm     base 0.544 pilot 0.569 R 0.586 M 0.627 | R-base +0.041 [-0.012,+0.097] | M-base +0.083 [+0.032,+0.128] | R-M -0.042 [-0.078,-0.005]

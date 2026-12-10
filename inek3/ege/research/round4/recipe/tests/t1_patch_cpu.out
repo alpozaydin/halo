@@ -1,0 +1,40 @@
+PASS route render ends with ' to=user<|message|>'
+PASS route render is a prefix of the training render
+PASS training render continues with the answer right after the forced header
+PASS no-kwarg render unchanged {}
+PASS no-kwarg render unchanged {'reasoning_effort': 'low'}
+PASS no-kwarg render unchanged {'reasoning_effort': 'high'}
+PASS no-kwarg render unchanged {'answer_route': ''}
+PASS tool prompt unchanged
+PASS probe render (continue_final_message input) unchanged
+PASS probe tail = '...<|start|>assistant to=user<|message|>AFIB:'
+PASS probe prefix (before AFIB:) == route generation prompt
+PASS route: one request with chat_template_kwargs answer_route=user, effort low
+PASS route: parsed 9 statements + HR + box
+PASS route: inline P(yes) read on every line (SR .7, AFIB .2)
+PASS route: mode recorded
+PASS probe: 9 requests, each continue_final_message with '<NAME>:' and no trailing space
+PASS probe: logprob_token_ids = 8 yes/no ids incl 19690/916
+PASS probe: top_logprobs=20 sent with logprob_token_ids
+PASS probe: no answer_route kwarg on probe requests
+PASS probe: P(NORM)=.8, P(MI)=.1 (yes spellings summed)
+PASS route guard: a reasoning turn under --answer-route raises
+PASS route guard: nothing written for the bad row
+PASS Halo's shipped template is byte-identical in the patched tree
+PASS probe reader: winning token only in the entry itself (empty top_logprobs) -> 1.0
+PASS probe reader: sampled yes missing from top_logprobs is still counted -> 0.6/0.9
+PASS probe reader: sampled token repeated in top_logprobs counted once; None logprob skipped -> 0.6/0.9
+PASS probe reader: no yes/no anywhere -> None
+PASS probe reader: no logprobs -> None
+PASS predict_lora serves the ECG route template
+PASS serving image pinned to the plain vllm-0.32.0-1.3.0 tag, digest recorded in a comment
+PASS predict() and predict_lora() serve the same ECG route template
+[smoke] route ok on 3 rows: /var/folders/p_/1yz5zfsd03zd22t6hzzdfw900000gn/T/tmprl1lwpg4/s.jsonl
+PASS smoke: good forced-route rows pass
+PASS smoke: a reasoning turn under forced route fails
+[smoke] probe ok on 3 rows: /var/folders/p_/1yz5zfsd03zd22t6hzzdfw900000gn/T/tmpsg2ggk9c/s.jsonl
+PASS smoke: good probe rows pass
+PASS smoke: a missing probe P(yes) fails
+PASS smoke: an empty file fails
+
+ALL PASS

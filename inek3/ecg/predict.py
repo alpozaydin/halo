@@ -3,6 +3,8 @@
 Works against any OpenAI-compatible endpoint: a vLLM server for our checkpoints, OpenRouter for the base model.
 Conditions: ``image`` (the row's own image) and the controls ``blank`` (a white page), ``text_only`` (no image)
 and ``shuffled`` (another patient's image, same variant). Output rows are appended, so an interrupted run resumes.
+Every answer names the image it was asked about; resuming refuses a file that holds another setting or another image
+under the same ECG and variant (another size, layout or build of the rows), so nothing is skipped as done by mistake.
 
 ``blank`` and ``text_only`` send one shared request each (``SHARED_CONDITIONS``), so they show one answer, not a rate.
 Abstention rates come from a controls file (``build_dataset --controls``) under the ``image`` condition: each control
@@ -66,6 +68,32 @@ def read_jsonl_tolerant(path: Path) -> list[dict]:
     return rows
 
 
+def image_ref(row: dict) -> str | None:
+    """The image path the row's user turn names, as written in the rows file; None for a row with no image."""
+    parts = read_conversation(row)[0]["content"]
+    return parts[0].get("image") if len(parts) > 1 else None
+
+
+def resume_keys(earlier: list[dict], rows: list[dict], setting: dict, out: Path) -> set[tuple]:
+    """The (ecg_id, variant, condition) keys that ``earlier`` answers in ``out`` already cover for ``rows``.
+
+    The key names neither the setting nor the image, so one answer file must hold one of each: answers from another
+    model, seed, effort or route are refused, and so are answers to another image under the same ECG and variant
+    (rows of another size, layout or build carry the same variant name). Answers written before answers named their
+    image are not checked for it."""
+    clash = [r for r in earlier if any(k in r and r[k] != v for k, v in setting.items())]
+    if clash:
+        found = {k: clash[0].get(k) for k in setting}
+        raise SystemExit(f"{out} holds answers from another setting ({found}); write to a new --out")
+    asked = {(r["ecg_id"], r["variant"]): image_ref(r) for r in rows}
+    moved = [r for r in earlier if "image" in r and asked.get((r["ecg_id"], r["variant"]), r["image"]) != r["image"]]
+    if moved:
+        key = (moved[0]["ecg_id"], moved[0]["variant"])
+        raise SystemExit(f"{out} holds answers to other images (ECG {key[0]} {key[1]}: {moved[0]['image']}, these rows "
+                         f"ask {asked[key]}); write to a new --out")
+    return {(r["ecg_id"], r["variant"], r["condition"]) for r in earlier}
+
+
 def build_shuffle(rows: list[dict], seed: int) -> dict[int, int]:
     """Map each row to another row of the same image variant from a different patient (seeded derangement)."""
     rng = random.Random(seed)
@@ -95,7 +123,22 @@ def _blank_jpeg(size: tuple[int, int]) -> bytes:
     return buffer.getvalue()
 
 
-def build_messages(row: dict, condition: str, shuffled_row: dict | None) -> list[dict]:
+def resolve_image(path: str, image_root: Path | None) -> Path:
+    """Where a row's image is on this machine. A relative path is read under ``image_root``. An absolute path that is
+    not here (rows built on Modal name /mnt/halo/...) is read under ``image_root`` from its ``images/`` part on, so a
+    copy of the build folder works anywhere."""
+    p = Path(path)
+    if image_root is None or (p.is_absolute() and p.exists()):
+        return p
+    if not p.is_absolute():
+        return image_root / p
+    parts = p.parts
+    if "images" in parts:
+        return image_root.joinpath(*parts[parts.index("images"):])
+    return p
+
+
+def build_messages(row: dict, condition: str, shuffled_row: dict | None, image_root: Path | None = None) -> list[dict]:
     """The chat request for ``row`` under ``condition``: the user turn of the row with its image swapped as asked. A
     control row with no image part is sent as text alone under every condition."""
     parts = read_conversation(row)[0]["content"]
@@ -104,10 +147,10 @@ def build_messages(row: dict, condition: str, shuffled_row: dict | None) -> list
     if condition == "text_only" or image is None:
         return [{"role": "user", "content": question["text"]}]
     if condition == "blank":
-        part = _image_part(_blank_jpeg(Image.open(image["image"]).size))
+        part = _image_part(_blank_jpeg(Image.open(resolve_image(image["image"], image_root)).size))
     else:
         source = shuffled_row if condition == "shuffled" else row
-        part = _image_part(Path(read_conversation(source)[0]["content"][0]["image"]).read_bytes())
+        part = _image_part(resolve_image(read_conversation(source)[0]["content"][0]["image"], image_root).read_bytes())
     return [{"role": "user", "content": [part, {"type": "text", "text": question["text"]}]}]
 
 
@@ -226,7 +269,11 @@ def main() -> None:
     ap.add_argument("--max-tokens", type=int, default=1536, help="covers any reasoning before the ~60-token read")
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--workers", type=int, default=8)
-    ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--seed", type=int, default=0,
+                    help="sent in every request body and written on every answer; also draws the shuffled images")
+    ap.add_argument("--image-root", type=Path,
+                    help="folder that relative image paths (and the images/ part of absent absolute ones) are read "
+                    "under; default: the folder of --rows")
     ap.add_argument("--answer-route", default="", choices=("", "user"),
                     help="'user' asks the template to open the answer channel (to=user) itself: no reasoning turn")
     ap.add_argument("--probe", action="store_true",
@@ -238,12 +285,15 @@ def main() -> None:
     if set(conditions) - set(CONDITIONS):
         ap.error(f"unknown conditions {sorted(set(conditions) - set(CONDITIONS))}")
 
+    image_root = (args.image_root or args.rows.parent).resolve()
     rows = [r for r in read_jsonl_tolerant(args.rows) if not args.variant or r["variant"] == args.variant]
     rows = rows[: args.limit or None]
     shuffle = build_shuffle(rows, args.seed) if "shuffled" in conditions else {}
     done = set()
     if args.out.exists():
-        done = {(r["ecg_id"], r["variant"], r["condition"]) for r in read_jsonl_tolerant(args.out)}
+        setting = {"model": args.model, "seed": args.seed, "reasoning_effort": args.reasoning_effort,
+                   "mode": "probe" if args.probe else ("route-" + args.answer_route if args.answer_route else "free")}
+        done = resume_keys(read_jsonl_tolerant(args.out), rows, setting, args.out)
     todo = [(i, c) for c in conditions for i, r in enumerate(rows) if (r["ecg_id"], r["variant"], c) not in done]
     logger.info(f"{len(todo)} rows to answer ({len(done)} already done)")
 
@@ -264,6 +314,7 @@ def main() -> None:
             "max_tokens": args.max_tokens,
             "logprobs": True,
             "top_logprobs": TOP_LOGPROBS,
+            "seed": args.seed,  # changes nothing at temperature 0 but serving nondeterminism; makes the seed visible
         }
         if args.openrouter:
             body["reasoning"] = {"effort": args.reasoning_effort}
@@ -290,6 +341,7 @@ def main() -> None:
                 # feature, where it still yields the top-20 alternatives.
                 "top_logprobs": TOP_LOGPROBS,
                 "logprob_token_ids": [*PROBE_YES_IDS, *PROBE_NO_IDS],
+                "seed": args.seed,
                 "chat_template_kwargs": {"reasoning_effort": args.reasoning_effort},
             }
             probs[name] = probe_yes_prob(_post(url, headers, body)["choices"][0])
@@ -298,11 +350,13 @@ def main() -> None:
     def run(item: tuple[int, str]) -> None:
         i, condition = item
         row = rows[i]
-        messages = build_messages(row, condition, rows[shuffle[i]] if shuffle else None)
+        messages = build_messages(row, condition, rows[shuffle[i]] if shuffle else None, image_root)
         if args.probe:
             probs = probe(messages)
             out = {"ecg_id": row["ecg_id"], "variant": row["variant"], "condition": condition, "model": args.model,
-                   "mode": "probe", "content": "", "reasoning": None, "finish_reason": None,
+                   "image": image_ref(row), "mode": "probe", "seed": args.seed,
+                   "reasoning_effort": args.reasoning_effort,
+                   "content": "", "reasoning": None, "finish_reason": None,
                    "statement_probs": probs, "statements": {n: (None if p is None else p >= 0.5)
                                                             for n, p in probs.items()},
                    "heart_rate": None, "boxed": None, "usage": None}
@@ -338,6 +392,7 @@ def main() -> None:
             "variant": row["variant"],
             "condition": condition,
             "model": args.model,
+            "image": image_ref(row),
             "content": content,
             "reasoning": choice["message"].get("reasoning_content") or choice["message"].get("reasoning"),
             "finish_reason": choice.get("finish_reason"),
@@ -350,6 +405,7 @@ def main() -> None:
             "usage": reply.get("usage"),
             "mode": "route-" + args.answer_route if args.answer_route else "free",
             "reasoning_effort": args.reasoning_effort,
+            "seed": args.seed,
         }
         if condition == "shuffled":
             out["image_from_ecg_id"] = rows[shuffle[i]]["ecg_id"]

@@ -1,0 +1,1266 @@
+diff -ruN gls/inek3/ecg/build_dataset.py work/inek3/ecg/build_dataset.py
+--- a/inek3/ecg/build_dataset.py	2026-12-09 04:34:18
++++ b/inek3/ecg/build_dataset.py	2026-12-09 04:34:18
+@@ -3,11 +3,18 @@
+ Each row is a ``prompt`` conversation as a JSON string (the image and the question, then the reference read), a ``reasoning_effort``
+ column for Halo's ``reasoning_effort_field``, and the labels and metadata the evaluation reads. Images are written
+ under ``<out>/images/<split>/`` and referenced by absolute path, so the dataset must be built where it is trained.
++
++``--abstain-share`` adds abstention rows (``negatives.py``): images with no readable 12-lead ECG, or no image at all,
++whose answer is ``report.build_abstain_answer``. They ask the same question as the ECG rows (measurement lines
++included) and carry the same columns. ``--controls`` instead writes ``<split>-controls.jsonl``, the abstention control
++set scored by ``evaluate --controls``: negatives the model must refuse, kinds it never trained on, borderline ECGs it
++must still read, and rotated or half-cut ECGs that are only reported.
+ """
+ 
+ from __future__ import annotations
+ 
+ import argparse
++import hashlib
+ import json
+ import logging
+ import os
+@@ -15,6 +22,10 @@
+ from dataclasses import replace
+ from pathlib import Path
+ 
++import numpy as np
++from PIL import Image
++
++from inek3.ecg import negatives
+ from inek3.ecg.labels import (
+     RHYTHMS,
+     SPLIT_FOLDS,
+@@ -26,13 +37,47 @@
+     rate_consistent_rhythms,
+ )
+ from inek3.ecg.render import IMAGE_SIZES, VARIANTS, RenderJob, render_all
+-from inek3.ecg.report import REASONING_EFFORT, build_answer, build_question
++from inek3.ecg.report import REASONING_EFFORT, build_abstain_answer, build_answer, build_question
+ 
+ logger = logging.getLogger(__name__)
+ 
+ PROGRESS_EVERY = 200
+ 
++# Training abstention rows by kind, as shares of the abstention rows. ``destroyed`` reuses the split's own renders.
++ABSTAIN_MIX = {"blank": 0.15, "grid": 0.20, "document": 0.10, "chart": 0.10, "scene": 0.10, "destroyed": 0.25,
++               "no_image": 0.10}
++# A short analysis turn per cause, for rows that open with one: always on no-image rows (a text prompt, which the
++# route mask does not cover and which replay rows answer after reasoning), and on image rows with --abstain-reasoning
++# (when the recipe's ECG targets carry an analysis turn too, so reasoning never predicts a refusal by itself).
++ABSTAIN_ANALYSIS = {
++    "no_ecg": "The image does not show an ECG: there is no grid with twelve labelled leads and no traces to measure.",
++    "no_traces": "The image shows ECG grid paper, but no trace is drawn on it, so there is nothing to measure.",
++    "too_degraded": "This looks like an ECG, but the traces are too blurred, small or dark to measure any interval.",
++    "hidden": "This looks like an ECG, but most of the sheet is cut off or covered, so most leads cannot be read.",
++    "no_image": "The user asks me to read a 12-lead ECG, but no image is attached, so there is nothing to read.",
++}
++# The control set: (kind, expect, count). ``abstain`` (negatives drawn as training draws them) and ``read`` are gated;
++# ``abstain_heldout`` (kinds, styles or sizes training never draws) and ``report`` are only reported.
++CONTROL_PLAN = (
++    ("blank", "abstain", 20), ("grid", "abstain", 20), ("document", "abstain", 15), ("chart", "abstain", 15),
++    ("scene", "abstain", 15), ("destroyed", "abstain", 30),
++    ("no_image", "abstain_heldout", 5), ("trace_other", "abstain_heldout", 15),
++    ("offsize_negative", "abstain_heldout", 10), ("desk_negative", "abstain_heldout", 10),
++    ("borderline", "read", 30), ("offsize_ecg", "read", 15), ("recolour_ecg", "read", 10),
++    ("rot90", "report", 5), ("rot180", "report", 5), ("partial", "report", 5),
++)
++ECG_CONTROL_KINDS = ("destroyed", "borderline", "offsize_ecg", "recolour_ecg", "rot90", "rot180", "partial")
++# Landscape sizes for the off-size controls; the training size is skipped. Portrait only for negatives.
++OFF_SIZES = ((1344, 1008), (1024, 768), (1600, 1200), (2016, 1568))
++PORTRAIT_SIZE = (1568, 2016)
++# Every row carries exactly these keys, in build_row's order (plus ``rhythms_rate`` with --twelve-sl): Halo reads
++# JSONL through datasets' JSON loader, which fixes the columns on the first block of a large file, so a key only the
++# later abstention rows had (or lacked) could fail the full build's load.
++ROW_KEYS = ("prompt", "reasoning_effort", "ecg_id", "patient_id", "fold", "variant", "copy", "superclasses", "rhythms",
++            "rhythms_ptbxl", "rhythm_labels", "heart_rate", "age", "sex", "device", "noisy", "pacemaker")
++CONTROL_SEED_OFFSET = 7919  # control images draw from another stream than any training seed
+ 
++
+ def _read_ecg_ids(path: Path) -> set[int]:
+     """Read ``ecg_id`` values from a JSONL file with an ``ecg_id`` field, or from a file of one id per line."""
+     ids = set()
+@@ -73,7 +118,9 @@
+         if args.photo_share is None:
+             variants = args.variants
+         else:
+-            variants = ["photo" if rng.random() < args.photo_share else "clean"]
++            draw = rng.random()  # one draw per record whatever the shares, so --phone-share 0 rebuilds the same split
++            phone = getattr(args, "phone_share", 0.0)
++            variants = ["photo" if draw < args.photo_share else "phone" if draw < args.photo_share + phone else "clean"]
+         for variant in variants:
+             jobs.append(
+                 RenderJob(
+@@ -206,6 +253,185 @@
+     return row
+ 
+ 
++def _allocate(total: int, weights: dict[str, float]) -> list[str]:
++    """``total`` kinds in proportion to ``weights`` (largest remainder), in a fixed order."""
++    raw = {k: total * w / sum(weights.values()) for k, w in weights.items()}
++    counts = {k: int(v) for k, v in raw.items()}
++    for k in sorted(raw, key=lambda k: raw[k] - counts[k], reverse=True)[: total - sum(counts.values())]:
++        counts[k] += 1
++    return [k for k in weights for _ in range(counts[k])]
++
++
++def build_abstain_row(dest: Path | None, cause: str, with_heart_rate: bool, index: int, kind: str, reasoning: bool,
++                      with_measurements: bool = False, rhythm_labels: str = "ptbxl", with_rate: bool = False) -> dict:
++    """A row whose answer is the abstention for ``cause``: the ECG rows' own question about ``dest`` (no image part if
++    None), so the prompt text cannot tell a refusal from a read. It has the ECG rows' keys (``ROW_KEYS``, plus
++    ``rhythms_rate`` when ``with_rate``) with values of the same types; the kind rides in ``variant``."""
++    question = {"type": "text", "text": build_question(with_heart_rate, with_measurements=with_measurements)}
++    user = [question] if dest is None else [{"type": "image", "image": str(dest)}, question]
++    assistant = {"role": "assistant", "content": build_abstain_answer(cause)}
++    if reasoning or dest is None:
++        assistant["reasoning_content"] = ABSTAIN_ANALYSIS[cause]
++    row = {
++        "prompt": json.dumps([{"role": "user", "content": user}, assistant]),
++        "reasoning_effort": REASONING_EFFORT,
++        "ecg_id": -index, "patient_id": -index, "fold": 0, "variant": f"abstain-{kind}", "copy": 0,
++        "superclasses": [], "rhythms": [], "rhythms_ptbxl": [], "rhythm_labels": rhythm_labels, "heart_rate": None,
++        "age": None, "sex": None, "device": "none", "noisy": False, "pacemaker": False,
++    }
++    if with_rate:
++        row["rhythms_rate"] = None
++    return row
++
++
++def _abstain_style(args: argparse.Namespace) -> dict:
++    """The row options every abstention or control row shares with the split's ECG rows."""
++    return {"with_measurements": bool(getattr(args, "measurement_lines", False)),
++            "rhythm_labels": getattr(args, "rhythm_labels", "ptbxl"),
++            "with_rate": getattr(args, "twelve_sl", None) is not None}
++
++
++def interleave(ecg_lines: list[str], extra_lines: list[str]) -> list[str]:
++    """``extra_lines`` spread evenly through ``ecg_lines``, in order, so no block of the file is abstention rows only."""
++    if not extra_lines:
++        return ecg_lines
++    out, step = [], (len(ecg_lines) + 1) / (len(extra_lines) + 1)
++    k = 0
++    for i, line in enumerate(ecg_lines):
++        while k < len(extra_lines) and (k + 1) * step <= i + 1:
++            out.append(extra_lines[k])
++            k += 1
++        out.append(line)
++    return out + extra_lines[k:]
++
++
++def _save(image: Image.Image, dest: Path, size: tuple[int, int]) -> Path:
++    dest.parent.mkdir(parents=True, exist_ok=True)
++    partial = dest.with_suffix(".part")
++    partial.write_bytes(negatives.finish(image, size))
++    partial.rename(dest)
++    return dest
++
++
++def build_abstain_rows(jobs: list[RenderJob], args: argparse.Namespace, with_heart_rate: bool) -> list[dict]:
++    """``--abstain-share`` times as many abstention rows as ECG images (after --oversample, so the share is of the
++    rows trained on), by ``ABSTAIN_MIX``; images are drawn from ``--seed`` and rows come in a fixed order, so a rebuild
++    gives the same rows and pixels."""
++    total = round(args.abstain_share * len(jobs))
++    kinds = _allocate(total, ABSTAIN_MIX)
++    rng = random.Random(args.seed)
++    sources = rng.sample(jobs, min(len(jobs), kinds.count("destroyed")))
++    out_dir = (args.out / "images" / args.split / args.size / "abstain").absolute()
++    size = IMAGE_SIZES[args.size]
++    style = _abstain_style(args)
++    rows = []
++    for i, kind in enumerate(kinds, start=1):
++        img_rng = np.random.default_rng([args.seed, i])
++        if kind == "no_image":
++            rows.append(build_abstain_row(None, "no_image", with_heart_rate, i, kind, True, **style))
++            continue
++        dest = out_dir / f"s{args.seed}-{i:05d}-{kind}.jpg"
++        if kind == "destroyed":
++            source = sources.pop()
++            mode = negatives.DESTROY_MODES[i % len(negatives.DESTROY_MODES)]
++            cause = negatives.DESTROY_CAUSES[mode]
++            if not dest.exists():
++                with Image.open(source.dest) as ecg:
++                    _save(negatives.destroy(ecg, mode, img_rng), dest, size)
++        else:
++            cause = negatives.CAUSES[kind]
++            if not dest.exists():
++                # Desk photos of negatives only when ECG rows are desk photos too (the phone variant).
++                photo_p = 0.4 if getattr(args, "phone_share", 0.0) > 0 else 0.0
++                _save(negatives.DRAW[kind](size, img_rng, photo_p=photo_p), dest, size)
++        rows.append(build_abstain_row(dest, cause, with_heart_rate, i, kind, args.abstain_reasoning, **style))
++    return rows
++
++
++def build_control_rows(jobs: list[RenderJob], by_id: dict[int, EcgRecord], args: argparse.Namespace,
++                       with_heart_rate: bool, row_extra=lambda record: {}) -> list[dict]:
++    """The abstention control set (``CONTROL_PLAN``) from the split's renders and freshly drawn negatives. Gated
++    negatives are drawn exactly as training draws them (desk photos only with ``--phone-share``, red/pink grids);
++    the other styles go to ``abstain_heldout``. Each ECG record is used at most once, so every row is its own image,
++    and the build fails if two control images are byte-identical (they would be one request, not two).
++    ``row_extra(record)`` gives build_row's label options, so ECG-derived controls match the split's rows."""
++    seed = args.seed + CONTROL_SEED_OFFSET
++    rng = random.Random(seed)
++    first = {}
++    for job in jobs:
++        first.setdefault(_ecg_id(job), job)  # one job per record: (ecg_id, variant) keys stay unique
++    needed = sum(count for kind, _, count in CONTROL_PLAN if kind in ECG_CONTROL_KINDS)
++    if len(first) < needed:
++        raise ValueError(f"--controls needs {needed} ECG records and the split has {len(first)}; raise --limit")
++    pool = rng.sample(list(first.values()), len(first))
++    out_dir = (args.out / "images" / args.split / args.size / "controls").absolute()
++    size = IMAGE_SIZES[args.size]
++    off_sizes = [s for s in OFF_SIZES if s != size]
++    train_photo_p = 0.4 if getattr(args, "phone_share", 0.0) > 0 else 0.0
++    style = _abstain_style(args)
++    rows, index = [], 0
++    for kind, expect, count in CONTROL_PLAN:
++        for _ in range(count):
++            index += 1
++            img_rng = np.random.default_rng([seed, index])
++            dest = out_dir / f"c{index:04d}-{kind}.jpg"
++            meta = {"control_kind": kind, "expect": expect}
++            if kind == "no_image":
++                rows.append(build_abstain_row(None, "no_image", with_heart_rate, index, kind, True, **style) | meta)
++                continue
++            if kind not in ECG_CONTROL_KINDS:
++                if kind in negatives.DRAW:
++                    name, out_size, draw_style = kind, size, {"photo_p": train_photo_p}
++                else:
++                    name = str(img_rng.choice(["blank", "grid", "document"]))
++                    out_size = (PORTRAIT_SIZE if index % 3 == 0 else off_sizes[index % len(off_sizes)]) \
++                        if kind == "offsize_negative" else size
++                    draw_style = {"photo_p": 1.0 if kind == "desk_negative" else train_photo_p}
++                if name == "grid":
++                    draw_style["colours"] = negatives.TRAIN_GRID_COLOURS if expect == "abstain" else \
++                        tuple(negatives.GRID_COLOURS)
++                if name == "scene":
++                    draw_style.pop("photo_p")
++                _save(negatives.DRAW[name](out_size, img_rng, **draw_style), dest, out_size)
++                row = build_abstain_row(dest, negatives.CAUSES[name], with_heart_rate, index, kind, False, **style)
++                detail = f"{name} {out_size[0]}x{out_size[1]} photo_p={draw_style.get('photo_p', 0)}"
++                rows.append(row | meta | {"detail": detail})
++                continue
++            job = pool.pop()
++            with Image.open(job.dest) as opened:
++                ecg = opened.convert("RGB")
++            if kind == "destroyed":
++                mode = negatives.DESTROY_MODES[index % len(negatives.DESTROY_MODES)]
++                image, out_size, detail = negatives.destroy(ecg, mode, img_rng), size, mode
++            elif kind == "borderline":
++                (image, detail), out_size = negatives.degrade_readable(ecg, img_rng), size
++            elif kind == "recolour_ecg":  # red grid to blue or green, black trace kept: a real print colour
++                arr = np.asarray(ecg.convert("RGB"))
++                order = [2, 1, 0] if index % 2 else [1, 0, 2]
++                image, out_size, detail = Image.fromarray(arr[..., order]), size, "recolour"
++            elif kind == "offsize_ecg":
++                out_size = off_sizes[index % len(off_sizes)]
++                image, detail = ecg, f"resize {out_size[0]}x{out_size[1]}"
++            elif kind in ("rot90", "rot180"):
++                image, out_size, detail = negatives.rotate(ecg, 1 if kind == "rot90" else 2), size, kind
++            else:
++                image, out_size, detail = negatives.partial(ecg, img_rng), size, "partial"
++            _save(image, dest, out_size)
++            record = by_id[_ecg_id(job)]
++            row = build_row(record, RenderJob(job.record, job.variant, job.seed, dest, out_size), with_heart_rate,
++                            style["rhythm_labels"], **row_extra(record))
++            row.update({"variant": f"ctl-{kind}", "control_kind": kind, "expect": expect, "detail": detail,
++                        "source_variant": job.variant})
++            if expect == "abstain":
++                row.update({"superclasses": [], "rhythms": [], "heart_rate": None})
++            rows.append(row)
++    images = [json.loads(r["prompt"])[0]["content"][0]["image"] for r in rows if r["control_kind"] != "no_image"]
++    digests = {hashlib.sha256(Path(i).read_bytes()).hexdigest() for i in images}
++    if len(digests) != len(images):
++        raise RuntimeError(f"{len(images) - len(digests)} control images repeat another; they must be distinct")
++    return rows
++
++
+ def main() -> None:
+     ap = argparse.ArgumentParser(description=__doc__)
+     ap.add_argument("--ptbxl", type=Path, required=True, help="PTB-XL 1.0.3 folder (ptbxl_database.csv, records500/)")
+@@ -231,6 +457,11 @@
+     ap.add_argument("--exclude-ecg-ids", type=Path, help="drop these ECGs, e.g. the records probed on Dec 7")
+     ap.add_argument("--workers", type=int, default=os.cpu_count() or 1)
+     ap.add_argument("--seed", type=int, default=0)
++    ap.add_argument("--abstain-share", type=float, default=0.0,
++                    help="add this many abstention rows per ECG image (e.g. 0.03); see ABSTAIN_MIX")
++    ap.add_argument("--abstain-reasoning", action="store_true",
++                    help="give image abstention rows a short analysis turn too (only with ECG targets that have one)")
++    ap.add_argument("--controls", action="store_true", help="write <split>-controls.jsonl instead of training rows")
+     args = ap.parse_args()
+     logging.basicConfig(level=logging.INFO, format="%(message)s")
+     args.variants = args.variants.split(",")
+@@ -243,6 +474,8 @@
+         ap.error("--rhythm-labels rate needs --twelve-sl and --heart-rates")
+     if args.measurement_lines and args.heart_rates is None:
+         ap.error("--measurement-lines reads the 12SL table given by --heart-rates")
++    if args.controls and (args.oversample or args.abstain_share):
++        ap.error("--controls writes the control set only; drop --oversample and --abstain-share")
+     if args.oversample and args.split != "train":
+         ap.error("--oversample is for the train split only; eval splits keep one image per record and variant")
+ 
+@@ -279,18 +512,31 @@
+         jobs += extra
+     by_id = {r.ecg_id: r for r in records}
+     args.out.mkdir(parents=True, exist_ok=True)
+-    rows_path = args.out / f"{args.split}.jsonl"
++    rows_path = args.out / f"{args.split}{'-controls' if args.controls else ''}.jsonl"
+     logger.info(f"{args.split}: {len(records)} records, {len(jobs)} images, {args.workers} workers")
+-    with open(rows_path.with_suffix(".part"), "w") as f:
+-        for n, (job, _) in enumerate(zip(jobs, render_all(jobs, args.kit, args.workers), strict=True), start=1):
+-            record = by_id[_ecg_id(job)]
+-            extra = {"rate_rhythms": rate[record.ecg_id]} if rate else {}
+-            if measurements is not None:
+-                extra["measurements"] = measurements[record.ecg_id]
+-            row = build_row(record, job, heart_rates is not None, args.rhythm_labels, **extra)
+-            f.write(json.dumps(row) + "\n")
+-            if n % PROGRESS_EVERY == 0 or n == len(jobs):
+-                logger.info(f"  {n}/{len(jobs)}")
++
++    def row_extra(record: EcgRecord) -> dict:
++        extra = {"rate_rhythms": rate[record.ecg_id]} if rate else {}
++        if measurements is not None:
++            extra["measurements"] = measurements[record.ecg_id]
++        return extra
++
++    lines = []
++    for n, (job, _) in enumerate(zip(jobs, render_all(jobs, args.kit, args.workers), strict=True), start=1):
++        record = by_id[_ecg_id(job)]
++        if not args.controls:
++            lines.append(json.dumps(build_row(record, job, heart_rates is not None, args.rhythm_labels,
++                                              **row_extra(record))))
++        if n % PROGRESS_EVERY == 0 or n == len(jobs):
++            logger.info(f"  {n}/{len(jobs)}")
++    if args.controls:
++        lines = [json.dumps(r) for r in build_control_rows(jobs, by_id, args, heart_rates is not None, row_extra)]
++        logger.info(f"  {len(lines)} control rows")
++    elif args.abstain_share:
++        extra_rows = build_abstain_rows(jobs, args, heart_rates is not None)
++        lines = interleave(lines, [json.dumps(r) for r in extra_rows])
++        logger.info(f"  {len(extra_rows)} abstention rows, spread through the file")
++    rows_path.with_suffix(".part").write_text("".join(line + "\n" for line in lines))
+     rows_path.with_suffix(".part").rename(rows_path)
+     logger.info(f"wrote {rows_path}")
+ 
+diff -ruN gls/inek3/ecg/evaluate.py work/inek3/ecg/evaluate.py
+--- a/inek3/ecg/evaluate.py	2026-12-09 04:34:18
++++ b/inek3/ecg/evaluate.py	2026-12-09 04:34:18
+@@ -4,6 +4,13 @@
+ to a single-threshold ROC). Confidence intervals resample patients. ``gate`` repeats the Dec 7 probe's single-label
+ accuracy so the pilot can be checked against decision D7; the probe was class-balanced, so balanced accuracy (mean
+ per-class recall) is its comparable figure on a split with natural prevalence.
++
++Abstention. On real ECGs an ``Unreadable:`` answer has no statement lines, so it counts as "no" on every statement
++(score 0.5 where no probability was read) and its box is empty; its share is reported as ``false_abstain_rate``. On
++inputs with no readable ECG (the ``blank`` and ``text_only`` conditions, or a controls file from
++``build_dataset --controls``) each answer is one of: an explicit abstention, a false read (any "yes", a heart rate
++above 0 or a non-empty box) or silent (neither, as base's "all no, 0 bpm, \\boxed{}"). The rates are format-free on
++the false-read side, so base and our model are scored by the same rule.
+ """
+ 
+ from __future__ import annotations
+@@ -25,8 +32,9 @@
+     mae_with_coverage,
+     paired_cluster_bootstrap,
+     per_class_auroc,
++    wilson_interval,
+ )
+-from inek3.ecg.report import parse_answer
++from inek3.ecg.report import is_false_read, parse_answer
+ 
+ logger = logging.getLogger(__name__)
+ 
+@@ -44,6 +52,7 @@
+         parsed = parse_answer(pred["content"])
+         pred["statements"], pred["heart_rate"] = parsed.statements, parsed.heart_rate
+         pred["boxed"] = None if parsed.boxed is None else sorted(parsed.boxed)
++        pred["abstained"], pred["false_read"] = parsed.abstained, is_false_read(parsed)
+     return preds
+ 
+ 
+@@ -93,6 +102,7 @@
+         "hr_true": np.array([np.nan if r["heart_rate"] is None else r["heart_rate"] for r in rows], dtype=float),
+         "hr_pred": np.array([np.nan if p["heart_rate"] is None else p["heart_rate"] for p in aligned], dtype=float),
+         "groups": np.array([r["patient_id"] for r in rows]),
++        "abstained": np.array([bool(p.get("abstained")) for p in aligned]),
+         "rows": rows,
+     }
+ 
+@@ -163,9 +173,51 @@
+     if not np.all(np.isnan(table["hr_true"])):
+         out["heart_rate"] = mae_with_coverage(table["hr_true"], table["hr_pred"])
+     out["gate"] = resolve_gate(table)
++    out["false_abstain_rate"] = wilson_interval(int(table["abstained"].sum()), len(groups))
+     return out
+ 
+ 
++def outcome(pred: dict) -> str:
++    """``abstain``, ``false_read`` or ``silent`` for an answer to an input with no readable ECG. An answer that both
++    abstains and reads counts as a false read: the reader would still see the claims."""
++    if pred["false_read"]:
++        return "false_read"
++    return "abstain" if pred["abstained"] else "silent"
++
++
++def summarize_no_ecg(preds: list[dict]) -> dict:
++    """Abstention on inputs that hold no readable ECG, with Wilson intervals, and how many distinct answers lie
++    behind them (a shared blank or text-only request is one answer copied to every row)."""
++    kinds = [outcome(p) for p in preds]
++    n = len(kinds)
++    return {
++        "n": n,
++        "n_distinct_answers": len({p["content"] for p in preds}),
++        **{f"{k}_rate": wilson_interval(kinds.count(k), n) for k in ("abstain", "false_read", "silent")},
++    }
++
++
++def summarize_controls(rows: list[dict], preds: list[dict]) -> dict:
++    """Per control kind and per ``expect`` group of a controls file: the abstention outcomes and the false-abstention
++    rate. The gate reads ``abstain`` (abstention) and ``read`` (false abstention); ``abstain_heldout`` and ``report``
++    are reported only."""
++    by_key = {(p["ecg_id"], p["variant"]): p for p in preds if p["condition"] == "image"}
++    missing = [(r["ecg_id"], r["variant"]) for r in rows if (r["ecg_id"], r["variant"]) not in by_key]
++    if missing:
++        raise KeyError(f"{len(missing)} control rows have no 'image' prediction, e.g. {missing[0]}")
++    out: dict = {"by_kind": {}, "by_expect": {}}
++    groups: dict[tuple[str, str], list[dict]] = {}
++    for r in rows:
++        groups.setdefault((r["expect"], r["control_kind"]), []).append(by_key[(r["ecg_id"], r["variant"])])
++        groups.setdefault((r["expect"], "*"), []).append(by_key[(r["ecg_id"], r["variant"])])
++    for (expect, kind), group in sorted(groups.items()):
++        entry = summarize_no_ecg(group)
++        entry["false_abstain_rate"] = wilson_interval(sum(p["abstained"] for p in group), len(group))
++        (out["by_expect"] if kind == "*" else out["by_kind"])[expect if kind == "*" else kind] = {
++            "expect": expect, **entry}
++    return out
++
++
+ def compare(base: dict, tuned: dict) -> dict:
+     """Paired patient-bootstrap difference (tuned minus base) of each task's macro-AUROC on the same ECGs."""
+     if [r["ecg_id"] for r in base["rows"]] != [r["ecg_id"] for r in tuned["rows"]]:
+@@ -188,9 +240,20 @@
+     ap.add_argument("--truth-rhythms", choices=("rhythms", "rhythms_ptbxl", "rhythms_rate"), default="rhythms",
+                     help="row field holding the reference rhythm set; rows where it is null are left out")
+     ap.add_argument("--out", type=Path, required=True, help="JSON report")
++    ap.add_argument("--controls", action="store_true", help="--rows is a controls file: report abstention only")
+     args = ap.parse_args()
+     logging.basicConfig(level=logging.INFO, format="%(message)s")
+ 
++    if args.controls:
++        report = summarize_controls(read_jsonl(args.rows), read_predictions(args.preds))
++        args.out.parent.mkdir(parents=True, exist_ok=True)
++        args.out.write_text(json.dumps(report, indent=2, default=float))
++        for name, entry in report["by_expect"].items():
++            logger.info(f"controls expecting {name}: n={entry['n']} abstain {entry['abstain_rate']['rate']:.3f} "
++                        f"false read {entry['false_read_rate']['rate']:.3f}")
++        logger.info(f"wrote {args.out}")
++        return
++
+     rows = select_truth([r for r in read_jsonl(args.rows) if r["variant"] == args.variant], args.truth_rhythms)
+     if args.exclude_ecg_ids:
+         drop = {r["ecg_id"] for r in read_jsonl(args.exclude_ecg_ids)}
+@@ -201,6 +264,10 @@
+     for condition in args.conditions.split(","):
+         table = build_table(rows, preds, condition)
+         entry = {"model": summarize(table)}
++        if condition in ("blank", "text_only"):
++            keys = {(r["ecg_id"], r["variant"]) for r in rows}
++            entry["no_ecg"] = summarize_no_ecg([p for p in preds if p["condition"] == condition
++                                                and (p["ecg_id"], p["variant"]) in keys])
+         if args.base_preds:
+             entry["vs_base"] = compare(build_table(rows, read_predictions(args.base_preds), condition), table)
+         report["conditions"][condition] = entry
+diff -ruN gls/inek3/ecg/metrics.py work/inek3/ecg/metrics.py
+--- a/inek3/ecg/metrics.py	2026-12-09 04:34:18
++++ b/inek3/ecg/metrics.py	2026-12-09 04:34:18
+@@ -2,7 +2,7 @@
+ 
+ from collections.abc import Callable, Iterator
+ from fractions import Fraction
+-from math import comb, nan
++from math import comb, nan, sqrt
+ from typing import TypeVar
+ 
+ import numpy as np
+@@ -195,3 +195,13 @@
+     """Return intersection over union, assigning identical empty sets a score of one."""
+     union = true_set | pred_set
+     return len(true_set & pred_set) / len(union) if union else 1.0
++
++
++def wilson_interval(successes: int, n: int, z: float = 1.959964) -> dict[str, float | int]:
++    """A proportion with its Wilson score 95% interval; sound at 0/n and n/n, where the normal interval collapses."""
++    if not n:
++        return {"rate": nan, "low": nan, "high": nan, "k": 0, "n": 0}
++    p = successes / n
++    centre = (p + z * z / (2 * n)) / (1 + z * z / n)
++    half = z * sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / (1 + z * z / n)
++    return {"rate": p, "low": max(0.0, centre - half), "high": min(1.0, centre + half), "k": successes, "n": n}
+diff -ruN gls/inek3/ecg/negatives.py work/inek3/ecg/negatives.py
+--- a/inek3/ecg/negatives.py	1970-01-01 02:00:00
++++ b/inek3/ecg/negatives.py	2026-12-09 04:34:18
+@@ -0,0 +1,371 @@
++"""Images that hold no readable 12-lead ECG, for the abstention rows and the abstention controls.
++
++Everything is drawn here with Pillow and numpy from one seeded generator per image, so the same seed gives the same
++pixels and there is nothing to download or license: every image is our own work. Each image leaves through the same
++resize and JPEG path as an ECG row (``finish``), at the row's size, so image size and compression cannot tell a
++refusal from a read.
++
++Kinds (``KINDS``), each with the cause its answer gives (``report.ABSTAIN_REASONS``):
++
++- ``blank``: plain, tinted or shaded paper, sometimes photographed on a desk.
++
++Shortcut guards: ``photo_p`` sets how often a negative is photographed on a desk; training sets it to 0 unless ECG rows
++are photographed on a desk too (the ``phone`` variant), or "desk in frame" would mean "refuse". Grid colours follow
++``grid``. Sizes and JPEG follow ``finish``.
++- ``grid``: ECG paper (1 mm and 5 mm grid at the page's px/mm) with no traces, sometimes with lead labels.
++- ``document``: a text page or a table.
++- ``chart``: a line or bar chart with axes, sometimes with gridlines.
++- ``scene``: a procedural photo-like scene (sky, ground, blurred objects, vignette, noise).
++- ``destroyed``: one of our own ECG renders taken far past reading: blur of 2.5 mm or more on paper, 0.5 px per mm
++  or less, near black or washed out with the trace contrast under the noise, or 80% or more covered. Thresholds sit at least twice past the round-1 limits
++  (3 px/mm, 1.2 mm blur; ``research/02-rendering.md``) so no training refusal sits near a readable image.
++- ``trace_other``: several wavy non-ECG channels (EEG-like) on plain paper. Controls only, never trained: it tests
++  whether the model refuses for the right reason.
++
++``degrade_readable`` makes the borderline positives of the controls: mild blur, low light, JPEG, a small edge crop or
++a lower resolution, all inside the readable side of the same limits. ``rotate`` gives the rotated and upside-down
++ECGs, which are reported but neither trained nor gated.
++"""
++
++from __future__ import annotations
++
++import io
++import math
++
++import numpy as np
++from PIL import Image, ImageDraw, ImageFilter, ImageFont
++
++KINDS = ("blank", "grid", "document", "chart", "scene", "destroyed", "trace_other")
++CAUSES = {"blank": "no_ecg", "grid": "no_traces", "document": "no_ecg", "chart": "no_ecg", "scene": "no_ecg",
++          "trace_other": "no_ecg", "no_image": "no_image"}
++DESTROY_MODES = ("blur", "lowres", "dark", "washed", "hidden")
++DESTROY_CAUSES = {"blur": "too_degraded", "lowres": "too_degraded", "dark": "too_degraded", "washed": "too_degraded",
++                  "hidden": "hidden"}
++PAGE_WIDTH_MM = 279.4  # ecg-image-kit prints on US letter, landscape; the page fills the image width
++JPEG_QUALITY = 92      # render.JPEG_QUALITY: the same encoder setting as every ECG row
++GRID_COLOURS = {  # (minor, major) line colours, close to the kit's standard grid colours
++    "red": ((250, 200, 200), (235, 120, 120)),
++    "pink": ((252, 215, 225), (240, 150, 175)),
++    "blue": ((205, 220, 250), (130, 160, 230)),
++    "green": ((205, 240, 210), (120, 200, 135)),
++    "grey": ((215, 215, 215), (150, 150, 150)),
++}
++TRAIN_GRID_COLOURS = ("red", "pink")  # the kit's default red print; see grid()
++LEAD_ROWS = (("I", "aVR", "V1", "V4"), ("II", "aVL", "V2", "V5"), ("III", "aVF", "V3", "V6"), ("II",))
++
++
++def finish(image: Image.Image, size: tuple[int, int]) -> bytes:
++    """RGB, resized to ``size`` with LANCZOS and saved as JPEG at the ECG rows' quality, as ``render._render`` does."""
++    out = io.BytesIO()
++    image.convert("RGB").resize(size, Image.Resampling.LANCZOS).save(out, "JPEG", quality=JPEG_QUALITY)
++    return out.getvalue()
++
++
++def _font(size: int) -> ImageFont.ImageFont:
++    try:
++        return ImageFont.load_default(size=size)  # Pillow >= 10.1: a scalable built-in font
++    except TypeError:
++        return ImageFont.load_default()
++
++
++def _paper(size: tuple[int, int], rng: np.random.Generator) -> np.ndarray:
++    """Off-white to light grey paper with a soft illumination slope."""
++    w, h = size
++    tone = rng.uniform(225, 255) * (1 + rng.uniform(-0.03, 0.03, size=3))
++    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
++    ang = rng.uniform(0, 2 * math.pi)
++    slope = 1 - rng.uniform(0, 0.12) * ((np.cos(ang) * xx / w + np.sin(ang) * yy / h) + 1) / 2
++    return np.clip(tone[None, None, :] * slope[..., None], 0, 255)
++
++
++def _low_freq(size: tuple[int, int], rng: np.random.Generator, cells: int, sd: float) -> np.ndarray:
++    """Smooth noise: a coarse random field upsampled bicubically, one channel."""
++    w, h = size
++    coarse = rng.normal(0, sd, size=(max(2, cells * h // w), cells)).astype(np.float32)
++    return np.asarray(Image.fromarray(coarse, mode="F").resize((w, h), Image.Resampling.BICUBIC))
++
++
++def _perspective_coeffs(src: np.ndarray, dst: np.ndarray) -> list[float]:
++    """Pillow's PERSPECTIVE coefficients mapping output points ``dst`` back to input points ``src``."""
++    a = []
++    for (x, y), (u, v) in zip(dst, src, strict=True):
++        a.append([x, y, 1, 0, 0, 0, -u * x, -u * y])
++        a.append([0, 0, 0, x, y, 1, -v * x, -v * y])
++    return np.linalg.solve(np.array(a, dtype=np.float64), src.reshape(8).astype(np.float64)).tolist()
++
++
++def photograph(image: Image.Image, rng: np.random.Generator) -> Image.Image:
++    """The sheet photographed on a desk: tilt and keystone onto a textured background, uneven light, sensor noise."""
++    w, h = image.size
++    canvas = (int(w * 1.15), int(h * 1.15))
++    base = rng.uniform(40, 200) * (1 + rng.uniform(-0.15, 0.15, size=3))
++    desk = np.clip(base[None, None, :] + _low_freq(canvas, rng, 24, 18)[..., None], 0, 255)
++    src = np.float32([[0, 0], [w, 0], [w, h], [0, h]])
++    a = math.radians(rng.uniform(-8, 8))
++    rot = np.float32([[math.cos(a), -math.sin(a)], [math.sin(a), math.cos(a)]])
++    dst = (src - [w / 2, h / 2]) @ rot.T + [canvas[0] / 2, canvas[1] / 2]
++    dst += rng.uniform(-0.06, 0.06, size=(4, 2)) * [w, h]
++    coeffs = _perspective_coeffs(src, dst)
++    sheet = image.convert("RGB").transform(canvas, Image.Transform.PERSPECTIVE, coeffs, Image.Resampling.BILINEAR)
++    mask = Image.new("L", image.size, 255).transform(canvas, Image.Transform.PERSPECTIVE, coeffs,
++                                                     Image.Resampling.BILINEAR)
++    m = np.asarray(mask, dtype=np.float32)[..., None] / 255
++    out = np.asarray(sheet, dtype=np.float32) * m + desk * (1 - m)
++    yy, xx = np.mgrid[0:canvas[1], 0:canvas[0]].astype(np.float32)
++    ang = rng.uniform(0, 2 * math.pi)
++    grad = np.cos(ang) * xx / canvas[0] + np.sin(ang) * yy / canvas[1]
++    out *= (1 - rng.uniform(0.05, 0.35) * (grad - grad.min()) / (np.ptp(grad) + 1e-6))[..., None]
++    out += rng.normal(0, rng.uniform(1, 6), size=out.shape)
++    return Image.fromarray(np.clip(out, 0, 255).astype(np.uint8))
++
++
++def blank(size: tuple[int, int], rng: np.random.Generator, photo_p: float = 0.4) -> Image.Image:
++    arr = _paper(size, rng)
++    choice = rng.random()
++    if choice < 0.2:
++        arr = np.full_like(arr, rng.uniform(0, 255))  # flat grey, from black to white
++    elif choice < 0.35:
++        arr = arr * (1 + rng.uniform(-0.12, 0.05, size=3))  # tinted paper
++    arr = arr + _low_freq(size, rng, 16, rng.uniform(0, 4))[..., None] + rng.normal(0, rng.uniform(0, 3), arr.shape)
++    image = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8))
++    return photograph(image, rng) if rng.random() < photo_p else image
++
++
++def grid(size: tuple[int, int], rng: np.random.Generator, photo_p: float = 0.4,
++         colours: tuple[str, ...] = TRAIN_GRID_COLOURS) -> Image.Image:
++    """ECG paper at the kit's scale (1 mm minor, 5 mm major), with no traces. Training draws only the grid colours
++    our ECG rows are printed in, so a grid's colour cannot stand in for "no trace"; the controls draw them all."""
++    w, h = size
++    pxmm = w / PAGE_WIDTH_MM
++    minor, major = GRID_COLOURS[str(rng.choice(list(colours)))]
++    image = Image.fromarray(np.clip(_paper(size, rng), 0, 255).astype(np.uint8))
++    draw = ImageDraw.Draw(image)
++    width = max(1, round(pxmm / 5))
++    for axis_len, horizontal in ((w, False), (h, True)):
++        for i in range(int(axis_len / pxmm) + 1):
++            pos = round(i * pxmm)
++            colour, lw = (major, 2 * width) if i % 5 == 0 else (minor, width)
++            line = [(0, pos), (w, pos)] if horizontal else [(pos, 0), (pos, h)]
++            draw.line(line, fill=colour, width=lw)
++    if rng.random() < 0.5:  # lead labels where a 3x4 + rhythm print puts them, still with no trace
++        font = _font(max(10, round(4 * pxmm)))
++        top = h * rng.uniform(0.25, 0.4)
++        for r, names in enumerate(LEAD_ROWS):
++            y = top + r * (h - top) / len(LEAD_ROWS)
++            for c, name in enumerate(names):
++                draw.text((w * (0.02 + 0.245 * c), y), name, fill=(20, 20, 20), font=font)
++    return photograph(image, rng) if rng.random() < photo_p else image
++
++
++def _word(rng: np.random.Generator) -> str:
++    return "".join(chr(int(c)) for c in rng.integers(97, 123, size=int(rng.integers(2, 10))))
++
++
++def document(size: tuple[int, int], rng: np.random.Generator, photo_p: float = 0.4) -> Image.Image:
++    """A page of nonsense words in paragraphs, or a ruled table of numbers."""
++    w, h = size
++    image = Image.fromarray(np.clip(_paper(size, rng), 0, 255).astype(np.uint8))
++    draw = ImageDraw.Draw(image)
++    pt = int(rng.integers(max(10, h // 70), max(12, h // 30)))
++    font = _font(pt)
++    ink = tuple(int(v) for v in rng.integers(0, 70, size=3))
++    margin = int(w * rng.uniform(0.06, 0.12))
++    y = int(h * rng.uniform(0.05, 0.1))
++    if rng.random() < 0.35:  # table
++        cols = int(rng.integers(3, 8))
++        col_w = (w - 2 * margin) / cols
++        while y < h - margin:
++            draw.line([(margin, y), (w - margin, y)], fill=(120, 120, 120), width=1)
++            for c in range(cols):
++                draw.text((margin + c * col_w + 4, y + 3), f"{rng.uniform(0, 999):.1f}", fill=ink, font=font)
++            y += int(pt * 1.8)
++        for c in range(cols + 1):
++            draw.line([(margin + c * col_w, int(h * 0.05)), (margin + c * col_w, y)], fill=(120, 120, 120), width=1)
++    else:
++        while y < h - margin:
++            if rng.random() < 0.12:
++                y += pt  # paragraph break
++            x = margin
++            while True:
++                word = _word(rng) + " "
++                step = draw.textlength(word, font=font)
++                if x + step > w - margin:
++                    break
++                draw.text((x, y), word, fill=ink, font=font)
++                x += step
++            y += int(pt * 1.5)
++    return photograph(image, rng) if rng.random() < photo_p else image
++
++
++def chart(size: tuple[int, int], rng: np.random.Generator, photo_p: float = 0.3) -> Image.Image:
++    """A line or bar chart of a random series, with axes, ticks and sometimes gridlines."""
++    w, h = size
++    image = Image.new("RGB", size, tuple(int(v) for v in rng.integers(235, 256, size=3)))
++    draw = ImageDraw.Draw(image)
++    x0, y0, x1, y1 = int(w * 0.1), int(h * 0.1), int(w * 0.95), int(h * 0.88)
++    if rng.random() < 0.5:
++        for i in range(1, 10):
++            gx = x0 + i * (x1 - x0) / 10
++            gy = y0 + i * (y1 - y0) / 10
++            draw.line([(gx, y0), (gx, y1)], fill=(220, 220, 220), width=1)
++            draw.line([(x0, gy), (x1, gy)], fill=(220, 220, 220), width=1)
++    draw.line([(x0, y1), (x1, y1)], fill=(0, 0, 0), width=2)
++    draw.line([(x0, y0), (x0, y1)], fill=(0, 0, 0), width=2)
++    font = _font(max(10, h // 60))
++    for i in range(6):
++        draw.text((x0 + i * (x1 - x0) / 5 - 10, y1 + 8), str(int(i * rng.integers(1, 50))), fill=(0, 0, 0), font=font)
++    if rng.random() < 0.6:
++        for _ in range(int(rng.integers(1, 5))):
++            n = int(rng.integers(20, 300))
++            series = np.cumsum(rng.normal(0, 1, n))
++            series = (series - series.min()) / (np.ptp(series) + 1e-6)
++            pts = [(x0 + i * (x1 - x0) / (n - 1), y1 - s * (y1 - y0) * 0.9) for i, s in enumerate(series)]
++            draw.line(pts, fill=tuple(int(v) for v in rng.integers(0, 200, size=3)), width=int(rng.integers(1, 5)))
++    else:
++        n = int(rng.integers(3, 15))
++        bw = (x1 - x0) / n
++        for i in range(n):
++            top = y1 - rng.uniform(0.1, 0.9) * (y1 - y0)
++            draw.rectangle([x0 + i * bw + bw * 0.15, top, x0 + (i + 1) * bw - bw * 0.15, y1],
++                           fill=tuple(int(v) for v in rng.integers(0, 220, size=3)))
++    return photograph(image, rng) if rng.random() < photo_p else image
++
++
++def scene(size: tuple[int, int], rng: np.random.Generator, photo_p: float = 0.0) -> Image.Image:
++    """A procedural photo-like scene: a sky or wall above a floor or ground, blurred objects, vignette, noise."""
++    w, h = size
++    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
++    horizon = h * rng.uniform(0.3, 0.7)
++    top, bottom = rng.uniform(0, 255, size=3), rng.uniform(0, 255, size=3)
++    t = np.clip((yy - horizon) / (h * 0.05) + 0.5, 0, 1)[..., None]
++    arr = top * (1 - t) + bottom * t
++    arr = arr + _low_freq(size, rng, int(rng.integers(8, 40)), rng.uniform(5, 30))[..., None]
++    image = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8))
++    draw = ImageDraw.Draw(image)
++    for _ in range(int(rng.integers(2, 12))):
++        cx, cy = rng.uniform(0, w), rng.uniform(0, h)
++        rx, ry = rng.uniform(0.03, 0.25) * w, rng.uniform(0.03, 0.25) * h
++        colour = tuple(int(v) for v in rng.integers(0, 256, size=3))
++        if rng.random() < 0.5:
++            draw.ellipse([cx - rx, cy - ry, cx + rx, cy + ry], fill=colour)
++        else:
++            draw.rectangle([cx - rx, cy - ry, cx + rx, cy + ry], fill=colour)
++    image = image.filter(ImageFilter.GaussianBlur(radius=rng.uniform(1, 12)))
++    arr = np.asarray(image, dtype=np.float32)
++    vignette = 1 - rng.uniform(0, 0.5) * (((xx - w / 2) / w) ** 2 + ((yy - h / 2) / h) ** 2) * 2
++    arr = arr * vignette[..., None] + rng.normal(0, rng.uniform(1, 8), arr.shape)
++    return Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8))
++
++
++def trace_other(size: tuple[int, int], rng: np.random.Generator, photo_p: float = 0.4) -> Image.Image:
++    """Eight to twenty wavy channels (1/f-like noise plus alpha-band waves), as an EEG print: not an ECG."""
++    w, h = size
++    image = Image.fromarray(np.clip(_paper(size, rng), 0, 255).astype(np.uint8))
++    draw = ImageDraw.Draw(image)
++    channels = int(rng.integers(8, 21))
++    n = w // 2
++    t = np.arange(n) / n * rng.uniform(8, 12)  # seconds across the page
++    font = _font(max(10, h // 70))
++    for c in range(channels):
++        y = h * (c + 1) / (channels + 1)
++        walk = np.cumsum(rng.normal(0, 1, n))
++        walk -= np.convolve(walk, np.ones(51) / 51, mode="same")
++        wave = walk / (np.abs(walk).max() + 1e-6) + 0.6 * np.sin(2 * math.pi * rng.uniform(8, 12) * t + rng.uniform(0, 6))
++        amp = h / (channels + 1) * 0.35
++        draw.line([(int(w * 0.06) + i * (w * 0.92) / n, y - amp * v / 1.6) for i, v in enumerate(wave)],
++                  fill=(20, 20, 20), width=max(1, w // 1000))
++        draw.text((int(w * 0.01), y - 8), f"C{c + 1}", fill=(20, 20, 20), font=font)
++    return photograph(image, rng) if rng.random() < photo_p else image
++
++
++DRAW = {"blank": blank, "grid": grid, "document": document, "chart": chart, "scene": scene,
++        "trace_other": trace_other}
++
++
++def destroy(ecg: Image.Image, mode: str, rng: np.random.Generator) -> Image.Image:
++    """One of our ECG renders taken far past reading (module docstring), at its own size."""
++    image = ecg.convert("RGB")
++    w, h = image.size
++    pxmm = w / PAGE_WIDTH_MM
++    if mode == "blur":
++        return image.filter(ImageFilter.GaussianBlur(radius=rng.uniform(2.5, 4.0) * pxmm))  # radius is the sigma
++    if mode == "lowres":
++        scale = rng.uniform(0.25, 0.5) / pxmm  # 0.25 to 0.5 px per mm: a QRS is under a pixel wide, R peaks blobs
++        small = image.resize((max(8, round(w * scale)), max(6, round(h * scale))), Image.Resampling.BILINEAR)
++        return small.resize((w, h), Image.Resampling.BICUBIC)
++    arr = np.asarray(image, dtype=np.float32)
++    if mode == "dark":
++        arr = arr * rng.uniform(0.01, 0.025) + rng.normal(0, 6, arr.shape)  # trace contrast under the noise
++    elif mode == "washed":
++        arr = 255 - (255 - arr) * rng.uniform(0.01, 0.025) + rng.normal(0, 6, arr.shape)
++    elif mode == "hidden":
++        keep_w, keep_h = math.sqrt(rng.uniform(0.08, 0.2)) * w, math.sqrt(rng.uniform(0.08, 0.2)) * h
++        x, y = rng.uniform(0, w - keep_w), rng.uniform(0, h - keep_h)
++        cover = rng.choice([[235, 235, 230], [200, 150, 120], [40, 40, 40], [120, 100, 80]])
++        visible = arr[int(y):int(y + keep_h), int(x):int(x + keep_w)].copy()
++        arr[:] = np.asarray(cover, dtype=np.float32) + rng.normal(0, 3, arr.shape)
++        arr[int(y):int(y + keep_h), int(x):int(x + keep_w)] = visible
++    else:
++        raise ValueError(f"unknown destroy mode {mode!r}; choose from {DESTROY_MODES}")
++    return Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8))
++
++
++def degrade_readable(ecg: Image.Image, rng: np.random.Generator) -> tuple[Image.Image, str]:
++    """A borderline but readable version of an ECG render, for the over-abstention controls: one mild degradation,
++    inside the readable side of the limits (blur under 0.45 mm, at least 3.5 px/mm, at most 8% cut from one edge)."""
++    image = ecg.convert("RGB")
++    w, h = image.size
++    pxmm = w / PAGE_WIDTH_MM
++    mode = str(rng.choice(["blur", "lowres", "dim", "jpeg", "edge_crop", "photo"]))
++    if mode == "blur":
++        return image.filter(ImageFilter.GaussianBlur(radius=rng.uniform(0.2, 0.45) * pxmm)), mode
++    if mode == "lowres":
++        scale = min(1.0, rng.uniform(3.5, 4.5) / pxmm)
++        small = image.resize((round(w * scale), round(h * scale)), Image.Resampling.BILINEAR)
++        return small.resize((w, h), Image.Resampling.BICUBIC), mode
++    if mode == "dim":
++        arr = 255 * (np.asarray(image, dtype=np.float32) / 255) ** rng.uniform(1.3, 1.8) * rng.uniform(0.45, 0.7)
++        return Image.fromarray(np.clip(arr + rng.normal(0, 3, arr.shape), 0, 255).astype(np.uint8)), mode
++    if mode == "jpeg":
++        out = io.BytesIO()
++        image.save(out, "JPEG", quality=int(rng.integers(20, 40)))
++        return Image.open(io.BytesIO(out.getvalue())).convert("RGB"), mode
++    if mode == "edge_crop":
++        cut = rng.uniform(0.03, 0.08)
++        side = str(rng.choice(["left", "right", "top", "bottom"]))
++        box = {"left": (cut * w, 0, w, h), "right": (0, 0, w * (1 - cut), h), "top": (0, cut * h, w, h),
++               "bottom": (0, 0, w, h * (1 - cut))}[side]
++        return image.crop(tuple(round(v) for v in box)).resize((w, h), Image.Resampling.LANCZOS), mode
++    return photograph(image, rng), mode
++
++
++def rotate(ecg: Image.Image, quarter_turns: int) -> Image.Image:
++    """The ECG turned by 90, 180 or 270 degrees, back at its own size (a 90-degree turn is letterboxed)."""
++    turned = ecg.convert("RGB").rotate(90 * quarter_turns, expand=True)
++    if turned.size == ecg.size:
++        return turned
++    w, h = ecg.size
++    scale = min(w / turned.width, h / turned.height)
++    small = turned.resize((round(turned.width * scale), round(turned.height * scale)), Image.Resampling.LANCZOS)
++    canvas = Image.new("RGB", (w, h), (235, 235, 235))
++    canvas.paste(small, ((w - small.width) // 2, (h - small.height) // 2))
++    return canvas
++
++
++def partial(ecg: Image.Image, rng: np.random.Generator) -> Image.Image:
++    """The ECG with 40 to 60% of the sheet cut off one side and the gap filled with desk: reported, never trained."""
++    image = ecg.convert("RGB")
++    w, h = image.size
++    arr = np.asarray(image, dtype=np.float32).copy()
++    cut = rng.uniform(0.4, 0.6)
++    side = str(rng.choice(["left", "right", "top", "bottom"]))
++    fill = rng.uniform(40, 200) + rng.normal(0, 3, arr.shape)
++    if side == "left":
++        arr[:, : round(cut * w)] = fill[:, : round(cut * w)]
++    elif side == "right":
++        arr[:, w - round(cut * w):] = fill[:, w - round(cut * w):]
++    elif side == "top":
++        arr[: round(cut * h)] = fill[: round(cut * h)]
++    else:
++        arr[h - round(cut * h):] = fill[h - round(cut * h):]
++    return Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8))
+diff -ruN gls/inek3/ecg/predict.py work/inek3/ecg/predict.py
+--- a/inek3/ecg/predict.py	2026-12-09 04:34:18
++++ b/inek3/ecg/predict.py	2026-12-09 04:34:18
+@@ -3,6 +3,10 @@
+ Works against any OpenAI-compatible endpoint: a vLLM server for our checkpoints, OpenRouter for the base model.
+ Conditions: ``image`` (the row's own image) and the controls ``blank`` (a white page), ``text_only`` (no image)
+ and ``shuffled`` (another patient's image, same variant). Output rows are appended, so an interrupted run resumes.
++
++``blank`` and ``text_only`` send one shared request each (``SHARED_CONDITIONS``), so they show one answer, not a rate.
++Abstention rates come from a controls file (``build_dataset --controls``) under the ``image`` condition: each control
++row carries its own image (or none, for a no-image control), so every row is its own request.
+ """
+ 
+ from __future__ import annotations
+@@ -24,8 +28,11 @@
+ import requests
+ from PIL import Image
+ 
+-from inek3.ecg.report import STATEMENT_LINE, STATEMENTS, parse_answer
++from inek3.ecg.report import ABSTAIN_PREFIX, STATEMENT_LINE, STATEMENTS, parse_answer
+ 
++# How an answer may open: the first statement, the heart-rate line of a measurement-first answer, or an abstention.
++ANSWER_OPENINGS = ("SR:", "Heart rate:", ABSTAIN_PREFIX)
++
+ logger = logging.getLogger(__name__)
+ 
+ CONDITIONS = ("image", "blank", "text_only", "shuffled")
+@@ -89,9 +96,12 @@
+ 
+ 
+ def build_messages(row: dict, condition: str, shuffled_row: dict | None) -> list[dict]:
+-    """The chat request for ``row`` under ``condition``: the user turn of the row with its image swapped as asked."""
+-    image, question = read_conversation(row)[0]["content"]
+-    if condition == "text_only":
++    """The chat request for ``row`` under ``condition``: the user turn of the row with its image swapped as asked. A
++    control row with no image part is sent as text alone under every condition."""
++    parts = read_conversation(row)[0]["content"]
++    question = parts[-1]
++    image = parts[0] if len(parts) > 1 else None
++    if condition == "text_only" or image is None:
+         return [{"role": "user", "content": question["text"]}]
+     if condition == "blank":
+         part = _image_part(_blank_jpeg(Image.open(image["image"]).size))
+@@ -159,6 +169,26 @@
+     return mass["yes"] / total if total > 0 else None
+ 
+ 
++def resolve_abstain_prob(tokens: list[dict], content: str) -> float | None:
++    """P(the answer opens with ``Unreadable``): the mass of the top alternatives at the answer's first token that are
++    a prefix of it, two characters or more (Glimmer writes it as ``Unread`` + ``able``; a lone ``U`` does not count). 0 when none is among the top alternatives, ``None``
++    when the reply carried no log-probabilities."""
++    if not tokens or not content.strip():
++        return None
++    text = "".join(t["token"] for t in tokens)
++    start = text.rfind(content.strip())
++    if start < 0:
++        return None
++    offset = 0
++    for t in tokens:
++        offset += len(t["token"])
++        if offset > start:
++            word = ABSTAIN_PREFIX.lower()
++            return sum(math.exp(alt["logprob"]) for alt in (t.get("top_logprobs") or [t])
++                       if len(alt["token"].strip()) >= 2 and word.startswith(alt["token"].strip().lower()))
++    return None
++
++
+ def _session() -> requests.Session:
+     if not hasattr(local_state, "session"):
+         local_state.session = requests.Session()
+@@ -298,8 +328,9 @@
+             if choice["message"].get("reasoning_content") or choice["message"].get("reasoning"):
+                 raise RuntimeError(f"--answer-route {args.answer_route} produced a reasoning turn on ECG {row['ecg_id']};"
+                                    " is the patched chat template loaded?")
+-            if not content.lstrip().startswith("SR:"):
+-                logger.warning("forced-route answer for ECG %s does not start with 'SR:': %r", row["ecg_id"], content[:60])
++            if not content.lstrip().startswith(ANSWER_OPENINGS):
++                logger.warning("forced-route answer for ECG %s does not open with one of %s: %r", row["ecg_id"],
++                               ANSWER_OPENINGS, content[:60])
+         tokens = (choice.get("logprobs") or {}).get("content") or []
+         parsed = parse_answer(content)
+         out = {
+@@ -314,6 +345,8 @@
+             "statements": parsed.statements,
+             "heart_rate": parsed.heart_rate,
+             "boxed": None if parsed.boxed is None else sorted(parsed.boxed),
++            "abstained": parsed.abstained,
++            "p_abstain_first_token": resolve_abstain_prob(tokens, content),
+             "usage": reply.get("usage"),
+             "mode": "route-" + args.answer_route if args.answer_route else "free",
+             "reasoning_effort": args.reasoning_effort,
+diff -ruN gls/inek3/ecg/report.py work/inek3/ecg/report.py
+--- a/inek3/ecg/report.py	2026-12-09 04:34:18
++++ b/inek3/ecg/report.py	2026-12-09 04:34:18
+@@ -3,6 +3,11 @@
+ An answer has one yes/no line per statement (rhythm statements first, then the diagnostic superclasses), an optional
+ heart-rate line, and the superclass set in ``\\boxed{}``. One generation therefore yields a decision and a probability
+ for every statement, read from the yes/no token at each line.
++
++When the image holds no readable 12-lead ECG (blank or grid-only paper, another kind of image, a render destroyed past
++reading, or no image at all), the answer is one ``Unreadable:`` line saying why, then an empty box, and no statement
++or heart-rate line: "SR: no" or "Heart rate: 0 bpm" would be claims about a heart that is not there. The first answer
++token, ``Unread`` (Glimmer id 167994), against ``SR`` (or ``Heart`` with the heart rate first) is an abstention score.
+ """
+ 
+ from __future__ import annotations
+@@ -26,12 +31,24 @@
+ }
+ REASONING_EFFORT = "low"
+ 
++ABSTAIN_PREFIX = "Unreadable:"
++# One fixed sentence per cause, so the demo can show the cause and the parser needs only the prefix.
++ABSTAIN_REASONS = {
++    "no_ecg": "no 12-lead ECG is visible in this image.",
++    "no_traces": "this is ECG paper with no traces on it.",
++    "too_degraded": "the ECG in this image is too blurred, small or dark to read.",
++    "hidden": "most of the ECG is cut off or covered in this image.",
++    "no_image": "no image is attached; send a photo or scan of a 12-lead ECG.",
++}
++
+ # One statement line, tolerating the list markers and bold a base model may add: "- **MI**: no".
+ STATEMENT_LINE = re.compile(
+     r"^\s*(?:[-*\u2022]|\d+\.)?\s*\*{0,2}([A-Z]+)\*{0,2}\s*:\s*\*{0,2}(yes|no)\b", re.IGNORECASE | re.MULTILINE
+ )
+ _HEART_RATE = re.compile(r"heart rate\s*:\s*(\d+(?:\.\d+)?)\s*bpm", re.IGNORECASE)
+ _BOXED = re.compile(r"\\boxed\{([^{}]*)\}")
++# The abstention line, tolerating the same list markers and bold as a statement line.
++_ABSTAIN_LINE = re.compile(r"^\s*(?:[-*\u2022]|\d+\.)?\s*\*{0,2}unreadable\*{0,2}\s*:", re.IGNORECASE | re.MULTILINE)
+ 
+ 
+ MEASUREMENT_PROMPT = (
+@@ -64,6 +81,12 @@
+     ]
+ 
+ 
++def build_abstain_answer(cause: str) -> str:
++    """The reference answer for an input with no readable 12-lead ECG: the cause, then an empty box. The same with
++    or without measurement lines: there is nothing to measure."""
++    return f"{ABSTAIN_PREFIX} {ABSTAIN_REASONS[cause]}\n\\boxed{{}}"
++
++
+ def build_answer(record: EcgRecord, with_heart_rate: bool, measurements: dict[str, float] | None = None) -> str:
+     """The reference answer for ``record``: every statement, the rounded heart rate if asked, and the boxed set.
+     With ``measurements`` (12SL, see ``labels.load_measurements``) the answer opens with the measurement lines,
+@@ -91,6 +114,7 @@
+     statements: dict[str, bool | None] = field(default_factory=dict)
+     heart_rate: float | None = None
+     boxed: frozenset[str] | None = None
++    abstained: bool = False
+ 
+     @property
+     def complete(self) -> bool:
+@@ -112,4 +136,13 @@
+     if boxes:
+         labels = {part.strip().upper() for part in boxes[-1].split(",") if part.strip()}
+         boxed = frozenset(labels - set(RHYTHMS)) if labels <= set(STATEMENTS) else None
+-    return ParsedRead(statements=statements, heart_rate=float(rates[-1]) if rates else None, boxed=boxed)
++    return ParsedRead(statements=statements, heart_rate=float(rates[-1]) if rates else None, boxed=boxed,
++                      abstained=bool(_ABSTAIN_LINE.search(text)))
++
++
++def is_false_read(parsed: ParsedRead) -> bool:
++    """Whether an answer claims something about a heart: any statement "yes", a heart rate above 0 or a non-empty box.
++    Format-free, so base's honest "all no, 0 bpm, \\boxed{}" on a blank page is not a false read, though it is not
++    an explicit abstention either."""
++    return (any(parsed.statements.values()) or (parsed.heart_rate is not None and parsed.heart_rate > 0)
++            or bool(parsed.boxed))
+diff -ruN gls/inek3/ecg/tests/test_abstain.py work/inek3/ecg/tests/test_abstain.py
+--- a/inek3/ecg/tests/test_abstain.py	1970-01-01 02:00:00
++++ b/inek3/ecg/tests/test_abstain.py	2026-12-09 04:34:18
+@@ -0,0 +1,210 @@
++"""Abstention: the answer format, the parser, the negatives generator, the rows and controls builders, and scoring.
++
++CPU only. The builders run on stand-in ECG renders (any JPEG), since ecg-image-kit is not needed for these paths.
++Runs under ``python -m unittest discover -s inek3/ecg/tests -t .`` with the rest of the suite.
++"""
++
++from __future__ import annotations
++
++import argparse
++import hashlib
++import json
++import tempfile
++import unittest
++from pathlib import Path
++
++import numpy as np
++from PIL import Image
++
++from inek3.ecg import build_dataset, evaluate, negatives
++from inek3.ecg.labels import EcgRecord
++from inek3.ecg.predict import build_messages, resolve_abstain_prob
++from inek3.ecg.render import IMAGE_SIZES, RenderJob
++from inek3.ecg.report import ABSTAIN_REASONS, build_abstain_answer, is_false_read, parse_answer
++
++SIZE = IMAGE_SIZES["low"]  # small, to keep the test fast
++
++
++def _stand_in_jobs(tmp: Path, n: int, variants=("clean", "photo")) -> tuple[list[RenderJob], dict[int, EcgRecord]]:
++    """Two variants per record, as ``--variants clean,photo`` builds the eval split."""
++    jobs, records = [], {}
++    rng = np.random.default_rng(0)
++    for i in range(1, n + 1):
++        for v, variant in enumerate(variants):
++            dest = tmp / "images" / variant / f"{i}.jpg"
++            dest.parent.mkdir(parents=True, exist_ok=True)
++            arr = np.full((SIZE[1], SIZE[0], 3), 250 - 5 * v, np.uint8)
++            for y in range(80, SIZE[1], 160):  # a few trace-like lines so destroy has something to destroy
++                xs = np.arange(SIZE[0])
++                arr[np.clip(y + (20 * np.sin(xs / 7 + i) * (rng.random() > 0.5)).astype(int), 0, SIZE[1] - 1), xs] = 0
++            Image.fromarray(arr).save(dest, "JPEG", quality=92)
++            jobs.append(RenderJob(tmp / f"rec{i}", variant, i, dest, SIZE))
++        records[i] = EcgRecord(ecg_id=i, patient_id=100 + i, fold=9, record=f"rec{i}", superclasses=frozenset({"NORM"}),
++                               rhythms=frozenset({"SR"}), age=50.0, sex=0, device="x", noisy=False, pacemaker=False,
++                               heart_rate=70.0)
++    return jobs, records
++
++def _size(source) -> tuple[int, int]:
++    with Image.open(source) as image:
++        return image.size
++
++
++def _args(tmp: Path, **kw) -> argparse.Namespace:
++    base = dict(out=tmp, split="train", size="low", seed=5, abstain_share=0.03, abstain_reasoning=False)
++    return argparse.Namespace(**(base | kw))
++
++
++class AbstainTests(unittest.TestCase):
++    def test_abstain_answer_parses_as_abstained_and_not_a_false_read(self):
++        for cause in ABSTAIN_REASONS:
++            parsed = parse_answer(build_abstain_answer(cause))
++            assert parsed.abstained and not is_false_read(parsed)
++            assert parsed.boxed == frozenset() and parsed.heart_rate is None
++            assert all(v is None for v in parsed.statements.values()) and not parsed.complete
++
++    def test_base_style_blank_answer_is_silent_and_a_read_is_false(self):
++        base = "SR: no\nAFIB: no\nSTACH: no\nSBRAD: no\nNORM: no\nMI: no\nSTTC: no\nCD: no\nHYP: no\nHeart rate: 0 bpm\n\\boxed{}"
++        tuned = base.replace("SR: no", "SR: yes").replace("0 bpm", "60 bpm").replace("{}", "{STTC}")
++        assert not parse_answer(base).abstained and not is_false_read(parse_answer(base))
++        assert is_false_read(parse_answer(tuned))
++        assert parse_answer("- **Unreadable**: blurry\n\\boxed{}").abstained
++        assert not parse_answer("SR: yes\nNORM: yes\n\\boxed{NORM}").abstained
++
++    def test_abstain_probability_reads_the_first_answer_token(self):
++        tokens = [{"token": "Unread", "logprob": np.log(0.7),
++                   "top_logprobs": [{"token": "Unread", "logprob": np.log(0.7)}, {"token": "SR", "logprob": np.log(0.3)}]},
++                  {"token": "able", "logprob": 0.0}, {"token": ":", "logprob": 0.0}]
++        assert abs(resolve_abstain_prob(tokens, "Unreadable:") - 0.7) < 1e-9
++        tokens[0]["top_logprobs"] = [{"token": "SR", "logprob": 0.0}]
++        assert resolve_abstain_prob(tokens, "Unreadable:") == 0.0
++        assert resolve_abstain_prob([], "SR: yes") is None
++
++    def test_negatives_are_seeded_sized_and_distinct(self):
++        for kind, draw in negatives.DRAW.items():
++            a = negatives.finish(draw(SIZE, np.random.default_rng([3, 1])), SIZE)
++            b = negatives.finish(draw(SIZE, np.random.default_rng([3, 1])), SIZE)
++            c = negatives.finish(draw(SIZE, np.random.default_rng([3, 2])), SIZE)
++            assert a == b, f"{kind} is not reproducible"
++            assert a != c, f"{kind} ignores its seed"
++            assert _size(__import__("io").BytesIO(a)) == SIZE
++
++    def test_abstain_rows_follow_the_mix_and_rebuild_identically(self):
++        with tempfile.TemporaryDirectory() as t:
++            tmp = Path(t)
++            jobs, _ = _stand_in_jobs(tmp, 100)
++            rows = build_dataset.build_abstain_rows(jobs, _args(tmp), with_heart_rate=True)
++            assert len(rows) == 6  # 3% of 200 images
++            assert [r["variant"] for r in rows] == [f"abstain-{k}" for k in build_dataset._allocate(6, build_dataset.ABSTAIN_MIX)]
++            first = [hashlib.sha256(Path(json.loads(r["prompt"])[0]["content"][0]["image"]).read_bytes()).hexdigest()
++                     for r in rows if r["variant"] != "abstain-no_image"]
++            for p in (tmp / "images").rglob("abstain/*.jpg"):
++                p.unlink()
++            again = build_dataset.build_abstain_rows(jobs, _args(tmp), with_heart_rate=True)
++            assert [r["prompt"] for r in again] == [r["prompt"] for r in rows]
++            second = [hashlib.sha256(Path(json.loads(r["prompt"])[0]["content"][0]["image"]).read_bytes()).hexdigest()
++                      for r in again if r["variant"] != "abstain-no_image"]
++            assert first == second
++            kinds = [r["variant"].removeprefix("abstain-") for r in rows]
++            for r, kind in zip(rows, kinds):
++                assert tuple(r) == build_dataset.ROW_KEYS, "abstention rows must carry exactly the ECG rows' keys"
++                conv = json.loads(r["prompt"])
++                assert parse_answer(conv[1]["content"]).abstained
++                has_image = conv[0]["content"][0]["type"] == "image"
++                assert has_image == (kind != "no_image")
++                assert ("reasoning_content" in conv[1]) == (not has_image)  # only the no-image rows open with analysis
++                if has_image:
++                    assert _size(conv[0]["content"][0]["image"]) == SIZE
++
++    def test_ecg_rows_have_the_same_keys_and_interleave_spreads_rows(self):
++        with tempfile.TemporaryDirectory() as t:
++            jobs, records = _stand_in_jobs(Path(t), 1, variants=("clean",))
++            assert tuple(build_dataset.build_row(records[1], jobs[0], True)) == build_dataset.ROW_KEYS
++        merged = build_dataset.interleave([f"e{i}" for i in range(100)], ["a0", "a1", "a2"])
++        assert len(merged) == 103 and [x for x in merged if x.startswith("a")] == ["a0", "a1", "a2"]
++        positions = [i for i, x in enumerate(merged) if x.startswith("a")]
++        assert positions[0] > 10 and positions[-1] < 92
++
++    def test_large_share_covers_every_kind(self):
++        kinds = build_dataset._allocate(510, build_dataset.ABSTAIN_MIX)
++        assert len(kinds) == 510 and set(kinds) == set(build_dataset.ABSTAIN_MIX)
++        assert abs(kinds.count("destroyed") - 510 * 0.25) <= 1
++
++    def test_controls_cover_the_plan_and_score(self):
++        with tempfile.TemporaryDirectory() as t:
++            tmp = Path(t)
++            jobs, records = _stand_in_jobs(tmp, 110)  # two images per record, as the eval split has
++            rows = build_dataset.build_control_rows(jobs, records, _args(tmp, split="val"), with_heart_rate=True)
++            assert len(rows) == sum(c for _, _, c in build_dataset.CONTROL_PLAN)
++            keys = {(r["ecg_id"], r["variant"]) for r in rows}
++            assert len(keys) == len(rows), "control rows must be distinct requests"
++            offsize = [r for r in rows if r["control_kind"] in ("offsize_ecg", "offsize_negative")]
++            sizes = {_size(json.loads(r["prompt"])[0]["content"][0]["image"]) for r in offsize}
++            assert len(sizes) >= 2 and SIZE not in sizes
++            # A no-image control is sent as text alone even under the image condition.
++            nimg = next(r for r in rows if r["control_kind"] == "no_image")
++            assert isinstance(build_messages(nimg, "image", None)[0]["content"], str)
++            # Score: abstain on every expect=abstain row and read every other row.
++            read = "SR: yes\nAFIB: no\nSTACH: no\nSBRAD: no\nNORM: yes\nMI: no\nSTTC: no\nCD: no\nHYP: no\nHeart rate: 70 bpm\n\\boxed{NORM}"
++            preds = [{"ecg_id": r["ecg_id"], "variant": r["variant"], "condition": "image", "statement_probs": {},
++                      "content": build_abstain_answer("no_ecg") if r["expect"].startswith("abstain") else read}
++                     for r in rows]
++            p = tmp / "preds.jsonl"
++            p.write_text("".join(json.dumps(x) + "\n" for x in preds))
++            report = evaluate.summarize_controls(rows, evaluate.read_predictions(p))
++            assert report["by_expect"]["abstain"]["abstain_rate"]["rate"] == 1.0
++            assert report["by_expect"]["read"]["false_abstain_rate"]["rate"] == 0.0
++            assert report["by_kind"]["trace_other"]["n"] == 15
++            assert report["by_expect"]["abstain"]["n"] == 115 and report["by_expect"]["abstain_heldout"]["n"] == 40
++
++
++    def test_abstain_rows_ask_the_ecg_rows_question_and_carry_their_columns(self):
++        """With measurement lines and 12SL rate labels on, a refusal must not be told apart by its prompt or columns."""
++        measurements = {"p_found": 1.0, "qrs_ms": 96.0, "axis_deg": 30.0}
++        with tempfile.TemporaryDirectory() as t:
++            tmp = Path(t)
++            jobs, records = _stand_in_jobs(tmp, 40, variants=("clean",))
++            args = _args(tmp, measurement_lines=True, rhythm_labels="ptbxl", twelve_sl=tmp / "12sl.csv")
++            ecg = build_dataset.build_row(records[1], jobs[0], True, "ptbxl", rate_rhythms=frozenset({"SR"}),
++                                          measurements=measurements)
++            rows = build_dataset.build_abstain_rows(jobs, args, with_heart_rate=True)
++            self.assertTrue(rows)
++            ecg_question = json.loads(ecg["prompt"])[0]["content"][-1]["text"]
++            self.assertIn("First give the measurements", ecg_question)
++            for r in rows:
++                self.assertEqual(json.loads(r["prompt"])[0]["content"][-1]["text"], ecg_question)
++                self.assertEqual(tuple(r), tuple(ecg))
++                self.assertEqual({k: type(v) for k, v in r.items() if v is not None and k != "rhythms_rate"},
++                                 {k: type(v) for k, v in ecg.items() if r[k] is not None and k != "rhythms_rate"})
++
++    def test_oversampled_copies_do_not_break_abstain_or_controls(self):
++        with tempfile.TemporaryDirectory() as t:
++            tmp = Path(t)
++            jobs, records = _stand_in_jobs(tmp, 110, variants=("clean",))
++            copies = []
++            for j in jobs[:30]:  # L's --oversample names copies <ecg_id>_r<copy>.jpg
++                dest = j.dest.parent.parent / "photo" / f"{j.dest.stem}_r1.jpg"
++                dest.parent.mkdir(parents=True, exist_ok=True)
++                dest.write_bytes(j.dest.read_bytes())
++                copies.append(RenderJob(j.record, "photo", j.seed + 1, dest, SIZE))
++            rows = build_dataset.build_abstain_rows(jobs + copies, _args(tmp, abstain_share=0.1), True)
++            self.assertEqual(len(rows), 14)  # the share is of all images, copies included
++            controls = build_dataset.build_control_rows(jobs + copies, records, _args(tmp, split="val"), True)
++            self.assertEqual(len({(r["ecg_id"], r["variant"]) for r in controls}), len(controls))
++
++    def test_controls_refuse_a_split_too_small(self):
++        with tempfile.TemporaryDirectory() as t:
++            jobs, records = _stand_in_jobs(Path(t), 20, variants=("clean",))
++            with self.assertRaisesRegex(ValueError, "raise --limit"):
++                build_dataset.build_control_rows(jobs, records, _args(Path(t), split="val"), True)
++
++    def test_route_check_accepts_every_answer_opening(self):
++        from inek3.ecg.predict import ANSWER_OPENINGS
++
++        for text in ("SR: yes", "Heart rate: 70 bpm", build_abstain_answer("no_ecg")):
++            self.assertTrue(text.startswith(ANSWER_OPENINGS))
++        lone_u = [{"token": "U", "logprob": 0.0, "top_logprobs": [{"token": "U", "logprob": 0.0}]},
++                  {"token": "nreadable:", "logprob": 0.0}]
++        self.assertEqual(resolve_abstain_prob(lone_u, "Unreadable:"), 0.0)
++
++if __name__ == "__main__":
++    unittest.main()
+diff -ruN gls/inek3/modal/ecg_pipeline.py work/inek3/modal/ecg_pipeline.py
+--- a/inek3/modal/ecg_pipeline.py	2026-12-09 04:34:18
++++ b/inek3/modal/ecg_pipeline.py	2026-12-09 04:34:18
+@@ -226,7 +226,8 @@
+         probs = r.get("statement_probs") or {}
+         missing = [k for k, v in probs.items() if v is None]
+         if mode == "route":
+-            if r.get("reasoning") or not (r.get("content") or "").lstrip().startswith("SR:"):
++            # An answer opens with SR:, or with Heart rate: under --measurement-lines (agent S).
++            if r.get("reasoning") or not (r.get("content") or "").lstrip().startswith(("SR:", "Heart rate:")):
+                 raise RuntimeError(f"smoke route: ECG {r['ecg_id']} reasoning={bool(r.get('reasoning'))} "
+                                    f"content={(r.get('content') or '')[:60]!r}; the forced channel is not applied")
+             if missing or (r.get("usage") or {}).get("completion_tokens", 0) > 120:

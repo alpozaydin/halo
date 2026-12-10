@@ -1,0 +1,4 @@
+val: 2146 eligible records
+val sample == preds ecg_ids: True (overlap 500/500)
+train: 17084 eligible records
+train photo share draw: 999/2000 photo

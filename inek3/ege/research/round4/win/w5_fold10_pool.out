@@ -1,0 +1,7 @@
+fold 10 records 2198 | with superclass 2158 | + 12SL HR 2158
+probe ids 286 in fold10-eligible 284 | demo in eligible 6
+pool records 1870 patients 1659 patients with >1 record 164 records of those 375
+pool records whose patient also had a probed/demo record 82
+record-level 1000/870 split: fresh records sharing a patient with frozen: median 109, range 84-129 (200 draws)
+positives in pool: {'AFIB': 112, 'CD': 432, 'HYP': 209, 'MI': 483, 'NORM': 890, 'SBRAD': 36, 'SR': 1500, 'STACH': 48, 'STTC': 456}
+SR with HR<60 in pool: 242

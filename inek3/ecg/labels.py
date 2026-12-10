@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import ast
 import csv
+import json
 import math
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -49,6 +50,26 @@ class EcgRecord:
     @property
     def split(self) -> str:
         return next(name for name, folds in SPLIT_FOLDS.items() if self.fold in folds)
+
+
+def read_ecg_ids(path: Path) -> set[int]:
+    """ECG ids from a file: JSONL with an ``ecg_id`` field, one id per line, or a TSV/CSV whose first column is the id
+    (``splits/fold10-excluded.tsv``). A first line whose first field is not a number is a header and is skipped."""
+    ids = set()
+    for n, line in enumerate(Path(path).read_text().splitlines()):
+        text = line.strip()
+        if not text:
+            continue
+        if text.startswith("{"):
+            ids.add(int(json.loads(text)["ecg_id"]))
+            continue
+        field = text.replace(",", "\t").split("\t")[0].strip()
+        if not field.lstrip("-").isdigit():
+            if n == 0:
+                continue
+            raise ValueError(f"{path}:{n + 1}: not an ECG id: {line!r}")
+        ids.add(int(field))
+    return ids
 
 
 def load_diagnostic_classes(statements_csv: Path) -> dict[str, str]:

@@ -22,7 +22,7 @@ from pathlib import Path
 
 import numpy as np
 
-from inek3.ecg.labels import RHYTHMS, SUPERCLASSES
+from inek3.ecg.labels import RHYTHMS, SUPERCLASSES, read_ecg_ids
 from inek3.ecg.metrics import (
     binary_rates,
     cluster_bootstrap,
@@ -95,6 +95,7 @@ def build_table(rows: list[dict], preds: list[dict], condition: str) -> dict:
         "decision": decision,
         "decision_known": np.array([[p["statements"].get(n) is not None for n in names] for p in aligned]),
         "score": score,
+        "prob_known": np.array([[p["statement_probs"].get(n) is not None for n in names] for p in aligned]),
         "complete": np.array([all(p["statements"].get(n) is not None for n in names) and p["boxed"] is not None
                               for p in aligned]),
         "boxed": [None if p["boxed"] is None else set(p["boxed"]) for p in aligned],
@@ -122,6 +123,53 @@ def _balanced(right: np.ndarray, labels: list[str]) -> float:
         return np.nan
     labels = np.asarray(labels)
     return float(np.mean([right[labels == c].mean() for c in np.unique(labels)]))
+
+
+def _balanced_accuracy_on(table: dict, names: tuple[str, ...], decision: str = "decision"):
+    """Macro balanced accuracy of the yes/no decisions: per class (sensitivity + specificity) / 2, averaged over the
+    classes with both positives and negatives in the resample. Any constant answer scores 0.5, so its floor is fixed;
+    on hard labels it equals ECGBench's "PTB-XL Super AUC"."""
+    cols = _columns(table, names)
+
+    def statistic(idx: np.ndarray) -> float:
+        truth, dec = table["truth"][np.ix_(idx, cols)], table[decision][np.ix_(idx, cols)]
+        values = [0.5 * (dec[truth[:, j] == 1, j].mean() + (1 - dec[truth[:, j] == 0, j]).mean())
+                  for j in range(len(cols)) if 0 < truth[:, j].sum() < len(idx)]
+        return float(np.mean(values)) if values else np.nan
+
+    return statistic
+
+
+def _jaccard_on(table: dict):
+    pairs = zip(table["true_sets"], table["boxed"], strict=True)
+    scores = np.array([0.0 if b is None else jaccard(t, b) for t, b in pairs])
+    return lambda idx: float(scores[idx].mean())
+
+
+def with_prevalence_rule(table: dict, prevalence: dict[str, float]) -> dict:
+    """The table with a second decision matrix: "yes" when P(yes) read from log-probabilities is at least the class's
+    training prevalence; the model's own line where no P(yes) was read. A read-out rule, not a change to the text."""
+    pi = np.array([prevalence[n] for n in table["names"]], dtype=float)
+    ruled = np.where(table["prob_known"], (table["score"] >= pi).astype(int), table["decision"])
+    return {**table, "decision_prevalence": ruled}
+
+
+def floors(rows: list[dict]) -> dict:
+    """What answers that ignore the image score on these rows: always "SR, NORM" with the median heart rate, all yes,
+    and all no. Balanced accuracy is 0.5 for every constant answer."""
+    true_sets = [set(r["superclasses"]) for r in rows]
+    sup = np.array([[n in s for n in SUPERCLASSES] for s in true_sets], dtype=int)
+    rhy = np.array([[n in set(r["rhythms"]) for n in RHYTHMS] for r in rows], dtype=int)
+    hr = np.array([np.nan if r["heart_rate"] is None else r["heart_rate"] for r in rows], dtype=float)
+    median = float(np.nanmedian(hr)) if not np.all(np.isnan(hr)) else np.nan
+    return {
+        "jaccard_always_norm": float(np.mean([jaccard(s, {"NORM"}) for s in true_sets])),
+        "superclass_macro_f1_all_yes": float(macro_f1(sup, np.ones_like(sup))),
+        "rhythm_macro_f1_all_yes": float(macro_f1(rhy, np.ones_like(rhy))),
+        "heart_rate_mae_predict_median": float(np.nanmean(np.abs(hr - median))) if np.isfinite(median) else None,
+        "heart_rate_median_of_rows": median,
+        "balanced_accuracy_constant": 0.5,
+    }
 
 
 def resolve_gate(table: dict) -> dict:
@@ -155,6 +203,7 @@ def summarize(table: dict) -> dict:
         cols = _columns(table, names)
         truth, score, decision = (table[k][:, cols] for k in ("truth", "score", "decision"))
         out[task] = {
+            "balanced_accuracy": cluster_bootstrap(_balanced_accuracy_on(table, names), groups, n_boot=N_BOOT),
             "macro_auroc": cluster_bootstrap(_macro_auroc_on(table, names), groups, n_boot=N_BOOT),
             "macro_f1": float(macro_f1(truth, decision)),
             "per_class": {
@@ -165,6 +214,7 @@ def summarize(table: dict) -> dict:
     boxed = table["boxed"]
     out["superclass"]["jaccard"] = float(np.mean([0.0 if b is None else jaccard(t, b)
                                                   for t, b in zip(table["true_sets"], boxed, strict=True)]))
+    out["superclass"]["jaccard_ci"] = cluster_bootstrap(_jaccard_on(table), groups, n_boot=N_BOOT)
     out["superclass"]["exact_set"] = float(np.mean([b == t for t, b in zip(table["true_sets"], boxed, strict=True)]))
     super_cols = _columns(table, SUPERCLASSES)
     line_sets = [{SUPERCLASSES[j] for j in np.flatnonzero(row)} for row in table["decision"][:, super_cols]]
@@ -172,6 +222,18 @@ def summarize(table: dict) -> dict:
                                                                 for b, s in zip(boxed, line_sets, strict=True)]))
     if not np.all(np.isnan(table["hr_true"])):
         out["heart_rate"] = mae_with_coverage(table["hr_true"], table["hr_pred"])
+    if "decision_prevalence" in table:
+        rule = {"share_of_lines_with_p_yes": float(table["prob_known"].mean())}
+        for task, names in (("superclass", SUPERCLASSES), ("rhythm", RHYTHMS)):
+            cols = _columns(table, names)
+            truth, dec = table["truth"][:, cols], table["decision_prevalence"][:, cols]
+            rule[task] = {
+                "balanced_accuracy": cluster_bootstrap(_balanced_accuracy_on(table, names, "decision_prevalence"),
+                                                       groups, n_boot=N_BOOT),
+                "macro_f1": float(macro_f1(truth, dec)),
+                "per_class": {n: binary_rates(truth[:, j], dec[:, j]) for j, n in enumerate(names)},
+            }
+        out["prevalence_rule"] = rule
     out["gate"] = resolve_gate(table)
     out["false_abstain_rate"] = wilson_interval(int(table["abstained"].sum()), len(groups))
     return out
@@ -222,11 +284,21 @@ def compare(base: dict, tuned: dict) -> dict:
     """Paired patient-bootstrap difference (tuned minus base) of each task's macro-AUROC on the same ECGs."""
     if [r["ecg_id"] for r in base["rows"]] != [r["ecg_id"] for r in tuned["rows"]]:
         raise ValueError("the two tables cover different ECGs; build both from the same rows file")
-    return {
+    out = {
         task: paired_cluster_bootstrap(_macro_auroc_on(base, names), _macro_auroc_on(tuned, names), base["groups"],
                                        n_boot=N_BOOT)
         for task, names in (("superclass", SUPERCLASSES), ("rhythm", RHYTHMS))
     }
+    for task, names in (("superclass", SUPERCLASSES), ("rhythm", RHYTHMS)):
+        out[f"{task}_balanced_accuracy"] = paired_cluster_bootstrap(
+            _balanced_accuracy_on(base, names), _balanced_accuracy_on(tuned, names), base["groups"], n_boot=N_BOOT)
+    out["jaccard"] = paired_cluster_bootstrap(_jaccard_on(base), _jaccard_on(tuned), base["groups"], n_boot=N_BOOT)
+    if "decision_prevalence" in base and "decision_prevalence" in tuned:  # the rule applied to both sides alike
+        for task, names in (("superclass", SUPERCLASSES), ("rhythm", RHYTHMS)):
+            out[f"prevalence_rule_{task}_balanced_accuracy"] = paired_cluster_bootstrap(
+                _balanced_accuracy_on(base, names, "decision_prevalence"),
+                _balanced_accuracy_on(tuned, names, "decision_prevalence"), base["groups"], n_boot=N_BOOT)
+    return out
 
 
 def main() -> None:
@@ -236,11 +308,16 @@ def main() -> None:
     ap.add_argument("--base-preds", type=Path, help="predictions of the base model, for the paired comparison")
     ap.add_argument("--conditions", default="image")
     ap.add_argument("--variant", default="clean", help="score only rows of this image variant")
-    ap.add_argument("--exclude-ecg-ids", type=Path, help="drop these ECGs (JSONL with ecg_id), e.g. the probed ones")
+    ap.add_argument("--exclude-ecg-ids", type=Path,
+                    help="drop these ECGs: JSONL with ecg_id, one id per line, or a TSV such as "
+                    "splits/fold10-excluded.tsv")
     ap.add_argument("--truth-rhythms", choices=("rhythms", "rhythms_ptbxl", "rhythms_rate"), default="rhythms",
                     help="row field holding the reference rhythm set; rows where it is null are left out")
     ap.add_argument("--out", type=Path, required=True, help="JSON report")
     ap.add_argument("--controls", action="store_true", help="--rows is a controls file: report abstention only")
+    ap.add_argument("--prevalence", type=Path,
+                    help="JSON {statement: training prevalence} (inek3.ecg.prevalence): also report the prevalence "
+                    "decision rule as a second, separately labelled condition. Off by default")
     args = ap.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(message)s")
 
@@ -256,20 +333,26 @@ def main() -> None:
 
     rows = select_truth([r for r in read_jsonl(args.rows) if r["variant"] == args.variant], args.truth_rhythms)
     if args.exclude_ecg_ids:
-        drop = {r["ecg_id"] for r in read_jsonl(args.exclude_ecg_ids)}
+        drop = read_ecg_ids(args.exclude_ecg_ids)
         rows = [r for r in rows if r["ecg_id"] not in drop]
     preds = read_predictions(args.preds)
+    prevalence = None if args.prevalence is None else json.loads(args.prevalence.read_text())["prevalence"]
     report = {"rows": str(args.rows), "variant": args.variant, "truth_rhythms": args.truth_rhythms,
-              "n_ecgs": len(rows), "conditions": {}}
+              "n_ecgs": len(rows), "floors": floors(rows), "conditions": {}}
     for condition in args.conditions.split(","):
         table = build_table(rows, preds, condition)
+        if prevalence is not None:
+            table = with_prevalence_rule(table, prevalence)
         entry = {"model": summarize(table)}
         if condition in ("blank", "text_only"):
             keys = {(r["ecg_id"], r["variant"]) for r in rows}
             entry["no_ecg"] = summarize_no_ecg([p for p in preds if p["condition"] == condition
                                                 and (p["ecg_id"], p["variant"]) in keys])
         if args.base_preds:
-            entry["vs_base"] = compare(build_table(rows, read_predictions(args.base_preds), condition), table)
+            base_table = build_table(rows, read_predictions(args.base_preds), condition)
+            if prevalence is not None:
+                base_table = with_prevalence_rule(base_table, prevalence)
+            entry["vs_base"] = compare(base_table, table)
         report["conditions"][condition] = entry
         model = entry["model"]
         logger.info(f"{condition}: superclass macro-AUROC {model['superclass']['macro_auroc']['estimate']:.3f} "

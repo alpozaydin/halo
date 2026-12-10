@@ -1,0 +1,7 @@
+'<|begin_of_text|><|start|>system<|message|>You are a helpful AI assistant.\nKnowledge cutoff: 2026-01-04.\n\nReasoning strength: low.\n\n# Valid recipients: "self", "user".<|eot|><|start|>user<|message|><|patch|>Read this 12-lead ECG. Answer each statement below with yes or no, one per line as \'<NAME>: yes\' or \'<NAME>: no\', in this order. Then give the heart rate as \'Heart rate: <n> bpm\', then the diag'
+rendered row: 240 text tokens with one <|patch|> placeholder; 42 before it, 197 after it (question + answer + framing)
+prompt-only text tokens (incl. placeholder): 181
+2016x1568: grid 72x56 = 4032 patches, row total 4273 tokens; last token's 2,048 window covers 1851 image tokens = bottom 25.7 of 56 patch rows (46% of the page); px/mm (kit page 279.4 x 215.9 mm) x 7.22, y 7.26; aspect 1.286 vs page 1.294
+1344x1008: grid 48x36 = 1728 patches, row total 1969 tokens; last token's 2,048 window covers 1728 image tokens = bottom 36.0 of 36 patch rows (100% of the page); px/mm (kit page 279.4 x 215.9 mm) x 4.81, y 4.67; aspect 1.333 vs page 1.294
+1372x1064: grid 49x38 = 1862 patches, row total 2103 tokens; last token's 2,048 window covers 1851 image tokens = bottom 37.8 of 38 patch rows (99% of the page); px/mm (kit page 279.4 x 215.9 mm) x 4.91, y 4.93; aspect 1.289 vs page 1.294
+1120x868: grid 40x31 = 1240 patches, row total 1481 tokens; last token's 2,048 window covers 1240 image tokens = bottom 31.0 of 31 patch rows (100% of the page); px/mm (kit page 279.4 x 215.9 mm) x 4.01, y 4.02; aspect 1.290 vs page 1.294

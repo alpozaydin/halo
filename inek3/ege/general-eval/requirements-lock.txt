@@ -1,0 +1,16 @@
+# Versions the local tests ran with (Python 3.10.18, macOS, 2026-12-08). The Modal harness image pins the same.
+datasets==5.2.0
+huggingface_hub==2.6.0
+openai==3.66.0
+httpx==0.29.0
+pyarrow==25.0.1
+numpy==2.2.6
+pillow==12.3.0
+langdetect==1.0.9
+nltk==3.10.4
+immutabledict==4.3.1
+packaging==26.4
+math-verify[antlr4_13_2]==0.9.0
+pytest==9.2.0
+# IFBench scoring (optional): git clone https://github.com/allenai/IFBench && git -C IFBench checkout 36e538d6c7fd293a810c662db36f2e359f87855d
+# then: pip install spacy emoji "syllapy>=0.8.0" absl-py && python -m spacy download en_core_web_sm ; export IFBENCH_DIR=$PWD/IFBench

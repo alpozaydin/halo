@@ -1,0 +1,46 @@
+
+===== M, fold 9 clean, n=500
+reasoning opens by echoing the user prompt: 500/500
+reasoning chars median 884 p10 575 p90 1417
+final answer in exact trained format: M 498/500, R 500/500
+reasoning holds a full draft (all 9 statements decided): 471/500
+final answer == draft decision (where the draft decides): SR=495/496 AFIB=497/498 STACH=497/497 SBRAD=496/497 NORM=489/493 MI=493/495 STTC=493/493 CD=485/486 HYP=487/487
+rate stated in reasoning: 499/500; final HR == last stated rate: 496/499
+  M final HR: share==60 0.398; top values [(60, 199), (70, 51), (80, 33), (90, 24), (78, 22)]; MAE 4.92
+  R final HR: share==60 0.140; top values [(60, 70), (80, 58), (70, 48), (55, 40), (90, 29)]; MAE 3.56
+  truth HR: share in [58,62] 0.120, median 72
+  truth HR in [0,60) n=102: MAE M 6.17, R 2.96; mean pred M 60.0 R 56.2 truth 53.8
+  truth HR in [60,100) n=361: MAE M 4.20, R 3.45; mean pred M 74.4 R 75.2 truth 75.1
+  truth HR in [100,300) n=37: MAE M 8.51, R 6.32; mean pred M 115.5 R 112.0 truth 109.2
+STACH: M yes 55 (TP 16, FP 39); FP true HR median 97 (share >=90: 0.85); FP M-HR median 100
+  STACH yes consistent with own HR>100: M 0.58 of yes; R 1.00 of yes (R yes=24)
+  among truth HR>100 (n=30): M HR>100 0.93, R 0.77
+STTC: reasoning names a STTC finding in 205 rows (truth-pos 127: named in 72); final yes 16; yes when named 16/205
+CD: reasoning names a CD finding in 1 rows (truth-pos 110: named in 1); final yes 37; yes when named 0/1
+HYP: reasoning names a HYP finding in 65 rows (truth-pos 64: named in 21); final yes 5; yes when named 5/65
+reasoning asserts normal/no ST change: 341 rows; of STTC-positive rows: 65
+NORM yes 359 (truth NORM 222)
+base: reasoning states a rate in 500/500
+
+===== M, fold 9 photo, n=500
+reasoning opens by echoing the user prompt: 500/500
+reasoning chars median 768 p10 539 p90 1199
+final answer in exact trained format: M 496/500, R 500/500
+reasoning holds a full draft (all 9 statements decided): 470/500
+final answer == draft decision (where the draft decides): SR=490/490 AFIB=492/493 STACH=493/494 SBRAD=492/492 NORM=479/485 MI=488/491 STTC=485/486 CD=483/483 HYP=484/484
+rate stated in reasoning: 494/500; final HR == last stated rate: 481/494
+  M final HR: share==60 0.344; top values [(60, 172), (70, 44), (68, 28), (84, 24), (80, 24)]; MAE 5.15
+  R final HR: share==60 0.134; top values [(60, 67), (80, 53), (70, 45), (55, 42), (90, 28)]; MAE 3.95
+  truth HR: share in [58,62] 0.120, median 72
+  truth HR in [0,60) n=102: MAE M 6.15, R 3.05; mean pred M 60.0 R 55.8 truth 53.8
+  truth HR in [60,100) n=361: MAE M 4.40, R 3.81; mean pred M 74.4 R 75.3 truth 75.1
+  truth HR in [100,300) n=37: MAE M 9.62, R 7.84; mean pred M 115.7 R 112.1 truth 109.2
+STACH: M yes 50 (TP 15, FP 35); FP true HR median 95 (share >=90: 0.80); FP M-HR median 102
+  STACH yes consistent with own HR>100: M 0.64 of yes; R 1.00 of yes (R yes=15)
+  among truth HR>100 (n=30): M HR>100 0.90, R 0.77
+STTC: reasoning names a STTC finding in 265 rows (truth-pos 127: named in 84); final yes 16; yes when named 15/265
+CD: reasoning names a CD finding in 2 rows (truth-pos 110: named in 1); final yes 29; yes when named 1/2
+HYP: reasoning names a HYP finding in 34 rows (truth-pos 64: named in 11); final yes 6; yes when named 6/34
+reasoning asserts normal/no ST change: 315 rows; of STTC-positive rows: 49
+NORM yes 355 (truth NORM 222)
+base: reasoning states a rate in 499/500

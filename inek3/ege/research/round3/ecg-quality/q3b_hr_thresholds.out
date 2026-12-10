@@ -1,0 +1,50 @@
+
+== base clean: HR, n=500, MAE=15.10, OLS pred = 34.3 + 0.413 x true (1.0 = no shrinkage); corr=0.436
+   true HR in [0,60): n=102 MAE=14.22 mean signed error= +2.25  share predicted on the right side of the cut=0.48
+   true HR in [60,100): n=361 MAE=13.95 mean signed error= -9.73  share predicted on the right side of the cut=0.73
+   true HR in [100,400): n= 37 MAE=28.76 mean signed error=-28.76  share predicted on the right side of the cut=0.19
+
+== base photo: HR, n=500, MAE=12.38, OLS pred = 38.8 + 0.396 x true (1.0 = no shrinkage); corr=0.480
+   true HR in [0,60): n=102 MAE=13.27 mean signed error= +5.82  share predicted on the right side of the cut=0.40
+   true HR in [60,100): n=361 MAE=10.67 mean signed error= -6.47  share predicted on the right side of the cut=0.86
+   true HR in [100,400): n= 37 MAE=26.59 mean signed error=-26.59  share predicted on the right side of the cut=0.22
+
+== tuned clean: HR, n=500, MAE=4.04, OLS pred = 11.1 + 0.863 x true (1.0 = no shrinkage); corr=0.943
+   true HR in [0,60): n=102 MAE= 5.07 mean signed error= +4.89  share predicted on the right side of the cut=0.53
+   true HR in [60,100): n=361 MAE= 3.35 mean signed error= +0.46  share predicted on the right side of the cut=0.96
+   true HR in [100,400): n= 37 MAE= 7.97 mean signed error= -3.00  share predicted on the right side of the cut=0.43
+
+== tuned photo: HR, n=500, MAE=4.61, OLS pred = 11.6 + 0.869 x true (1.0 = no shrinkage); corr=0.937
+   true HR in [0,60): n=102 MAE= 5.52 mean signed error= +5.30  share predicted on the right side of the cut=0.48
+   true HR in [60,100): n=361 MAE= 4.12 mean signed error= +1.55  share predicted on the right side of the cut=0.97
+   true HR in [100,400): n= 37 MAE= 6.89 mean signed error= -3.22  share predicted on the right side of the cut=0.51
+
+== tuned clean: POST HOC split-half F1-optimal thresholds (10 patient splits x 2, mean on held-out half) vs the model's own yes/no on the full 500 ==
+  SR    own: sens=0.95 F1=0.89 | tuned thr: sens=0.98 spec=0.19 F1=0.89
+  AFIB  own: sens=0.23 F1=0.22 | tuned thr: sens=0.43 spec=0.86 F1=0.20
+  STACH own: sens=0.11 F1=0.17 | tuned thr: sens=0.69 spec=0.93 F1=0.36
+  SBRAD own: sens=0.00 F1=0.00 | tuned thr: sens=0.36 spec=0.83 F1=0.10
+  NORM  own: sens=0.82 F1=0.80 | tuned thr: sens=0.82 spec=0.81 F1=0.80
+  MI    own: sens=0.46 F1=0.50 | tuned thr: sens=0.76 spec=0.67 F1=0.54
+  STTC  own: sens=0.44 F1=0.46 | tuned thr: sens=0.86 spec=0.59 F1=0.56
+  CD    own: sens=0.30 F1=0.36 | tuned thr: sens=0.66 spec=0.69 F1=0.47
+  HYP   own: sens=0.00 F1=0.00 | tuned thr: sens=0.44 spec=0.76 F1=0.27
+  macro-F1 superclass: own 0.424 -> split-half thresholds 0.529
+  macro-F1 rhythm: own 0.318 -> split-half thresholds 0.390
+
+== tuned clean: POST HOC D7 rhythm with linearly de-shrunk own HR (fit on half, score other half, 10x2): balanced mean=0.537 min=0.467 max=0.649 per-class SR=0.78 AFIB=0.24 STACH=0.19 SBRAD=0.94
+
+== tuned photo: POST HOC split-half F1-optimal thresholds (10 patient splits x 2, mean on held-out half) vs the model's own yes/no on the full 500 ==
+  SR    own: sens=0.94 F1=0.88 | tuned thr: sens=0.98 spec=0.14 F1=0.89
+  AFIB  own: sens=0.17 F1=0.16 | tuned thr: sens=0.45 spec=0.84 F1=0.21
+  STACH own: sens=0.22 F1=0.25 | tuned thr: sens=0.71 spec=0.92 F1=0.34
+  SBRAD own: sens=0.00 F1=0.00 | tuned thr: sens=0.38 spec=0.80 F1=0.09
+  NORM  own: sens=0.84 F1=0.80 | tuned thr: sens=0.82 spec=0.80 F1=0.79
+  MI    own: sens=0.45 F1=0.50 | tuned thr: sens=0.78 spec=0.65 F1=0.54
+  STTC  own: sens=0.51 F1=0.51 | tuned thr: sens=0.86 spec=0.63 F1=0.58
+  CD    own: sens=0.17 F1=0.25 | tuned thr: sens=0.62 spec=0.72 F1=0.47
+  HYP   own: sens=0.00 F1=0.00 | tuned thr: sens=0.43 spec=0.78 F1=0.28
+  macro-F1 superclass: own 0.412 -> split-half thresholds 0.532
+  macro-F1 rhythm: own 0.325 -> split-half thresholds 0.381
+
+== tuned photo: POST HOC D7 rhythm with linearly de-shrunk own HR (fit on half, score other half, 10x2): balanced mean=0.500 min=0.436 max=0.540 per-class SR=0.72 AFIB=0.16 STACH=0.24 SBRAD=0.87

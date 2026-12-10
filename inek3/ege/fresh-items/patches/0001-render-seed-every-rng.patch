@@ -1,0 +1,49 @@
+diff --git a/inek3/ecg/render.py b/inek3/ecg/render.py
+index e51906b..c72f9fb 100644
+--- a/inek3/ecg/render.py
++++ b/inek3/ecg/render.py
+@@ -18,6 +18,7 @@ from concurrent.futures import ProcessPoolExecutor
+ from dataclasses import dataclass
+ from pathlib import Path
+ 
++import numpy as np
+ from PIL import Image
+ 
+ VARIANTS = ("clean", "photo")
+@@ -52,12 +53,27 @@ def _install_generator(kit_dir: Path) -> None:
+     stub_mod.get_handwritten = _no_handwriting
+     sys.modules["HandwrittenText"] = stub_pkg
+     sys.modules["HandwrittenText.generate"] = stub_mod
++    # The kit draws a font (unused without a header) and a wrinkle texture with random.choice(os.listdir(...)); directory
++    # order differs between filesystems (APFS, ext4, overlayfs), so the same seed would pick another texture elsewhere.
++    unsorted_listdir = os.listdir
++    os.listdir = lambda path=".": sorted(unsorted_listdir(path))
+     gen_dir = kit_dir / "codes" / "ecg-image-generator"
+     sys.path.insert(0, str(gen_dir))
+     os.chdir(gen_dir)  # the kit reads config.yaml, Fonts/ and TemplateFiles/ relative to the working directory
+     generator = importlib.import_module("gen_ecg_image_from_data")  # importable only after the path and cwd above
+ 
+ 
++def _seed_all(seed: int) -> None:
++    """Seed every RNG the kit draws from. ``-se`` alone seeds nothing in single-file mode; the photo variant's imgaug
++    augmenters use imgaug's global RNG, which is itself seeded from numpy's on first use, so the same job gave a
++    different image in every worker process and after every earlier job in the same worker."""
++    import imgaug.random  # the kit imports imgaug; imported here so the module stays importable without it
++
++    random.seed(seed)
++    np.random.seed(seed % 2**32)
++    imgaug.random.seed(seed % 2**32)
++
++
+ def _render(job: RenderJob) -> Path:
+     if job.dest.exists():
+         return job.dest
+@@ -66,7 +82,7 @@ def _render(job: RenderJob) -> Path:
+         if job.variant == "photo":
+             argv += ["--wrinkles", "--augment", "-rot", "5", "--store_config", "1"]  # the kit's augment path needs a config dict
+         args = generator.get_parser().parse_args(argv)
+-        random.seed(args.seed)
++        _seed_all(args.seed)
+         generator.run_single_file(args)
+         pngs = sorted(Path(tmp).glob("*.png"))
+         if not pngs:

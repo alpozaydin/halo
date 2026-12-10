@@ -35,6 +35,7 @@ from inek3.ecg.labels import (
     load_measurements,
     load_records,
     rate_consistent_rhythms,
+    read_ecg_ids,
 )
 from inek3.ecg.render import IMAGE_SIZES, VARIANTS, RenderJob, render_all
 from inek3.ecg.report import REASONING_EFFORT, build_abstain_answer, build_answer, build_question
@@ -79,12 +80,8 @@ CONTROL_SEED_OFFSET = 7919  # control images draw from another stream than any t
 
 
 def _read_ecg_ids(path: Path) -> set[int]:
-    """Read ``ecg_id`` values from a JSONL file with an ``ecg_id`` field, or from a file of one id per line."""
-    ids = set()
-    for line in path.read_text().splitlines():
-        if line.strip():
-            ids.add(int(json.loads(line)["ecg_id"]) if line.lstrip().startswith("{") else int(line))
-    return ids
+    """Read ``ecg_id`` values: JSONL with an ``ecg_id`` field, one id per line, or a TSV with a header line."""
+    return read_ecg_ids(path)
 
 
 def select_records(records: list[EcgRecord], args: argparse.Namespace) -> list[EcgRecord]:

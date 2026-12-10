@@ -1,0 +1,12 @@
+rows 23,288 (ECG 17,000, replay 5,822, blank 466); steps/epoch 1,455
+  1.0 epoch: 7.1 h, $53
+  1.5 epoch: 10.7 h, $80
+save/eval every 1/8 epoch = 181 steps -> 8 checkpoints/epoch at ~2.3 GB each (Umut dry run) = 18 GB
+replay rows to generate: 5,822 (have 900, 666 used) -> ~31 min generation + ~6 min load -> ~$4.6 (draft rejects ~23% extra: 271 rejected/1,171 drafts)
+tool rows at 15% of replay: 873; pool = 1,893 hermes single-turn rows (replay.py:82-85) -> max tool share of replay without repeats ~33%
+aux lines 3: ~16 more target tokens/row (+27% target, +0.4% of a 4,273-token row)
+aux lines 4: ~21 more target tokens/row (+36% target, +0.5% of a 4,273-token row)
+aux lines 5: ~27 more target tokens/row (+45% target, +0.6% of a 4,273-token row)
+replay 25% of rows -> ECG gradient share: per-row weighting 75%; if per-token weighting 13%
+replay 15% of rows -> ECG gradient share: per-row weighting 85%; if per-token weighting 22%
+replay 10% of rows -> ECG gradient share: per-row weighting 90%; if per-token weighting 31%

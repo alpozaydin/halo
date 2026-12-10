@@ -1,0 +1,14 @@
+WARNING halo.data.sources.corpus: Essential column(s) ['images'] are dropped from the concatenation: present in some datasets but absent from others or schema-mismatched across them.
+[A two entries, replay lacks images] columns=['prompt', 'reasoning_effort', 'tools'] images_per_row=None images_feature=None
+[B two entries, replay images=[] untyped] columns=['prompt', 'images', 'reasoning_effort', 'tools'] images_per_row=[1, 0] images_feature=List(Image(mode=None, decode=True))
+[C two entries, replay images=[] as Sequence(Image)] columns=['prompt', 'images', 'reasoning_effort', 'tools'] images_per_row=[1, 0] images_feature=List(Image(mode=None, decode=True))
+[D one dataset, mixed rows] columns=['prompt', 'images', 'reasoning_effort', 'tools'] images_per_row=[1, 0] images_feature=List(Image(mode=None, decode=True))
+[E two entries, tools str vs list] columns=['prompt', 'images', 'reasoning_effort', 'tools'] images_per_row=[1, 0] images_feature=List(Image(mode=None, decode=True))
+WARNING halo.data.sources.corpus: tools_field='tools' is absent from {'entry0': ['test', 'train']} (dataset: split(s)); rows from those splits render as if tools_field were unset. Intentional for a mixed corpus — check the column name if it is not.
+[F two entries, ECG lacks tools] columns=['prompt', 'images', 'reasoning_effort', 'tools'] images_per_row=[1, 0] images_feature=List(Image(mode=None, decode=True))
+[G two entries, tools JSON str vs list of dicts] RAISED ValueError: tools_field='tools' is a type mismatch across the configured datasets (List({'type': Value('string'), 'function': {'name': Value('string')}}) in ['entry1 (test)', 'entry1 (train)']; Value('string') in ['entry0 (test)', 'entry0 (train)']), and no one type holds every dataset's values: the concatenati
+WARNING halo.data.sources.corpus: tools_field='tools' is absent from {'entry0': ['test', 'train']} (dataset: split(s)); rows from those splits render as if tools_field were unset. Intentional for a mixed corpus — check the column name if it is not.
+[H path-in-conversation ECG + text replay (pilot format)] columns=['prompt', 'reasoning_effort', 'tools'] images_per_row=None images_feature=None
+[I reasoning_effort null on replay] columns=['prompt', 'images', 'reasoning_effort', 'tools'] images_per_row=[1, 0] images_feature=List(Image(mode=None, decode=True))
+[J export_hf, one mixed dataset] columns=['prompt', 'images', 'reasoning_effort', 'tools', 'source', 'ecg_id', 'patient_id', 'fold', 'variant', 'superclasses', 'rhythms', 'heart_rate', 'age', 'sex', 'device', 'noisy', 'pacemaker'] images_per_row=[1, 0] images_feature=List(Image(mode=None, decode=True))
+[K export_hf, ECG-only + replay-only entries] columns=['prompt', 'images', 'reasoning_effort', 'tools', 'source', 'ecg_id', 'patient_id', 'fold', 'variant', 'superclasses', 'rhythms', 'heart_rate', 'age', 'sex', 'device', 'noisy', 'pacemaker'] images_per_row=[1, 0] images_feature=List(Image(mode=None, decode=True))

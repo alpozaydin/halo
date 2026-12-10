@@ -1,0 +1,309 @@
+diff --git a/inek3/ecg/predict.py b/inek3/ecg/predict.py
+index 4710036..2cc95dd 100644
+--- a/inek3/ecg/predict.py
++++ b/inek3/ecg/predict.py
+@@ -43,6 +43,30 @@ def read_conversation(row: dict) -> list[dict]:
+     return json.loads(row["prompt"]) if isinstance(row["prompt"], str) else row["prompt"]
+ 
+ 
++IMAGE_ROOT: Path | None = None  # --image-root: a relative image path in a row resolves against it
++
++
++def image_path(path: str) -> Path:
++    """A row's image path; relative ones resolve against --image-root (default: the rows file's folder), so a rows
++    file plus its images folder works on any machine, the jury's included (no /mnt/halo)."""
++    p = Path(path)
++    return p if p.is_absolute() or IMAGE_ROOT is None else IMAGE_ROOT / p
++
++
++def request_seed(ecg_id: int, variant: str, condition: str, seed: int) -> int:
++    """A stable 31-bit seed per (ECG, variant, condition, run seed), the same for every model (as geneval's
++    client.request_seed). Under temperature 0 it changes nothing; it makes a sampled run reproducible."""
++    h = hashlib.sha256(f"{ecg_id}|{variant}|{condition}|{seed}".encode()).hexdigest()
++    return int(h[:8], 16) & 0x7FFFFFFF
++
++
++def resume_key(row: dict) -> tuple:
++    """What makes two output rows the same answer. r3: model, effort, seed and max_tokens joined the key, so a rerun
++    with another seed or effort into the same --out no longer skips every row as done."""
++    return (row["ecg_id"], row["variant"], row["condition"], row.get("model"), row.get("reasoning_effort"),
++            row.get("seed"), row.get("max_tokens"))
++
++
+ def read_jsonl_tolerant(path: Path) -> list[dict]:
+     """Rows of a JSONL file an interrupted run may have left with a torn last line, which is dropped."""
+     rows = []
+@@ -90,10 +114,10 @@ def build_messages(row: dict, condition: str, shuffled_row: dict | None) -> list
+     if condition == "text_only":
+         return [{"role": "user", "content": question["text"]}]
+     if condition == "blank":
+-        part = _image_part(_blank_jpeg(Image.open(image["image"]).size))
++        part = _image_part(_blank_jpeg(Image.open(image_path(image["image"])).size))
+     else:
+         source = shuffled_row if condition == "shuffled" else row
+-        part = _image_part(Path(read_conversation(source)[0]["content"][0]["image"]).read_bytes())
++        part = _image_part(image_path(read_conversation(source)[0]["content"][0]["image"]).read_bytes())
+     return [{"role": "user", "content": [part, {"type": "text", "text": question["text"]}]}]
+ 
+ 
+@@ -167,8 +191,12 @@ def main() -> None:
+     ap.add_argument("--max-tokens", type=int, default=1536, help="covers any reasoning before the ~60-token read")
+     ap.add_argument("--limit", type=int, default=0)
+     ap.add_argument("--workers", type=int, default=8)
+-    ap.add_argument("--seed", type=int, default=0)
++    ap.add_argument("--seed", type=int, default=0, help="run seed: the shuffle and each request's sampling seed")
++    ap.add_argument("--image-root", type=Path, default=None,
++                    help="folder relative image paths resolve against (default: the --rows file's folder)")
+     args = ap.parse_args()
++    global IMAGE_ROOT
++    IMAGE_ROOT = args.image_root or args.rows.parent
+     logging.basicConfig(level=logging.INFO, format="%(message)s")
+     conditions = args.conditions.split(",")
+     if set(conditions) - set(CONDITIONS):
+@@ -179,8 +207,10 @@ def main() -> None:
+     shuffle = build_shuffle(rows, args.seed) if "shuffled" in conditions else {}
+     done = set()
+     if args.out.exists():
+-        done = {(r["ecg_id"], r["variant"], r["condition"]) for r in read_jsonl_tolerant(args.out)}
+-    todo = [(i, c) for c in conditions for i, r in enumerate(rows) if (r["ecg_id"], r["variant"], c) not in done]
++        done = {resume_key(r) for r in read_jsonl_tolerant(args.out)}
++    run_fields = (args.model, args.reasoning_effort, args.seed, args.max_tokens)
++    todo = [(i, c) for c in conditions for i, r in enumerate(rows)
++            if (r["ecg_id"], r["variant"], c, *run_fields) not in done]
+     logger.info(f"{len(todo)} rows to answer ({len(done)} already done)")
+ 
+     headers = {"Content-Type": "application/json"}
+@@ -192,11 +222,12 @@ def main() -> None:
+     shared_locks: dict[str, threading.Lock] = {}
+     args.out.parent.mkdir(parents=True, exist_ok=True)
+ 
+-    def ask(messages: list[dict]) -> dict:
++    def ask(messages: list[dict], seed: int) -> dict:
+         body = {
+             "model": args.model,
+             "messages": messages,
+             "temperature": 0,
++            "seed": seed,
+             "max_tokens": args.max_tokens,
+             "logprobs": True,
+             "top_logprobs": TOP_LOGPROBS,
+@@ -216,11 +247,11 @@ def main() -> None:
+             with write_lock:
+                 lock = shared_locks.setdefault(key, threading.Lock())
+             with lock:
+-                if key not in shared_answers:
+-                    shared_answers[key] = ask(messages)
++                if key not in shared_answers:  # one request per distinct prompt: its seed ignores the row
++                    shared_answers[key] = ask(messages, request_seed(0, condition, key[:16], args.seed))
+             reply = shared_answers[key]
+         else:
+-            reply = ask(messages)
++            reply = ask(messages, request_seed(row["ecg_id"], row["variant"], condition, args.seed))
+         choice = reply["choices"][0]
+         content = choice["message"].get("content") or ""
+         tokens = (choice.get("logprobs") or {}).get("content") or []
+@@ -230,6 +261,9 @@ def main() -> None:
+             "variant": row["variant"],
+             "condition": condition,
+             "model": args.model,
++            "reasoning_effort": args.reasoning_effort,
++            "seed": args.seed,
++            "max_tokens": args.max_tokens,
+             "content": content,
+             "reasoning": choice["message"].get("reasoning_content") or choice["message"].get("reasoning"),
+             "finish_reason": choice.get("finish_reason"),
+diff --git a/inek3/ecg/run_eval.py b/inek3/ecg/run_eval.py
+new file mode 100644
+index 0000000..bcd93c9
+--- /dev/null
++++ b/inek3/ecg/run_eval.py
+@@ -0,0 +1,65 @@
++"""The ONE eval command (competition/submission.yaml:112, finetune.eval_command): score one served model at one seed.
++
++    python -m inek3.ecg.run_eval --model glimmer-base --seed 0 --rows <rows.jsonl | hf:<org>/<dataset>@<revision>> \
++        --out results/eval [--server $VLLM_SERVER_URL]
++
++The jury runs it on the base model and on ours, 3 seeds each. It expects a vLLM server already up with the launch
++line written in SUBMISSION.md (template, both muse_glimmer parsers, the adapter by Hub id). Steps: predict.py writes
++``<out>/<model>-s<seed>.jsonl`` (one file per model and seed: evaluate.py keys predictions on (ecg_id, variant)
++alone, evaluate.py:60), then evaluate.py writes ``<out>/<model>-s<seed>.json``.
++
++``--rows hf:<repo>@<revision>`` downloads a published eval set: a rows JSONL whose image paths are RELATIVE to the
++repo root, plus the images, at a pinned revision. Nothing reads /mnt/halo.
++"""
++
++from __future__ import annotations
++
++import argparse
++import os
++import subprocess
++import sys
++from pathlib import Path
++
++
++def resolve_rows(spec: str, rows_file: str = "test.jsonl") -> Path:
++    """A local rows file, or ``hf:<org>/<name>@<revision>`` fetched with huggingface_hub at that revision."""
++    if not spec.startswith("hf:"):
++        return Path(spec)
++    repo, _, revision = spec[3:].partition("@")
++    if not revision:
++        raise SystemExit(f"--rows {spec}: pin a revision (hf:<org>/<name>@<commit>) so every seed scores the same set")
++    from huggingface_hub import snapshot_download
++
++    local = Path(snapshot_download(repo, repo_type="dataset", revision=revision))
++    return local / rows_file
++
++
++def main(argv: list[str] | None = None) -> None:
++    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
++    ap.add_argument("--model", required=True, help="served model name (base or the adapter's name)")
++    ap.add_argument("--seed", type=int, required=True)
++    ap.add_argument("--rows", required=True, help="rows JSONL, or hf:<org>/<dataset>@<revision>")
++    ap.add_argument("--rows-file", default="test.jsonl", help="rows file inside an hf: dataset")
++    ap.add_argument("--out", type=Path, required=True)
++    ap.add_argument("--server", default=os.environ.get("VLLM_SERVER_URL", "http://localhost:8000/v1"))
++    ap.add_argument("--conditions", default="image")
++    ap.add_argument("--variant", default="clean")
++    ap.add_argument("--reasoning-effort", default="low")
++    ap.add_argument("--max-tokens", type=int, default=1536)
++    ap.add_argument("--workers", type=int, default=32)
++    a = ap.parse_args(argv)
++    rows = resolve_rows(a.rows, a.rows_file)
++    a.out.mkdir(parents=True, exist_ok=True)
++    stem = a.out / f"{a.model}-s{a.seed}"
++    py = sys.executable
++    subprocess.run([py, "-m", "inek3.ecg.predict", "--rows", str(rows), "--image-root", str(rows.parent),
++                    "--out", f"{stem}.jsonl", "--base-url", a.server, "--model", a.model, "--seed", str(a.seed),
++                    "--conditions", a.conditions, "--variant", a.variant, "--reasoning-effort", a.reasoning_effort,
++                    "--max-tokens", str(a.max_tokens), "--workers", str(a.workers)], check=True)
++    subprocess.run([py, "-m", "inek3.ecg.evaluate", "--rows", str(rows), "--preds", f"{stem}.jsonl",
++                    "--conditions", a.conditions, "--variant", a.variant, "--out", f"{stem}.json"], check=True)
++    print(f"wrote {stem}.json")
++
++
++if __name__ == "__main__":
++    main()
+diff --git a/inek3/ecg/tests/test_predict_rerun.py b/inek3/ecg/tests/test_predict_rerun.py
+new file mode 100644
+index 0000000..789a677
+--- /dev/null
++++ b/inek3/ecg/tests/test_predict_rerun.py
+@@ -0,0 +1,118 @@
++"""Jury-rerun fixes in predict.py and run_eval.py, on CPU against a canned OpenAI-compatible server (no GPU, no network).
++
++- relative image paths resolve against --image-root (default: the rows file's folder), so no /mnt/halo is needed;
++- every request carries a per-(ECG, variant, condition, seed) sampling seed, the same for every model;
++- the resume key holds model, effort, seed and max_tokens: a second seed into the same file is answered, the same seed
++  is skipped;
++- run_eval writes one predictions file and one report per model and seed.
++"""
++
++from __future__ import annotations
++
++import json
++import sys
++import threading
++from http.server import BaseHTTPRequestHandler, HTTPServer
++from pathlib import Path
++
++import pytest
++from PIL import Image
++
++from inek3.ecg import predict, run_eval
++
++ANSWER = "SR: yes\nAFIB: no\nSTACH: no\nSBRAD: no\nNORM: yes\nMI: no\nSTTC: no\nCD: no\nHYP: no\n\\boxed{NORM}"
++
++
++class _Handler(BaseHTTPRequestHandler):
++    bodies: list[dict] = []
++
++    def do_POST(self):  # noqa: N802
++        body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
++        _Handler.bodies.append(body)
++        tokens = [{"token": t, "logprob": -0.1, "top_logprobs": [{"token": t, "logprob": -0.1}]}
++                  for t in ANSWER.replace("\n", "\n|").split("|")]
++        reply = {"choices": [{"message": {"content": ANSWER}, "finish_reason": "stop",
++                              "logprobs": {"content": tokens}}], "usage": {"completion_tokens": 30}}
++        data = json.dumps(reply).encode()
++        self.send_response(200)
++        self.send_header("Content-Type", "application/json")
++        self.send_header("Content-Length", str(len(data)))
++        self.end_headers()
++        self.wfile.write(data)
++
++    def log_message(self, *a):
++        pass
++
++
++@pytest.fixture()
++def server():
++    _Handler.bodies = []
++    httpd = HTTPServer(("127.0.0.1", 0), _Handler)
++    threading.Thread(target=httpd.serve_forever, daemon=True).start()
++    yield f"http://127.0.0.1:{httpd.server_address[1]}/v1"
++    httpd.shutdown()
++
++
++@pytest.fixture()
++def rows(tmp_path):
++    """Two ECG rows whose image paths are RELATIVE to the rows file's folder (the published eval layout)."""
++    (tmp_path / "images").mkdir()
++    out = []
++    for ecg_id in (11, 12):
++        Image.new("RGB", (64, 48), "white").save(tmp_path / "images" / f"{ecg_id}.jpg", "JPEG")
++        conv = [{"role": "user", "content": [{"type": "image", "image": f"images/{ecg_id}.jpg"},
++                                             {"type": "text", "text": "Read this ECG."}]},
++                {"role": "assistant", "content": ANSWER}]
++        out.append({"prompt": json.dumps(conv), "ecg_id": ecg_id, "patient_id": ecg_id, "fold": 10,
++                    "variant": "clean", "superclasses": ["NORM"], "rhythms": ["SR"], "heart_rate": 70.0})
++    path = tmp_path / "test.jsonl"
++    path.write_text("".join(json.dumps(r) + "\n" for r in out))
++    return path
++
++
++def _predict(monkeypatch, rows, out, url, seed, model="m"):
++    argv = ["predict", "--rows", str(rows), "--out", str(out), "--base-url", url, "--model", model,
++            "--seed", str(seed), "--workers", "2"]
++    monkeypatch.setattr(sys, "argv", argv)
++    predict.IMAGE_ROOT = None
++    predict.main()
++
++
++def test_request_seed_is_stable_and_model_free():
++    a = predict.request_seed(11, "clean", "image", 0)
++    assert a == predict.request_seed(11, "clean", "image", 0)
++    assert a != predict.request_seed(11, "clean", "image", 1)
++    assert 0 <= a < 2**31
++
++
++def test_relative_paths_seed_and_resume(monkeypatch, tmp_path, rows, server):
++    out = tmp_path / "preds.jsonl"
++    _predict(monkeypatch, rows, out, server, seed=0)
++    assert len(_Handler.bodies) == 2
++    assert all("seed" in b and b["temperature"] == 0 for b in _Handler.bodies)
++    seeds0 = sorted(b["seed"] for b in _Handler.bodies)
++    _predict(monkeypatch, rows, out, server, seed=0)  # same run: everything is done
++    assert len(_Handler.bodies) == 2
++    _predict(monkeypatch, rows, out, server, seed=1)  # another seed into the same file is answered
++    assert len(_Handler.bodies) == 4
++    assert sorted(b["seed"] for b in _Handler.bodies[2:]) != seeds0
++    written = [json.loads(line) for line in out.read_text().splitlines()]
++    assert {(r["seed"], r["model"], r["reasoning_effort"]) for r in written} == {(0, "m", "low"), (1, "m", "low")}
++
++
++def test_run_eval_one_file_per_model_and_seed(monkeypatch, tmp_path, rows, server):
++    calls = []
++    monkeypatch.setattr(run_eval.subprocess, "run", lambda argv, check: calls.append(argv))
++    run_eval.main(["--model", "ecg-lora", "--seed", "2", "--rows", str(rows), "--out", str(tmp_path / "o"),
++                   "--server", server])
++    pred, ev = calls
++    assert pred[pred.index("--out") + 1].endswith("ecg-lora-s2.jsonl")
++    assert pred[pred.index("--image-root") + 1] == str(rows.parent)
++    assert pred[pred.index("--seed") + 1] == "2"
++    assert ev[ev.index("--out") + 1].endswith("ecg-lora-s2.json")
++
++
++def test_hf_rows_need_a_pinned_revision():
++    with pytest.raises(SystemExit):
++        run_eval.resolve_rows("hf:org/ecg-eval")
++    assert run_eval.resolve_rows("local/test.jsonl") == Path("local/test.jsonl")

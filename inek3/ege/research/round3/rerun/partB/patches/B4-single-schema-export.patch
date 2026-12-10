@@ -1,0 +1,194 @@
+diff --git a/inek3/ecg/export_hf.py b/inek3/ecg/export_hf.py
+new file mode 100644
+index 0000000..ae36fa0
+--- /dev/null
++++ b/inek3/ecg/export_hf.py
+@@ -0,0 +1,112 @@
++"""One training dataset, one schema: ECG image rows and text replay rows in a single Arrow dataset that Halo loads as
++ONE `dataset:` entry, with the images embedded (no /mnt/halo path anywhere).
++
++    python -m inek3.ecg.export_hf --ecg /mnt/halo/ecg/v2/train.jsonl --replay replay/replay.jsonl --out ecg-v2-mix
++    # then publish:  datasets.load_from_disk("ecg-v2-mix").push_to_hub("<org>/<name>", private=True)
++
++Why one dataset: Halo's corpus concatenation keeps only the columns every entry carries with one feature type
++(halo/data/sources/corpus.py:140-156) and only warns when an image column is lost (corpus.py:207-216); `images_field`
++is not a declared template column (TEMPLATE_COLUMN_KNOBS = tools_field, reasoning_effort_field;
++halo/data/conversation.py:22), so nothing pins it. A text-only replay entry next to an ECG entry therefore trains
++every ECG row WITHOUT its image (repro: research/deep/r3/rerun/partB/repro_mixed_schema.py, case A). Halo's own test
++mixes image and text rows in one split with `images: Sequence(Image)` and `[]` on text rows
++(tests/cpu/models/test_muse_glimmer_image_rows.py:43-71, 268-285).
++
++Schema written (every row):
++    prompt            str   the conversation as JSON; an ECG row's image part becomes {"type": "image"} (a
++                            placeholder the images column fills in order, halo/data/pipeline/vlm_rows.py:63-77)
++    images            Sequence(Image)   [the ECG image bytes] on ECG rows, [] on text rows
++    reasoning_effort  str   the row's level (ECG rows: report.REASONING_EFFORT; replay rows: their own); never null
++    tools             str | null   JSON string of the OpenAI tools list on tool rows (replay.py writes it so), else null
++    source            str   "ecg" or the replay source, for audits
++    + the ECG metadata columns (ecg_id, patient_id, fold, variant, ...), null on replay rows.
++Recipe keys: conversation_field: prompt, images_field: images, reasoning_effort_field: reasoning_effort,
++tools_field: tools.
++"""
++
++from __future__ import annotations
++
++import argparse
++import json
++from pathlib import Path
++
++ECG_META = ("ecg_id", "patient_id", "fold", "variant", "superclasses", "rhythms", "heart_rate", "age", "sex", "device",
++            "noisy", "pacemaker")
++
++
++def _read_jsonl(path: Path) -> list[dict]:
++    return [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
++
++
++def ecg_row(row: dict, image_root: Path | None) -> dict:
++    """An ECG build row -> the shared schema: the image path moves out of the conversation into ``images``."""
++    conv = json.loads(row["prompt"]) if isinstance(row["prompt"], str) else row["prompt"]
++    images = []
++    for message in conv:
++        if isinstance(message.get("content"), list):
++            for part in message["content"]:
++                if part.get("type") == "image" and part.get("image"):
++                    p = Path(part["image"])
++                    p = p if p.is_absolute() or image_root is None else image_root / p
++                    images.append({"bytes": p.read_bytes(), "path": None})
++                    part.clear()
++                    part["type"] = "image"
++    if len(images) != 1:
++        raise ValueError(f"ECG row {row.get('ecg_id')}: expected one image, found {len(images)}")
++    out = {"prompt": json.dumps(conv, ensure_ascii=False), "images": images,
++           "reasoning_effort": row.get("reasoning_effort") or "low", "tools": None, "source": "ecg"}
++    out.update({k: row.get(k) for k in ECG_META})
++    return out
++
++
++def replay_row(row: dict) -> dict:
++    """A replay row (research/deep/r2-geneval/geneval/replay.py:359-361) -> the shared schema."""
++    tools = row.get("tools")
++    if tools is not None and not isinstance(tools, str):
++        tools = json.dumps(tools, ensure_ascii=False)  # one type across rows, or the column is refused (corpus.py:183-191)
++    level = row.get("reasoning_effort")
++    if not isinstance(level, str) or not level.strip():
++        raise ValueError(f"replay row {row.get('source_id')}: reasoning_effort must be a level string, got {level!r}")
++    out = {"prompt": row["prompt"] if isinstance(row["prompt"], str) else json.dumps(row["prompt"]),
++           "images": [], "reasoning_effort": level, "tools": tools, "source": str(row.get("source") or "replay")}
++    out.update({k: None for k in ECG_META})
++    return out
++
++
++def features():
++    from datasets import Features, Image, Sequence, Value
++
++    return Features({
++        "prompt": Value("string"), "images": Sequence(Image()), "reasoning_effort": Value("string"),
++        "tools": Value("string"), "source": Value("string"),
++        "ecg_id": Value("int64"), "patient_id": Value("int64"), "fold": Value("int64"), "variant": Value("string"),
++        "superclasses": Sequence(Value("string")), "rhythms": Sequence(Value("string")),
++        "heart_rate": Value("float64"), "age": Value("float64"), "sex": Value("int64"), "device": Value("string"),
++        "noisy": Value("bool"), "pacemaker": Value("bool"),
++    })
++
++
++def build(ecg_rows: list[dict], replay_rows: list[dict], image_root: Path | None = None, seed: int = 0):
++    """The mixed dataset, shuffled with ``seed`` so ECG and replay rows interleave."""
++    from datasets import Dataset
++
++    rows = [ecg_row(r, image_root) for r in ecg_rows] + [replay_row(r) for r in replay_rows]
++    return Dataset.from_list(rows, features=features()).shuffle(seed=seed).flatten_indices()
++
++
++def main(argv: list[str] | None = None) -> None:
++    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
++    ap.add_argument("--ecg", type=Path, required=True, help="train.jsonl written by build_dataset")
++    ap.add_argument("--replay", type=Path, action="append", default=[], help="replay.jsonl (repeatable)")
++    ap.add_argument("--image-root", type=Path, default=None, help="for relative image paths in --ecg rows")
++    ap.add_argument("--out", type=Path, required=True, help="save_to_disk folder (Halo loads it as a local path)")
++    ap.add_argument("--seed", type=int, default=0)
++    a = ap.parse_args(argv)
++    ds = build(_read_jsonl(a.ecg), [r for p in a.replay for r in _read_jsonl(p)], a.image_root, a.seed)
++    ds.save_to_disk(str(a.out))
++    n_img = sum(1 for r in ds.select_columns(["source"]) if r["source"] == "ecg")
++    print(f"wrote {a.out}: {len(ds)} rows ({n_img} ECG with one image, {len(ds) - n_img} text)")
++
++
++if __name__ == "__main__":
++    main()
+diff --git a/inek3/ecg/tests/test_export_hf.py b/inek3/ecg/tests/test_export_hf.py
+new file mode 100644
+index 0000000..e5b15a3
+--- /dev/null
++++ b/inek3/ecg/tests/test_export_hf.py
+@@ -0,0 +1,70 @@
++"""export_hf: ECG rows and replay rows in ONE dataset with one schema; images embedded, no file path left."""
++
++from __future__ import annotations
++
++import json
++
++from datasets import Image, Sequence, load_from_disk
++from PIL import Image as PILImage
++
++from inek3.ecg import export_hf
++
++TOOLS = [{"type": "function", "function": {"name": "f", "parameters": {"type": "object", "properties": {}}}}]
++
++
++def _ecg_rows(tmp_path):
++    rows = []
++    for ecg_id in (1, 2):
++        img = tmp_path / f"{ecg_id}.jpg"
++        PILImage.new("RGB", (32, 24), "white").save(img, "JPEG")
++        conv = [{"role": "user", "content": [{"type": "image", "image": str(img)}, {"type": "text", "text": "Read."}]},
++                {"role": "assistant", "content": "SR: yes"}]
++        rows.append({"prompt": json.dumps(conv), "reasoning_effort": "low", "ecg_id": ecg_id, "patient_id": 7,
++                     "fold": 1, "variant": "clean", "superclasses": ["NORM"], "rhythms": ["SR"], "heart_rate": 70.0,
++                     "age": 50.0, "sex": 0, "device": "x", "noisy": False, "pacemaker": False})
++    return rows
++
++
++REPLAY = [
++    {"prompt": json.dumps([{"role": "user", "content": "2+2?"},
++                           {"role": "assistant", "content": "4", "reasoning_content": "two and two"}]),
++     "reasoning_effort": "high", "tools": None, "source": "gsm8k", "source_id": "a"},
++    {"prompt": json.dumps([{"role": "user", "content": "call f"},
++                           {"role": "assistant", "tool_calls": [{"id": "c", "type": "function",
++                                                                 "function": {"name": "f", "arguments": {}}}]}]),
++     "reasoning_effort": "high", "tools": TOOLS, "source": "tool", "source_id": "b"},  # list: must become a string
++]
++
++
++def test_one_schema_images_embedded(tmp_path):
++    ds = export_hf.build(_ecg_rows(tmp_path), REPLAY)
++    assert isinstance(ds.features["images"], Sequence) and isinstance(ds.features["images"].feature, Image)
++    by_src = {r["source"]: r for r in ds}
++    assert len(ds) == 4
++    ecg = [r for r in ds if r["source"] == "ecg"]
++    assert all(len(r["images"]) == 1 for r in ecg)
++    assert all(len(r["images"]) == 0 for r in ds if r["source"] != "ecg")
++    for r in ecg:
++        parts = json.loads(r["prompt"])[0]["content"]
++        assert parts[0] == {"type": "image"}  # a placeholder the images column fills
++        assert str(tmp_path) not in r["prompt"]  # no machine path survives
++    assert isinstance(by_src["tool"]["tools"], str) and json.loads(by_src["tool"]["tools"]) == TOOLS
++    assert by_src["gsm8k"]["tools"] is None
++    assert {r["reasoning_effort"] for r in ds} == {"low", "high"}
++
++
++def test_cli_round_trip(tmp_path):
++    ecg_path = tmp_path / "train.jsonl"
++    ecg_path.write_text("".join(json.dumps(r) + "\n" for r in _ecg_rows(tmp_path)))
++    rp = tmp_path / "replay.jsonl"
++    rp.write_text("".join(json.dumps(r) + "\n" for r in REPLAY))
++    export_hf.main(["--ecg", str(ecg_path), "--replay", str(rp), "--out", str(tmp_path / "mix")])
++    ds = load_from_disk(str(tmp_path / "mix"))
++    assert len(ds) == 4 and sum(len(r["images"]) for r in ds) == 2
++
++
++def test_bad_effort_refused(tmp_path):
++    import pytest
++
++    with pytest.raises(ValueError):
++        export_hf.build([], [{**REPLAY[0], "reasoning_effort": None}])

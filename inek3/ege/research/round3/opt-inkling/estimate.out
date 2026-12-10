@@ -1,0 +1,56 @@
+per-pass traffic per rank: 387.6 GB; dequant now 0.915 s/step (3 passes)
+  at 4.0 TB/s: 0.291 s; with one down pass cached: 0.258 s
+  at 5.5 TB/s: 0.211 s; with one down pass cached: 0.188 s
+  at 7.0 TB/s: 0.166 s; with one down pass cached: 0.148 s
+
+c_ms/token budget_tok bw_new skip_down | other_fixed_s | geomean (points)
+ 0.15  16384  4.0 False |  0.57 | 1.299 (9)
+ 0.15  16384  4.0 True  |  0.57 | 1.320 (9)
+ 0.15  16384  5.5 False |  0.57 | 1.352 (9)
+ 0.15  16384  5.5 True  |  0.57 | 1.368 (9)
+ 0.15  16384  7.0 False |  0.57 | 1.384 (9)
+ 0.15  16384  7.0 True  |  0.57 | 1.398 (9)
+ 0.15  24576  4.0 False |  0.57 | 1.274 (9)
+ 0.15  24576  4.0 True  |  0.57 | 1.293 (9)
+ 0.15  24576  5.5 False |  0.57 | 1.322 (9)
+ 0.15  24576  5.5 True  |  0.57 | 1.337 (9)
+ 0.15  24576  7.0 False |  0.57 | 1.351 (9)
+ 0.15  24576  7.0 True  |  0.57 | 1.364 (9)
+ 0.15  40960  4.0 False |  0.57 | 1.215 (11)
+ 0.15  40960  4.0 True  |  0.57 | 1.229 (11)
+ 0.15  40960  5.5 False |  0.57 | 1.251 (11)
+ 0.15  40960  5.5 True  |  0.57 | 1.263 (11)
+ 0.15  40960  7.0 False |  0.57 | 1.274 (11)
+ 0.15  40960  7.0 True  |  0.57 | 1.283 (11)
+ 0.38  16384  4.0 False |  0.34 | 1.205 (9)
+ 0.38  16384  4.0 True  |  0.34 | 1.219 (9)
+ 0.38  16384  5.5 False |  0.34 | 1.240 (9)
+ 0.38  16384  5.5 True  |  0.34 | 1.251 (9)
+ 0.38  16384  7.0 False |  0.34 | 1.261 (9)
+ 0.38  16384  7.0 True  |  0.34 | 1.270 (9)
+ 0.38  24576  4.0 False |  0.34 | 1.191 (9)
+ 0.38  24576  4.0 True  |  0.34 | 1.204 (9)
+ 0.38  24576  5.5 False |  0.34 | 1.223 (9)
+ 0.38  24576  5.5 True  |  0.34 | 1.233 (9)
+ 0.38  24576  7.0 False |  0.34 | 1.243 (9)
+ 0.38  24576  7.0 True  |  0.34 | 1.251 (9)
+ 0.38  40960  4.0 False |  0.34 | 1.152 (11)
+ 0.38  40960  4.0 True  |  0.34 | 1.162 (11)
+ 0.38  40960  5.5 False |  0.34 | 1.177 (11)
+ 0.38  40960  5.5 True  |  0.34 | 1.185 (11)
+ 0.38  40960  7.0 False |  0.34 | 1.193 (11)
+ 0.38  40960  7.0 True  |  0.34 | 1.199 (11)
+
+Central case c=0.38 ms/token, budget 24576 tok/rank, 5.5 TB/s, down cached:
+    1024 x  1: base   1.64 s  head   0.91 s  speedup 1.797
+    1024 x 24: base  10.59 s  head   9.86 s  speedup 1.074
+    2048 x  1: base   2.03 s  head   1.30 s  speedup 1.559
+    2048 x 12: base  10.59 s  head   9.86 s  speedup 1.074
+    4096 x  1: base   2.81 s  head   2.08 s  speedup 1.350
+    4096 x  6: base  10.59 s  head   9.86 s  speedup 1.074
+    8192 x  1: base   4.36 s  head   3.64 s  speedup 1.200
+    8192 x  3: base  10.59 s  head   9.86 s  speedup 1.074
+   16384 x  1: base   8.35 s  head   7.62 s  speedup 1.095
+   32768 x  1: does not fit (dropped)
+   32768 x  0: does not fit (dropped)
+  geomean 1.233 over 9 points

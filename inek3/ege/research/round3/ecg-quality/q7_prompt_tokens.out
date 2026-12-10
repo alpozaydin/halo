@@ -1,0 +1,4 @@
+base [(('blank', 'clean', 4214), 500), (('image', 'clean', 4214), 500), (('image', 'photo', 4214), 500), (('shuffled', 'clean', 4214), 500), (('text_only', 'clean', 180), 500)]
+  completion tokens image: min/median/max 356 599.0 986
+tuned [(('blank', 'clean', 4214), 500), (('image', 'clean', 4214), 500), (('image', 'photo', 4214), 500), (('shuffled', 'clean', 4214), 500), (('text_only', 'clean', 180), 500)]
+  completion tokens image: min/median/max 59 59.0 61

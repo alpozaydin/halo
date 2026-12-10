@@ -1,0 +1,10 @@
+applied r4-recipe-route-probe.patch (ed0dedcfff03)
+applied r4-rare-patch.diff (cdb3b7fa4510)
+applied measurement-lines-on-rare.patch (53dec1e255a6)
+applied abstain-core-on-gls.patch (a0ebba03a64e)
+applied phone-render-on-gls-core.patch (3d263be80258)
+rejects:        0
+Ran 59 tests in 42.301s
+
+OK
+G t1_patch_cpu: 36 PASS, 0 FAIL

@@ -1,0 +1,65 @@
+# DRAFT (inek[3]). Stage 2: offline GRPO with images, LoRA, one B200. Not validated for Glimmer in Halo: the shipped
+# Glimmer offline GRPO recipe is a full fine-tune that ran on 4x B300 (muse-glimmer.md:82); LoRA offline GRPO on images
+# is documented generically (offline.md:34-46) but has no Glimmer row.
+# Start point: Halo has no documented key to initialise a new run from a saved adapter (resume needs the same run),
+# so merge the v1 SFT adapter into the base first (merge_peft_adapters.py) and train a fresh LoRA on the merged model.
+# Rows: {"prompt": [system, user(image part + question)], "completions": [[assistant], ...], "rewards": [...],
+#        "images": ["/mnt/data/grpo/img/<id>.png"]}, one row per prompt group (offline.md:14-23).
+# Refused on image runs and therefore absent here: reasoning_effort_field, tools_field, generate_eval_examples: true
+# (offline.md:44-45). FA4 + the chunked scorer need batch 1 (offline.md:42).
+
+model_name_or_path: /mnt/runs/v1-merged
+use_liger_kernel: false
+
+dataset:
+- /mnt/data/grpo/groups.jsonl
+test_size: 0.05
+images_field: images
+
+# --- Offline GRPO ---
+loss_type: dapo
+advantage_method: quantile_norm
+kl_beta: 0.0                            # >0 scores the reference live with adapters off (re-encodes the image, PR #410 open)
+initial_min_log_prob: -0.5
+use_chunked_grpo_logprobs: true
+
+use_peft: true
+lora_r: 32
+lora_alpha: 64
+lora_dropout: 0.0
+lora_target_modules: '.*language_model\.layers\.\d+\.(self_attn\.(original_attention\.)?(q_proj|k_proj|v_proj|o_proj)|mlp\.(gate_proj|up_proj|down_proj))'
+
+seed: 1234
+data_seed: 1234
+per_device_train_batch_size: 1
+per_device_eval_batch_size: 1
+gradient_accumulation_steps: 16
+num_train_epochs: 1.0
+gradient_checkpointing: true
+gradient_checkpointing_kwargs:
+  use_reentrant: false
+learning_rate: 1.0e-05                  # PEFT GRPO starts 3e-6 to 2e-5 in the shipped recipes (peft.md:131)
+lr_scheduler_type: cosine
+warmup_steps: 0.05
+
+max_prompt_length: 2304                 # counts the image tokens; a longer group is dropped, not cut (offline.md:39)
+max_completion_length: 512
+
+output_dir: /mnt/runs/grpo
+save_strategy: steps
+save_steps: 100
+eval_strategy: steps
+eval_steps: 50
+save_total_limit: 2
+save_only_model: true
+
+logging_steps: 1
+logging_first_step: true
+report_to: none
+generate_eval_examples: false
+dataloader_num_workers: 4
+remove_unused_columns: false
+dataloader_drop_last: true
+
+chat_template: jinja-templates/muse-glimmer/muse-glimmer-reasoning-effort.jinja
+force_chat_template: true

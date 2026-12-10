@@ -1,0 +1,8 @@
+train folds 1-8: 17084 records with a superclass; 12SL statements present 17084; HR_Ventr=17084 PR_Int=15702 QRS_Dur=17084 QT_IntCorr=17084 R_AxisFrontal=17083
+fold 9: 2146 records with a superclass; 12SL statements present 2146; HR_Ventr=2146 PR_Int=1973 QRS_Dur=2146 QT_IntCorr=2146 R_AxisFrontal=2146
+fold 10: 2158 records with a superclass; 12SL statements present 2158; HR_Ventr=2158 PR_Int=1991 QRS_Dur=2158 QT_IntCorr=2158 R_AxisFrontal=2158
+top 12SL statements (train): [('NSR', 10083), ('AB', 8989), ('NML', 4736), ('AU', 3649), ('LPAREN', 3282), ('RPAREN', 3282), ('SBRAD', 2699), ('SRTH', 2021), ('ABR', 1995), ('QRSV', 1965), ('IMI', 1849), ('CORNPROD', 1664), ('LAD3', 1557), ('COMMA', 1370), ('BORDE', 1364), ('SOKOLYON', 1333), ('RAVL', 1312), ('AFIB', 1085), ('FAV', 1010), ('LVH2', 980), ('SAR', 939), ('NST', 922), ('ST&', 888), ('PVC', 852), ('$SWITH', 845), ('PO', 829), ('NT', 751), ('STACH', 740), ('NSTT', 716), ('2ST', 644), ('LT', 643), ('OCC', 616), ('CRO', 615), ('RBBB', 564), ('PAC', 559), ('SMI', 558), ('AMI', 514), ('ASMI', 492), ('LNGQT', 492), ('LBBB', 456)]
+SR: PTB-XL pos 13392, 12SL ('NSR', 'SR') pos 10083, both 9610, PTB-XL only 3782, 12SL only 473
+AFIB: PTB-XL pos 1160, 12SL ('AFIB',) pos 1085, both 1026, PTB-XL only 134, 12SL only 59
+STACH: PTB-XL pos 653, 12SL ('STACH',) pos 740, both 626, PTB-XL only 27, 12SL only 114
+SBRAD: PTB-XL pos 508, 12SL ('SBRAD',) pos 2699, both 420, PTB-XL only 88, 12SL only 2279

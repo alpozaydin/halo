@@ -1,0 +1,3 @@
+12SL coverage fold9: 500 / 500
+12SL on fold-9 eval rows (n=500): rhythm macro-F1 0.708 | decision macro-AUROC 0.875 | SR sens 0.80 spec 0.76 (pos 395); SBRAD sens 0.82 spec 0.84 (pos 17); STACH sens 1.00 spec 0.99 (pos 18); AFIB sens 0.80 spec 0.99 (pos 30)
+12SL on fold-10 pool (n=1870): rhythm macro-F1 0.696 | decision macro-AUROC 0.868 | SR sens 0.83 spec 0.66 (pos 1500); SBRAD sens 0.83 spec 0.85 (pos 36); STACH sens 0.96 spec 0.99 (pos 48); AFIB sens 0.82 spec 1.00 (pos 112)

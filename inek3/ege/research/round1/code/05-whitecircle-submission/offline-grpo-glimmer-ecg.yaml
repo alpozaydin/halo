@@ -1,0 +1,51 @@
+# Offline GRPO, Muse Glimmer 30B ECG reader, stage 2 (DRAFT, not run; smoke-test first with --max_steps=10).
+# Derived from examples/grpo/offline/muse_glimmer/offline-grpo-muse-glimmer-30b-gsm8k.yaml (full FT, FSDP2) and
+# examples/sft/muse_glimmer/muse-glimmer-30b-ultrachat-lora.yaml (LoRA keys).
+# Starting point: the stage-1 SFT adapter MERGED into Glimmer (PEFT merge_and_unload), pushed to a private HF repo.
+# Reason: with PEFT the KL reference is "the model with adapters disabled" (agent-docs/.../grpo/offline.md,
+# Reference model), so a fresh LoRA on the merged SFT model anchors to the SFT policy, which generated the data.
+# UNVERIFIED: LoRA offline GRPO with image groups on Glimmer on 1 GPU. Halo ran the Glimmer offline recipe only as
+# a full fine-tune on 4x B300 (agent-docs/models/muse-glimmer.md, Status).
+
+model_name_or_path: TODO_ORG/glimmer-30b-ecg-sft-merged     # private until final, then public
+dataset:
+  - TODO/ecg_offline_grpo_scored.jsonl                       # published on HF so the top-5 retrain needs no WC calls
+test_size: 0.05
+
+advantage_method: quantile_norm       # default; ranks within the group
+loss_type: dapo
+kl_beta: 0.05                         # keeps the policy near the SFT model; see offline.md "What to watch"
+initial_min_log_prob: -0.5
+
+use_peft: true
+lora_r: 32
+lora_alpha: 64
+lora_target_modules: '.*language_model\.layers\.\d+\.(self_attn\.(original_attention\.)?(q_proj|k_proj|v_proj|o_proj)|mlp\.(gate_proj|up_proj|down_proj))'
+
+per_device_train_batch_size: 1        # image runs: batch 1 (offline.md, Images)
+per_device_eval_batch_size: 1
+gradient_accumulation_steps: 8
+num_train_epochs: 1.0
+learning_rate: 5.0e-06
+lr_scheduler_type: cosine
+warmup_steps: 10
+gradient_checkpointing: true
+gradient_checkpointing_kwargs:
+  use_reentrant: false
+
+max_prompt_length: 3072               # counts image tokens; a longer group is DROPPED, not cut. Measure first.
+max_completion_length: 384            # above the longest completion in the data, or it trains without EOS
+
+generate_eval_examples: false         # required for image runs (offline.md, Images)
+remove_unused_columns: false
+dataloader_drop_last: true
+seed: 42
+output_dir: checkpoints/offline-grpo-glimmer-ecg
+save_strategy: steps
+save_steps: 100
+save_only_model: true
+logging_steps: 1
+report_to: none
+
+chat_template: jinja-templates/muse-glimmer/muse-glimmer-reasoning-effort.jinja
+force_chat_template: true

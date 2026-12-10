@@ -1,0 +1,93 @@
+PTB-XL HYP codes: ['LAO/LAE', 'LVH', 'RAO/RAE', 'RVH', 'SEHYP']
+
+== fold-9 val 500 (n=500, with 12SL: 500)
+  AFIB  PTB-XL pos    30; 12SL agrees 24 (80.0%); 12SL says AFIB on PTB-XL negatives 3 (0.6%)
+  STACH PTB-XL pos    18; 12SL agrees 18 (100.0%); 12SL says STACH on PTB-XL negatives 5 (1.0%) | PTB-XL STACH with 12SL HR<=100: 0
+  SBRAD PTB-XL pos    17; 12SL agrees 16 (94.1%); 12SL says SBRAD on PTB-XL negatives 81 (16.8%) | PTB-XL SBRAD with 12SL HR>=60: 1
+  HYP   PTB-XL pos    64; 12SL agrees 28 (43.8%); 12SL says HYP on PTB-XL negatives 19 (4.4%) | incl. voltage-only criteria: agrees 49 (76.6%), on negatives 56 (12.8%)
+  HYP positives by PTB-XL code: {'LVH': 53, 'LAO/LAE': 10, 'RVH': 3, 'RAO/RAE': 2}
+  HYP (code, likelihood): [(('LAO/LAE', 50.0), 1), (('LAO/LAE', 100.0), 9), (('LVH', 15.0), 4), (('LVH', 35.0), 6), (('LVH', 50.0), 16), (('LVH', 80.0), 2), (('LVH', 100.0), 25), (('RAO/RAE', 100.0), 2), (('RVH', 15.0), 1), (('RVH', 50.0), 2)]
+  HYP records by max HYP-code likelihood: [(15.0, 5), (35.0, 6), (50.0, 18), (80.0, 2), (100.0, 33)]
+  AFIB likelihood values: [(0.0, 29), (100.0, 1)]
+  STACH likelihood values: [(0.0, 18)]
+  SBRAD likelihood values: [(0.0, 17)]
+
+== fold 9 eligible (n=2146, with 12SL: 2146)
+  AFIB  PTB-XL pos   147; 12SL agrees 121 (82.3%); 12SL says AFIB on PTB-XL negatives 10 (0.5%)
+  STACH PTB-XL pos    83; 12SL agrees 79 (95.2%); 12SL says STACH on PTB-XL negatives 31 (1.5%) | PTB-XL STACH with 12SL HR<=100: 3
+  SBRAD PTB-XL pos    64; 12SL agrees 60 (93.8%); 12SL says SBRAD on PTB-XL negatives 275 (13.2%) | PTB-XL SBRAD with 12SL HR>=60: 3
+  HYP   PTB-XL pos   268; 12SL agrees 100 (37.3%); 12SL says HYP on PTB-XL negatives 78 (4.2%) | incl. voltage-only criteria: agrees 184 (68.7%), on negatives 250 (13.3%)
+  HYP positives by PTB-XL code: {'LVH': 210, 'LAO/LAE': 43, 'RVH': 12, 'RAO/RAE': 10, 'SEHYP': 3}
+  HYP (code, likelihood): [(('LAO/LAE', 35.0), 3), (('LAO/LAE', 50.0), 9), (('LAO/LAE', 100.0), 31), (('LVH', 15.0), 30), (('LVH', 35.0), 17), (('LVH', 50.0), 58), (('LVH', 80.0), 8), (('LVH', 100.0), 97), (('RAO/RAE', 50.0), 1), (('RAO/RAE', 100.0), 9), (('RVH', 15.0), 2), (('RVH', 35.0), 1), (('RVH', 50.0), 7), (('RVH', 100.0), 2), (('SEHYP', 50.0), 2), (('SEHYP', 100.0), 1)]
+  HYP records by max HYP-code likelihood: [(15.0, 32), (35.0, 20), (50.0, 74), (80.0, 8), (100.0, 134)]
+  AFIB likelihood values: [(0.0, 146), (100.0, 1)]
+  STACH likelihood values: [(0.0, 83)]
+  SBRAD likelihood values: [(0.0, 64)]
+
+== fold 10 eligible (n=2158, with 12SL: 2158)
+  AFIB  PTB-XL pos   144; 12SL agrees 117 (81.2%); 12SL says AFIB on PTB-XL negatives 8 (0.4%)
+  STACH PTB-XL pos    82; 12SL agrees 76 (92.7%); 12SL says STACH on PTB-XL negatives 19 (0.9%) | PTB-XL STACH with 12SL HR<=100: 3
+  SBRAD PTB-XL pos    63; 12SL agrees 61 (96.8%); 12SL says SBRAD on PTB-XL negatives 296 (14.1%) | PTB-XL SBRAD with 12SL HR>=60: 2
+  HYP   PTB-XL pos   262; 12SL agrees 97 (37.0%); 12SL says HYP on PTB-XL negatives 76 (4.0%) | incl. voltage-only criteria: agrees 182 (69.5%), on negatives 258 (13.6%)
+  HYP positives by PTB-XL code: {'LVH': 214, 'LAO/LAE': 42, 'RVH': 12, 'RAO/RAE': 10, 'SEHYP': 2}
+  HYP (code, likelihood): [(('LAO/LAE', 35.0), 1), (('LAO/LAE', 50.0), 14), (('LAO/LAE', 100.0), 27), (('LVH', 15.0), 13), (('LVH', 35.0), 24), (('LVH', 50.0), 65), (('LVH', 80.0), 11), (('LVH', 100.0), 101), (('RAO/RAE', 35.0), 1), (('RAO/RAE', 50.0), 1), (('RAO/RAE', 100.0), 8), (('RVH', 35.0), 1), (('RVH', 50.0), 7), (('RVH', 80.0), 1), (('RVH', 100.0), 3), (('SEHYP', 50.0), 1), (('SEHYP', 100.0), 1)]
+  HYP records by max HYP-code likelihood: [(15.0, 13), (35.0, 27), (50.0, 78), (80.0, 12), (100.0, 132)]
+  AFIB likelihood values: [(0.0, 143), (100.0, 1)]
+  STACH likelihood values: [(0.0, 82)]
+  SBRAD likelihood values: [(0.0, 63)]
+
+== folds 1-8 eligible (n=17084, with 12SL: 17084)
+  AFIB  PTB-XL pos  1160; 12SL agrees 1026 (88.4%); 12SL says AFIB on PTB-XL negatives 59 (0.4%)
+  STACH PTB-XL pos   653; 12SL agrees 626 (95.9%); 12SL says STACH on PTB-XL negatives 114 (0.7%) | PTB-XL STACH with 12SL HR<=100: 10
+  SBRAD PTB-XL pos   508; 12SL agrees 485 (95.5%); 12SL says SBRAD on PTB-XL negatives 2289 (13.8%) | PTB-XL SBRAD with 12SL HR>=60: 12
+  HYP   PTB-XL pos  2119; 12SL agrees 810 (38.2%); 12SL says HYP on PTB-XL negatives 586 (3.9%) | incl. voltage-only criteria: agrees 1503 (70.9%), on negatives 2099 (14.0%)
+  HYP positives by PTB-XL code: {'LVH': 1708, 'LAO/LAE': 341, 'RVH': 102, 'RAO/RAE': 79, 'SEHYP': 24}
+  HYP (code, likelihood): [(('LAO/LAE', 15.0), 1), (('LAO/LAE', 35.0), 6), (('LAO/LAE', 50.0), 71), (('LAO/LAE', 80.0), 8), (('LAO/LAE', 100.0), 255), (('LVH', 15.0), 150), (('LVH', 35.0), 147), (('LVH', 50.0), 456), (('LVH', 80.0), 68), (('LVH', 100.0), 887), (('RAO/RAE', 50.0), 13), (('RAO/RAE', 80.0), 1), (('RAO/RAE', 100.0), 65), (('RVH', 15.0), 7), (('RVH', 35.0), 3), (('RVH', 50.0), 42), (('RVH', 100.0), 50), (('SEHYP', 50.0), 8), (('SEHYP', 80.0), 1), (('SEHYP', 100.0), 15)]
+  HYP records by max HYP-code likelihood: [(15.0, 153), (35.0, 146), (50.0, 545), (80.0, 73), (100.0, 1202)]
+  AFIB likelihood values: [(0.0, 1157), (100.0, 3)]
+  STACH likelihood values: [(0.0, 650), (100.0, 1), (50.0, 2)]
+  SBRAD likelihood values: [(0.0, 508)]
+
+== R clean: sensitivity on PTB-XL positives split by 12SL agreement (own lines; STACH/SBRAD also from own HR)
+  AFIB  12SL agrees     n= 24 line yes 5
+  AFIB  12SL disagrees  n=  6 line yes 2
+  STACH 12SL agrees     n= 18 line yes 8; HR>100 14
+  STACH 12SL disagrees  n=  0 line yes 0; HR>100 0
+  SBRAD 12SL agrees     n= 16 line yes 0; HR<60 12
+  SBRAD 12SL disagrees  n=  1 line yes 0; HR<60 0
+  HYP   12SL agrees     n= 28 line yes 6; median P(yes) 0.202
+  HYP   12SL disagrees  n= 36 line yes 3; median P(yes) 0.080
+  HYP negatives where 12SL says HYP: n=19, R yes 1, median P 0.245; other negatives median P 0.001
+
+== R photo: sensitivity on PTB-XL positives split by 12SL agreement (own lines; STACH/SBRAD also from own HR)
+  AFIB  12SL agrees     n= 24 line yes 3
+  AFIB  12SL disagrees  n=  6 line yes 2
+  STACH 12SL agrees     n= 18 line yes 7; HR>100 15
+  STACH 12SL disagrees  n=  0 line yes 0; HR>100 0
+  SBRAD 12SL agrees     n= 16 line yes 0; HR<60 13
+  SBRAD 12SL disagrees  n=  1 line yes 0; HR<60 0
+  HYP   12SL agrees     n= 28 line yes 6; median P(yes) 0.223
+  HYP   12SL disagrees  n= 36 line yes 3; median P(yes) 0.002
+  HYP negatives where 12SL says HYP: n=19, R yes 1, median P 0.202; other negatives median P 0.001
+
+== pilot clean: sensitivity on PTB-XL positives split by 12SL agreement (own lines; STACH/SBRAD also from own HR)
+  AFIB  12SL agrees     n= 24 line yes 6
+  AFIB  12SL disagrees  n=  6 line yes 1
+  STACH 12SL agrees     n= 18 line yes 2; HR>100 7
+  STACH 12SL disagrees  n=  0 line yes 0; HR>100 0
+  SBRAD 12SL agrees     n= 16 line yes 0; HR<60 12
+  SBRAD 12SL disagrees  n=  1 line yes 0; HR<60 0
+  HYP   12SL agrees     n= 28 line yes 0; median P(yes) 0.133
+  HYP   12SL disagrees  n= 36 line yes 0; median P(yes) 0.101
+  HYP negatives where 12SL says HYP: n=19, R yes 0, median P 0.223; other negatives median P 0.002
+
+== pilot photo: sensitivity on PTB-XL positives split by 12SL agreement (own lines; STACH/SBRAD also from own HR)
+  AFIB  12SL agrees     n= 24 line yes 4
+  AFIB  12SL disagrees  n=  6 line yes 1
+  STACH 12SL agrees     n= 18 line yes 4; HR>100 9
+  STACH 12SL disagrees  n=  0 line yes 0; HR>100 0
+  SBRAD 12SL agrees     n= 16 line yes 0; HR<60 11
+  SBRAD 12SL disagrees  n=  1 line yes 0; HR<60 0
+  HYP   12SL agrees     n= 28 line yes 0; median P(yes) 0.182
+  HYP   12SL disagrees  n= 36 line yes 0; median P(yes) 0.039
+  HYP negatives where 12SL says HYP: n=19, R yes 0, median P 0.202; other negatives median P 0.002

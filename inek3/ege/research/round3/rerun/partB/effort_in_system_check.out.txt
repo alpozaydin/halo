@@ -1,0 +1,3 @@
+low: kwarg vs system-message identical = True; no-kwarg default renders high
+high: kwarg vs system-message identical = True; no-kwarg default renders high
+'<|begin_of_text|><|start|>system<|message|>You are a helpful AI assistant.\nKnowledge cutoff: 2026-01-04.\n\nReasoning strength: high.\n\n# Valid recipients: "self", "user".<|eot|><|start|>user<|message|>Read this ECG.<|eot|>'
