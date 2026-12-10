@@ -112,19 +112,34 @@ def main() -> int:
                 stack[f"has_{mod}"] = False
         report["stack"] = stack
 
-        # 2. Fail-closed Bubblewrap check (NO fallback to local!)
-        os.makedirs("/run/fullproc", exist_ok=True)
-        subprocess.run(["mount", "-t", "proc", "proc", "/run/fullproc"], capture_output=True, text=True)
-        from halo.environments.sandbox.bubblewrap import BubblewrapSandbox
+        # 2. Fail-closed confined sandbox check (Modal gVisor default; NO fallback to local!)
+        sandbox_backend = os.environ.get("SANDBOX_BACKEND", "modal")
+        assert sandbox_backend in ("modal", "bubblewrap"), f"Refusing unconfined sandbox: {sandbox_backend!r}"
+        if sandbox_backend == "modal":
+            import modal
+            from halo.environments.sandbox.modal_sandbox import ModalSandbox
 
-        sbx = BubblewrapSandbox(memory_limit_mb=1024, allow_network=False)
+            sbx = ModalSandbox(
+                app_name="cardiolab-forensics-sandbox",
+                image=modal.Image.debian_slim(python_version="3.12").pip_install("numpy==2.2.6", "scipy==1.15.2"),
+                cpu=4.0,
+                memory_mb=8192,
+                memory_limit_mb=1536,
+                compile_memory_limit_mb=1536,
+            )
+        else:
+            os.makedirs("/run/fullproc", exist_ok=True)
+            subprocess.run(["mount", "-t", "proc", "proc", "/run/fullproc"], capture_output=True, text=True)
+            from halo.environments.sandbox.bubblewrap import BubblewrapSandbox
+
+            sbx = BubblewrapSandbox(memory_limit_mb=1024, allow_network=False)
         try:
             with sbx.open_session() as sess:
-                r = sess.run("import numpy, scipy; print('bwrap_ok=1')", timeout=10.0)
-                assert r.returncode == 0 and "bwrap_ok=1" in r.stdout
+                r = sess.run("import numpy, scipy; print('sandbox_ok=1')", timeout=15.0)
+                assert r.returncode == 0 and "sandbox_ok=1" in r.stdout
         finally:
             sbx.close()
-        report["checks"]["bubblewrap_fail_closed"] = {"passed": True}
+        report["checks"]["confined_sandbox_fail_closed"] = {"passed": True, "backend": sandbox_backend}
 
         # 3. Wait for remote vLLM server in HF network group
         wait_s = _wait_vllm(vllm_url)
@@ -193,17 +208,15 @@ def main() -> int:
             "--num_generations",
             "4",
             "--gradient_accumulation_steps",
-            "4",
+            "8",
             "--save_steps",
             "2",
             "--output_dir",
             str(ckpt_dir),
             "--report_to",
             "none",
-            "--environment_kwargs",
-            json.dumps({"sandbox_backend": "bubblewrap", "code_timeout": 15.0, "carry_reasoning": True, "reasoning_effort": "low"}),
         ]
-        proc = subprocess.run(cmd, env=env_vars, capture_output=True, text=True, timeout=900)
+        proc = subprocess.run(cmd, cwd=str(src_root), env=env_vars, capture_output=True, text=True, timeout=900)
         train_elapsed = round(time.perf_counter() - t_train0, 2)
         combined_log = proc.stdout + "\n" + proc.stderr
         train_log_path.write_text(combined_log, encoding="utf-8")

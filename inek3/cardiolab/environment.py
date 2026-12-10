@@ -131,6 +131,7 @@ def _stage_npz_in_session(
         reported_fs=reported_fs,
         calibration_strip=cal_strip,
     )
+    session.write_file("_ecg_ready.txt", "1\n")
     session.write_file("_ecg_staging.b64", b64)
     res = session.run(
         "import base64, os\n"
@@ -209,7 +210,21 @@ class CardioLabForensicsEnvironment(AsyncNativeToolUseEnvironment):
     ):
         require_finite(type(self).__name__, gt=0, code_timeout=code_timeout)
         self.code_timeout = float(code_timeout)
-        self.sandbox = sandbox or build_sandbox(backend=sandbox_backend, url=sandbox_url, **(sandbox_options or {}))
+        opts = dict(sandbox_options or {})
+        if sandbox is None and sandbox_backend == "modal":
+            opts.setdefault("app_name", "cardiolab-forensics-sandbox")
+            opts.setdefault("cpu", 4.0)
+            opts.setdefault("memory_mb", 8192)
+            opts.setdefault("memory_limit_mb", 1536)
+            opts.setdefault("compile_memory_limit_mb", 1536)
+            if "image" not in opts:
+                import modal  # noqa: PLC0415
+
+                opts["image"] = (
+                    modal.Image.debian_slim(python_version="3.12")
+                    .pip_install("numpy==2.2.6", "scipy==1.15.2")
+                )
+        self.sandbox = sandbox or build_sandbox(backend=sandbox_backend, url=sandbox_url, **opts)
         self._owns_sandbox = sandbox is None
         warn_if_unisolated(self.sandbox, type(self).__name__)
         self._states: dict[int, _EpisodeRuntimeState] = {}

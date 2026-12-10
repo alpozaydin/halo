@@ -38,9 +38,14 @@ lora_task_type: CAUSAL_LM
 environment_type: cardiolab_forensics
 max_turns: 5
 environment_kwargs:
-  # Default to isolated bubblewrap on Linux training containers (zero Modal pool billing!).
-  # Override to `modal` ONLY if personal Modal billing is explicitly authorized.
-  sandbox_backend: bubblewrap
+  # Confined gVisor ModalSandbox (personal Modal account ONLY — $0 team Modal pool!; network blocked)
+  sandbox_backend: modal
+  sandbox_options:
+    app_name: cardiolab-forensics-sandbox
+    cpu: 4.0
+    memory_mb: 8192
+    memory_limit_mb: 1536
+    compile_memory_limit_mb: 1536
   code_timeout: 15.0
   carry_reasoning: true
   reasoning_effort: medium

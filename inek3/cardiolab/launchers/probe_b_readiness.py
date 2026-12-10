@@ -470,7 +470,7 @@ def main() -> None:
     p.add_argument("--temperature", type=float, default=1.0)
     p.add_argument("--max-tokens", type=int, default=4096)
     p.add_argument("--reasoning-effort", default="medium")
-    p.add_argument("--sandbox-backend", default="bubblewrap")
+    p.add_argument("--sandbox-backend", default="modal")
     p.add_argument("--request-timeout", type=float, default=180.0)
     p.add_argument("--hourly-gpu-rate-usd", type=float, default=5.0)
     p.add_argument("--no-tools", action="store_true", help="Run Base-no-tools ablation control")
