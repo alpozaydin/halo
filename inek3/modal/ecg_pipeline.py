@@ -318,6 +318,22 @@ def push_adapter(adapter_dir: str, repo: str, public: bool = False) -> None:
     subprocess.run(cmd, cwd="/repo", check=True, env={**os.environ, "HF_HOME": "/tmp/hf-home"})
 
 
+@app.function(
+    image=train_image, volumes={str(MOUNT): volume}, cpu=8, memory=16384, timeout=3 * 3600, secrets=_HF_SECRETS
+)
+def push_folder(folder: str, repo: str, public: bool = False) -> None:
+    """Upload a rows folder of the Volume to the dataset repo ``repo`` as it is (``inek3.ecg.push_folder``): for the
+    eval data, ``--folder /mnt/halo/ecg/final`` keeps ``test.jsonl``, ``test-controls.jsonl`` and ``images/`` at the
+    repo's root, where ``run_eval --rows hf:<repo>@<rev>:test.jsonl`` reads them. Nothing is written into the
+    folder. Private unless ``public``. HF_TOKEN comes from the launching shell."""
+    cmd = [
+        "python", "-m", "inek3.ecg.push_folder", "--folder", folder, "--repo", repo,
+        *(["--public"] if public else []),
+    ]
+    logger.info(f"[push_folder] {shlex.join(cmd)}")
+    subprocess.run(cmd, cwd="/repo", check=True, env={**os.environ, "HF_HOME": "/tmp/hf-home"})
+
+
 def _wait_for_server(server: subprocess.Popen) -> None:
     deadline = time.monotonic() + SERVER_START_TIMEOUT_S
     while time.monotonic() < deadline:
