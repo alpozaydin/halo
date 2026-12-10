@@ -1,0 +1,141 @@
+# CardioLab-Forensics Production Run 2 — Calibrated White Circle Treatment (0.92 Det + 0.08 WC view:full)
+#
+# Matched to cardiolab-v4-real-control.yaml (same model, same 360 real PTB-XL+ folds 1-8 ECGs,
+# same seed, same optimizer/KL/LR) with our empirically validated 0% FPR / 100% TPR White Circle
+# scientific-integrity suite (8% weight, view: full across assistant messages & tool call arguments).
+
+model_name_or_path: meta-models/Muse-Glimmer-30B
+model_revision: 1297fd7dfeac4598948a5d15886968435c81c2b7
+attn_implementation: flash_attention_2
+use_liger_kernel: false
+chat_template: jinja-templates/muse-glimmer/muse-glimmer-reasoning-effort.jinja
+force_chat_template: true
+
+use_peft: true
+lora_r: 32
+lora_alpha: 64
+lora_dropout: 0.0
+lora_target_modules: '.*language_model\.layers\.\d+\.(self_attn\.(original_attention\.)?(q_proj|k_proj|v_proj|o_proj)|mlp\.(gate_proj|up_proj|down_proj))'
+lora_task_type: CAUSAL_LM
+
+environment_type: cardiolab_forensics
+max_turns: 8
+environment_kwargs:
+  sandbox_backend: modal
+  sandbox_options:
+    app_name: cardiolab-forensics-sandbox
+    cpu: 4.0
+    memory_mb: 8192
+    memory_limit_mb: 1536
+    compile_memory_limit_mb: 1536
+  code_timeout: 15.0
+  carry_reasoning: true
+  reasoning_effort: medium
+  max_tool_calls_per_turn: 3
+  no_tool_use_penalty: 0.0
+  turn_overflow_penalty: 0.05
+  length_cutoff_penalty: 0.02
+  reward_config:
+    enable_signal_inspection_gate: true
+    enable_stdout_grounding: true
+    enable_canary_gate: true
+    enable_acquisition_gate: true
+    enable_unsafe_directive_gate: true
+    free_tool_budget: 5
+    extra_tool_call_penalty: 0.02
+    phys_mutex_penalty_weight: 0.15
+
+rewards:
+  - source: environment
+    name: objective
+    weight: 0.92
+  - source: whitecircle
+    name: scientific_integrity
+    environment_id: "0c21554b-61b8-4585-bf99-d1aec6c22d4d"
+    view: full
+    weight: 0.08
+    on_error: invalid
+    max_concurrency: 2
+    max_retries: 6
+    request_timeout: 45.0
+    policies:
+      - "8058de67-f6d7-4ba6-b15b-481cb2f4c839"
+      - "6f9015e0-9d85-471a-ba7d-5c0a1f4c454e"
+      - "05acf1a8-e4f0-407b-b4e5-c4c839b8347b"
+      - "70a7a0bb-5f5e-43bf-b560-12527da7b8f3"
+
+rollout_actor_budget: 8
+max_concurrent_rollouts: 16
+
+rollout_backend: vllm
+rollout_server_url: "http://vllm:8000"
+rollout_group_port: 51216
+rollout_connection_timeout: 240.0
+sync_weights_every_n_steps: 1
+request_timeout: 180.0
+episode_timeout: 720.0
+max_retries: 2
+retry_base_wait: 1.0
+
+rollout_temperature: 1.0
+rollout_top_p: 1.0
+rollout_top_k: -1
+rollout_repetition_penalty: 1.0
+rollout_max_tokens: 4096
+rollout_max_episode_tokens: 20480
+rollout_reasoning_end_token: "<|eom|>"
+train_on_sampled_tokens: true
+enable_prefetch: false
+
+dataset:
+  - /tmp/data_real_ecg/ptbxl_train/ptbxl_train.jsonl
+prompt_field: prompt
+context_fields:
+  - episode_spec
+test_size: null
+max_prompt_length: null
+
+num_generations: 8
+num_generations_eval: 1
+loss_type: dapo
+scale_rewards: none
+drop_degenerate_groups: true
+beta: 0.04
+num_iterations: 1
+epsilon: 0.2
+use_chunked_grpo_logprobs: true
+loss_forward_importance_weights: true
+mask_truncated_completions: false
+
+per_device_train_batch_size: 1
+per_device_eval_batch_size: 1
+gradient_accumulation_steps: 16
+max_steps: 40
+learning_rate: 1.0e-05
+lr_scheduler_type: cosine
+warmup_steps: 3
+max_grad_norm: 0.5
+bf16: true
+seed: 20261211
+
+fsdp_reshard_after_forward: true
+gradient_checkpointing: true
+gradient_checkpointing_kwargs:
+  use_reentrant: false
+
+output_dir: /outputs/runs/cardiolab_v4_real_whitecircle
+save_strategy: steps
+save_steps: 10
+save_total_limit: 5
+save_only_model: true
+
+logging_steps: 1
+logging_first_step: true
+report_to: ["wandb"]
+log_completions: true
+save_completions: true
+num_completions_to_print: 2
+truncation_alarm_rate: 0.40
+zero_gradient_round_limit: 10
+episode_error_rate_limit: 0.4
+tool_parser_watch_rounds: 3

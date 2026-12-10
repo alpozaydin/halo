@@ -159,7 +159,7 @@ def test_minimal_yaml_passes_real_halo_config_validators() -> None:
     env_fields = {k: raw[k] for k in EnvironmentConfig.__dataclass_fields__ if k in raw}
     env_cfg = EnvironmentConfig(**env_fields)
     assert env_cfg.environment_type == "cardiolab_forensics"
-    assert env_cfg.max_turns == 5
+    assert env_cfg.max_turns == 8
 
     # Validate AsyncRolloutConfig against Halo 1.3.0's real dataclass validator!
     rollout_fields = {k: raw[k] for k in AsyncRolloutConfig.__dataclass_fields__ if k in raw}

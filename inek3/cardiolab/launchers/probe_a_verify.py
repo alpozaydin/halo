@@ -204,7 +204,7 @@ def main() -> int:
             str(src_root / "inek3/cardiolab/launchers/train_cardiolab_v4.py"),
             str(config_path),
             f"--rollout_server_url={vllm_url}",
-            "--rollout_actor_budget=2",
+            "--rollout_actor_budget=4",
             "--max_concurrent_rollouts=8",
             "--max_steps=2",
             "--warmup_steps=0",
@@ -220,7 +220,7 @@ def main() -> int:
         train_log_path.write_text(combined_log, encoding="utf-8")
 
         def _extract_metric(name: str) -> list[float]:
-            pat = rf"['\"]{re.escape(name)}['\"]:\s*([-+]?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?)"
+            pat = rf"['\"]{re.escape(name)}['\"]:\s*['\"]?([-+]?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?)['\"]?"
             return [float(x) for x in re.findall(pat, combined_log)]
 
         losses = _extract_metric("loss")
@@ -231,8 +231,12 @@ def main() -> int:
         logratios = _extract_metric("sampling/logratio_mean")
         logratio_max = _extract_metric("sampling/logratio_abs_max") or _extract_metric("sampling/logratio_max")
         untrainable_rowless = _extract_metric("sampling/untrainable_turns_rowless_frac")
-        mean_turns = _extract_metric("rollout/mean_turns") or _extract_metric("env/mean_turns")
-        mean_tool_calls = _extract_metric("rollout/mean_tool_calls") or _extract_metric("env/mean_tool_calls")
+        mean_turns = _extract_metric("episode/turns") or _extract_metric("rollout/mean_turns")
+        mean_tool_calls = _extract_metric("episode/tool_calls") or _extract_metric("rollout/mean_tool_calls")
+        natural_term = _extract_metric("episode/natural_termination_rate")
+        degen_frac = _extract_metric("sampling/degenerate_group_frac")
+        within_std = _extract_metric("reward/within_group_std")
+        parity_nats = re.findall(r"engine's log-probs sit\s+([-+]?\d+(?:\.\d+)?)\s+nats", combined_log)
 
         # Inspect saved completions artifacts (if present) for multi-turn ECG evidence & token-masking check
         comp_files = sorted(glob.glob(str(ckpt_dir / "**/*completion*"), recursive=True))
@@ -276,6 +280,10 @@ def main() -> int:
             "untrainable_turns_rowless_frac": untrainable_rowless,
             "mean_turns": mean_turns,
             "mean_tool_calls": mean_tool_calls,
+            "natural_termination_rate": natural_term,
+            "degenerate_group_frac": degen_frac,
+            "within_group_std": within_std,
+            "weight_sync_parity_nats": [float(x) for x in parity_nats],
             "saved_completions_summary": saved_ep_stats,
             "nvidia_smi_after_train": _check_nvidia_smi(),
         }

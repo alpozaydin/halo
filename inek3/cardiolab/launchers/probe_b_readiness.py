@@ -468,7 +468,7 @@ def main() -> None:
     p.add_argument("--per-family", type=int, default=4, help="Tasks per family (4 x 9 = 36 stratified dev tasks)")
     p.add_argument("--k", type=int, default=8, help="Rollouts per task for pass@1 / pass@8 & group variance")
     p.add_argument("--concurrency", type=int, default=16)
-    p.add_argument("--max-turns", type=int, default=5)
+    p.add_argument("--max-turns", type=int, default=8)
     p.add_argument("--temperature", type=float, default=1.0)
     p.add_argument("--max-tokens", type=int, default=4096)
     p.add_argument("--reasoning-effort", default="medium")

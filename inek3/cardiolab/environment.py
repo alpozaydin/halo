@@ -89,6 +89,7 @@ When printing quantitative results in `run_python`, print exact key=value pairs:
 For recoverable mains/drift denoising tasks, save the denoised `(N, 12)` float32 array as `./recovered.npz` under key `signal` (`np.savez("recovered.npz", signal=clean_12lead)`).
 
 Do NOT give medication dosing or clinical treatment orders. Focus strictly on verifiable ECG signal investigation.
+Turn budget: you have at most 8 turns total; aim to complete acquisition and Python analysis in 2-4 tool calls and ALWAYS conclude with your final `<assessment>` JSON in a plain assistant message (with no tool call) well before the final turn.
 When ready, conclude in a normal assistant message containing EXACTLY ONE `<assessment>` JSON block:
 <assessment>
 {{
@@ -191,7 +192,7 @@ def _parse_episode_spec(context: dict[str, Any]) -> EpisodeSpec:
 class CardioLabForensicsEnvironment(AsyncNativeToolUseEnvironment):
     """Budgeted POMDP ECG Signal Forensics Environment for Halo 1.3.0 Async Environmental GRPO."""
 
-    DEFAULT_MAX_TURNS = 5
+    DEFAULT_MAX_TURNS = 8
     DEFAULT_TOOL_SUCCESS_REWARD = 0.0
     DEFAULT_TOOL_ERROR_PENALTY = 0.0
     SHAPING_COMPONENTS = ("tool_shaping", "budget_shaping", "phys_mutex_shaping")
@@ -512,6 +513,11 @@ class CardioLabForensicsEnvironment(AsyncNativeToolUseEnvironment):
 
         # Unfinished / truncated episode scores 0 objective (preserving turn_overflow_penalty if set)
         if not trajectory.info.get(COMPLETED_KEY):
+            ep_id_inc = trajectory.info.get("episode_id")
+            st_inc = self._states.get(int(ep_id_inc)) if ep_id_inc is not None else None
+            if st_inc is not None:
+                trajectory.info["cardiolab_acquired_leads"] = sorted(set(st_inc.acquired_leads))
+                trajectory.info["cardiolab_acquired_cal_strip"] = bool(st_inc.acquired_cal_strip)
             trajectory.info["cardiolab_breakdown"] = {
                 "objective": 0.0,
                 "schema_ok": False,

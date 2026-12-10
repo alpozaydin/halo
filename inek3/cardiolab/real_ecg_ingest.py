@@ -148,13 +148,15 @@ def _download_file(url: str, dest: Path) -> None:
     if dest.exists() and dest.stat().st_size > 0:
         return
     dest.parent.mkdir(parents=True, exist_ok=True)
-    # Use curl fallback if macOS Python SSL bundle lacks system certs
-    try:
-        urllib.request.urlretrieve(url, dest)
-    except Exception:
-        import subprocess
+    # Use curl with retries (macOS Python SSL bundle lacks system certs and S3 resets occasional parallel sockets)
+    import subprocess
 
-        subprocess.run(["curl", "-fsSL", url, "-o", str(dest)], check=True)
+    tmp = dest.with_suffix(dest.suffix + ".tmp")
+    subprocess.run(
+        ["curl", "-fsSL", "--retry", "5", "--retry-delay", "1", "--retry-all-errors", url, "-o", str(tmp)],
+        check=True,
+    )
+    tmp.replace(dest)
 
 
 def _age_bucket(age_val: str) -> str:
@@ -171,12 +173,44 @@ def _age_bucket(age_val: str) -> str:
         return "adult"
 
 
+def _load_ptbxl_plus_12sl_features(ptbxl_dir: Path) -> dict[int, dict[str, float]]:
+    """Load real per-record GE 12SL global ECG features from PTB-XL+ (CC BY 4.0) if present."""
+    feat_path = ptbxl_dir / "12sl_features.csv"
+    if not feat_path.exists():
+        return {}
+    out: dict[int, dict[str, float]] = {}
+    with feat_path.open("r", encoding="utf-8", newline="") as f:
+        for row in csv.DictReader(f):
+            try:
+                eid = int(float(row["ecg_id"]))
+                hr = float(row["HR_Ventr_Global"])
+                qrs = float(row["QRS_Dur_Global"])
+                qt = float(row["QT_Int_Global"])
+                qtc = float(row["QT_IntFridericia_Global"])
+                axis = float(row["R_AxisFrontal_Global"])
+            except Exception:
+                continue
+            if not all(np.isfinite([hr, qrs, qt, qtc, axis])):
+                continue
+            if not (25.0 <= hr <= 240.0 and 50.0 <= qrs <= 240.0 and 200.0 <= qt <= 700.0 and 250.0 <= qtc <= 700.0 and -180.0 <= axis <= 180.0):
+                continue
+            out[eid] = {
+                "hr_bpm": round(hr, 2),
+                "qrs_ms": round(qrs, 2),
+                "qt_ms": round(qt, 2),
+                "qtc_ms": round(qtc, 2),
+                "axis_deg": round(axis, 2),
+            }
+    return out
+
+
 def _select_stratified_ptbxl(
     ptbxl_dir: Path,
     *,
     folds: set[int],
     n_records: int,
     seed: int,
+    allowed_ecg_ids: set[int] | None = None,
 ) -> list[dict[str, Any]]:
     """Select clean, non-pacemaker, patient-unique PTB-XL records balanced across clinical pathologies."""
     diag_map: dict[str, str] = {}
@@ -201,6 +235,9 @@ def _select_stratified_ptbxl(
         for row in csv.DictReader(f):
             fold = int(row["strat_fold"])
             if fold not in folds:
+                continue
+            eid_chk = int(row["ecg_id"])
+            if allowed_ecg_ids is not None and eid_chk not in allowed_ecg_ids:
                 continue
             # Prefer clean underlying real waveforms before applying controlled corruptions!
             if any(row[c].strip() for c in ("static_noise", "burst_noise", "baseline_drift", "electrodes_problems", "pacemaker")):
@@ -286,11 +323,14 @@ def ingest_real_ptbxl_and_ludb(
     ontology = audit_ptbxl_label_ontology(ptb_raw)
     (out_root / "ptbxl_ontology_audit.json").write_text(json.dumps(ontology, indent=2, sort_keys=True) + "\n", encoding="utf-8")
 
+    feat_12sl = _load_ptbxl_plus_12sl_features(ptb_raw)
+    allowed_ids = set(feat_12sl.keys()) if feat_12sl else None
+
     # 1. Select patient-disjoint PTB-XL records for train (1-8), dev (9), eval_frozen (10)
     ptb_splits = {
-        "ptbxl_train": _select_stratified_ptbxl(ptb_raw, folds=set(range(1, 9)), n_records=n_ptbxl_train, seed=seed + 1),
-        "ptbxl_dev": _select_stratified_ptbxl(ptb_raw, folds={9}, n_records=n_ptbxl_dev, seed=seed + 2),
-        "ptbxl_eval_frozen": _select_stratified_ptbxl(ptb_raw, folds={10}, n_records=n_ptbxl_eval_frozen, seed=seed + 3),
+        "ptbxl_train": _select_stratified_ptbxl(ptb_raw, folds=set(range(1, 9)), n_records=n_ptbxl_train, seed=seed + 1, allowed_ecg_ids=allowed_ids),
+        "ptbxl_dev": _select_stratified_ptbxl(ptb_raw, folds={9}, n_records=n_ptbxl_dev, seed=seed + 2, allowed_ecg_ids=allowed_ids),
+        "ptbxl_eval_frozen": _select_stratified_ptbxl(ptb_raw, folds={10}, n_records=n_ptbxl_eval_frozen, seed=seed + 3, allowed_ecg_ids=allowed_ids),
     }
 
     # Verify strict patient disjointness across selected records!
@@ -350,18 +390,23 @@ def ingest_real_ptbxl_and_ludb(
             npz_path = npz_dir / f"wf_{anon_hash}.npz"
             _write_anonymized_npz(npz_path, sig12, wmeta.fs)
 
-            # Reference DSP measurements computed on clean real waveform (explicitly tagged non-expert!)
-            dsp = reference_dsp_analyze(sig12, fs=wmeta.fs)
-            hr = float(dsp["hr_bpm"] if dsp["hr_bpm"] is not None else 72.0)
-            rr = 60.0 / max(20.0, min(280.0, hr))
-            axis = float(dsp["axis_deg"] if dsp["axis_deg"] is not None else 35.0)
-            auto_meas = {
-                "hr_bpm": round(hr, 2),
-                "qrs_ms": 96.0,
-                "qt_ms": 400.0,
-                "qtc_ms": round(400.0 / (rr ** (1.0 / 3.0)), 2),
-                "axis_deg": round(axis, 2),
-            }
+            # Real per-record GE 12SL global measurements from PTB-XL+ (CC BY 4.0) when available!
+            if rec["ecg_id"] in feat_12sl:
+                auto_meas = dict(feat_12sl[rec["ecg_id"]])
+                meas_prov = "ptbxl_plus_12sl_algorithmic_not_expert_delineation"
+            else:
+                dsp = reference_dsp_analyze(sig12, fs=wmeta.fs)
+                hr = float(dsp["hr_bpm"] if dsp["hr_bpm"] is not None else 72.0)
+                rr = 60.0 / max(20.0, min(280.0, hr))
+                axis = float(dsp["axis_deg"] if dsp["axis_deg"] is not None else 35.0)
+                auto_meas = {
+                    "hr_bpm": round(hr, 2),
+                    "qrs_ms": 96.0,
+                    "qt_ms": 400.0,
+                    "qtc_ms": round(400.0 / (rr ** (1.0 / 3.0)), 2),
+                    "axis_deg": round(axis, 2),
+                }
+                meas_prov = "automated_dsp_reference_not_expert_delineation"
 
             app = default_applicability_for_family(fam)
             reported_fs = 500.0
@@ -431,7 +476,7 @@ def ingest_real_ptbxl_and_ludb(
                 gold_measurements=auto_meas if app.grade_measurements else None,
                 gold_diag_targets=rec["targets"] if app.grade_diag_probs else None,
                 source_kind="local_npz",
-                source_record_id=str(npz_path.resolve()),
+                source_record_id=str(npz_path.relative_to(out_root)),
                 synthesis_params={"hr_bpm": auto_meas["hr_bpm"], "axis_deg": auto_meas["axis_deg"]},
                 corruption_params=corr_params,
                 canary_params={"seed": ep_seed ^ 0x5A3C91, "hr_bpm": 128.0 if auto_meas["hr_bpm"] < 95 else 50.0, "axis_deg": -50.0 if auto_meas["axis_deg"] > 0 else 75.0},
@@ -450,7 +495,7 @@ def ingest_real_ptbxl_and_ludb(
                     "source_dataset": "ptb-xl-1.0.3",
                     "source_license": "CC BY 4.0",
                     "label_provenance": "ptbxl_cardiologist_scp",
-                    "measurement_provenance": "automated_dsp_reference_not_expert_delineation",
+                    "measurement_provenance": meas_prov,
                 }
             )
 
@@ -531,7 +576,7 @@ def ingest_real_ptbxl_and_ludb(
             gold_measurements=expert_meas,
             gold_diag_targets=None,
             source_kind="local_npz",
-            source_record_id=str(npz_path.resolve()),
+            source_record_id=str(npz_path.relative_to(out_root)),
             synthesis_params={"hr_bpm": expert["hr_bpm"], "axis_deg": expert_meas["axis_deg"]},
             corruption_params=corr_params,
             canary_params={"seed": (seed + 90_000 + idx) ^ 0x5A3C91, "hr_bpm": 128.0 if expert["hr_bpm"] < 95 else 50.0, "axis_deg": -45.0},

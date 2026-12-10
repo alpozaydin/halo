@@ -23,6 +23,8 @@ from __future__ import annotations
 import base64
 import io
 import math
+import os
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -516,6 +518,23 @@ def evaluate_reconstruction_st_fidelity(
     }
 
 
+def _resolve_local_npz_path(record_id: str) -> Path:
+    """Resolve a portable relative or absolute local NPZ path using CARDIOLAB_DATA_ROOT if set."""
+    p = Path(record_id)
+    if p.is_absolute() and p.exists():
+        return p
+    env_root = os.environ.get("CARDIOLAB_DATA_ROOT")
+    if env_root:
+        cand = Path(env_root) / p
+        if cand.exists():
+            return cand
+    for base in (Path("/outputs/data_real_ecg"), Path.cwd(), Path.cwd() / "data_real_ecg"):
+        cand = base / p
+        if cand.exists():
+            return cand
+    return p
+
+
 def materialize_episode_signals(
     spec: Any,
 ) -> tuple[np.ndarray, np.ndarray | None, np.ndarray | None]:
@@ -529,7 +548,7 @@ def materialize_episode_signals(
         return obs, None, None
 
     if spec.source_kind == "local_npz" and spec.source_record_id:
-        data = np.load(spec.source_record_id)
+        data = np.load(_resolve_local_npz_path(spec.source_record_id))
         clean = np.asarray(data["signal"], dtype=np.float32)
     else:
         sp = spec.synthesis_params or {}
