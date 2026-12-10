@@ -1,5 +1,6 @@
 """Offline tests of inek3.ecg.ecgbench on synthetic ECGBench rows: no parquet, no network, no Modal."""
 
+import ast
 import hashlib
 import io
 import json
@@ -24,6 +25,7 @@ from inek3.ecg.report import build_question
 
 MEASUREMENTS = {"p_found": 1.0, "qrs_ms": 96.0, "axis_deg": 30.0}
 CANVAS_TOKENS = (IMAGE_SIZES["full"][0] // 28) * (IMAGE_SIZES["full"][1] // 28)
+MODAL_DIR = Path(__file__).resolve().parents[2] / "modal"
 
 
 def _png(size: tuple[int, int]) -> bytes:
@@ -476,6 +478,67 @@ class TestCli(TempDirCase):
                          (58.0, ["SR"], ["SBRAD"]))  # PTB-XL says SR; the 58 bpm rate rule with 12SL SBRAD relabels
         answer = json.loads(by_id[202]["prompt"])[1]["content"]
         self.assertTrue(answer.startswith("Heart rate: 58 bpm\nP waves: present\nQRS duration: 110 ms\nQRS axis: -20"))
+
+
+def _module(name: str) -> ast.Module:
+    return ast.parse((MODAL_DIR / name).read_text())
+
+
+def _assigned(body: list[ast.stmt], name: str) -> ast.expr:
+    """The expression last assigned to ``name`` among ``body``'s statements (walked, so loops count)."""
+    found = [n.value for stmt in body for n in ast.walk(stmt) if isinstance(n, ast.Assign)
+             and [t.id for t in n.targets if isinstance(t, ast.Name)] == [name]]
+    if not found:
+        raise AssertionError(f"no assignment to {name}")
+    return found[-1]
+
+
+def _path(expr: ast.expr, **names) -> Path:
+    return eval(compile(ast.Expression(expr), "<modal source>", "eval"), {"Path": Path, **names})  # our own source
+
+
+def _function(module: ast.Module, name: str) -> ast.FunctionDef:
+    return next(n for n in module.body if isinstance(n, ast.FunctionDef) and n.name == name)
+
+
+def _volumes_keyword(function: ast.FunctionDef) -> str:
+    return next(ast.dump(k.value) for d in function.decorator_list for k in d.keywords if k.arg == "volumes")
+
+
+class TestModalBuild(unittest.TestCase):
+    """ecgbench_build.py copies a few constants of ecg_pipeline.py rather than importing it (its app and images)."""
+
+    def setUp(self):
+        self.pipeline, self.ecgbench = _module("ecg_pipeline.py"), _module("ecgbench_build.py")
+
+    def test_same_volume_and_mount(self):
+        for name in ("volume", "MOUNT"):
+            ours, theirs = _assigned(self.ecgbench.body, name), _assigned(self.pipeline.body, name)
+            self.assertEqual(ast.dump(ours), ast.dump(theirs), name)
+        self.assertEqual(_volumes_keyword(_function(self.ecgbench, "ecgbench_build")),
+                         _volumes_keyword(_function(self.pipeline, "build")))
+
+    def test_same_ptbxl_tables_as_fetch_writes(self):
+        mount = _path(_assigned(self.pipeline.body, "MOUNT"))
+        self.assertEqual(mount, Path("/mnt/halo"))
+        ours = {n: _path(_assigned(self.ecgbench.body, n), MOUNT=mount)
+                for n in ("PTBXL_DIR", "TWELVE_SL_FEATURES", "TWELVE_SL_STATEMENTS")}
+        self.assertEqual(ours["PTBXL_DIR"], _path(_assigned(self.pipeline.body, "PTBXL_DIR"), MOUNT=mount))
+        fetch = _function(self.pipeline, "fetch").body
+        raw = _path(_assigned(fetch, "raw"), MOUNT=mount)
+        files = ast.literal_eval(_assigned(self.pipeline.body, "PTBXL_PLUS_FILES"))
+        written = {_path(_assigned(fetch, "dest"), raw=raw, name=name) for name in files}
+        written.add(_path(_assigned(fetch, "statements"), raw=raw))
+        self.assertIn(ours["TWELVE_SL_FEATURES"], written)
+        self.assertIn(ours["TWELVE_SL_STATEMENTS"], written)
+
+    def test_an_app_of_its_own(self):
+        names = [ast.literal_eval(_assigned(m.body, "app").args[0]) for m in (self.pipeline, self.ecgbench)]
+        self.assertEqual(names, ["inek3-ecg", "inek3-ecgbench"])
+        imported = {n.module for n in ast.walk(self.ecgbench) if isinstance(n, ast.ImportFrom)}
+        imported |= {a.name for n in ast.walk(self.ecgbench) if isinstance(n, ast.Import) for a in n.names}
+        self.assertFalse({m for m in imported if m and "ecg_pipeline" in m})
+        self.assertNotIn("ecgbench", (MODAL_DIR / "ecg_pipeline.py").read_text())
 
 
 if __name__ == "__main__":

@@ -157,7 +157,7 @@ def read_parquet_rows(path: Path) -> Iterator[dict]:
         import pyarrow.parquet as pq  # noqa: PLC0415  optional: only reading the parquet needs it
     except ImportError as error:
         raise SystemExit("reading the ECGBench parquet needs pyarrow: pip install pyarrow, or build on Modal "
-                         "(ecg_pipeline.ecgbench_build)") from error
+                         "(inek3/modal/ecgbench_build.py)") from error
     for batch in pq.ParquetFile(path).iter_batches(batch_size=PARQUET_BATCH, columns=list(PARQUET_COLUMNS)):
         yield from batch.to_pylist()
 
