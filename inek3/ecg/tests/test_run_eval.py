@@ -1,5 +1,5 @@
 """CPU tests of the eval command's parts: the frozen fold-10 split, image paths, the training prevalence, balanced
-accuracy, the floors and the prevalence decision rule."""
+accuracy, the floors, the prevalence decision rule and the selection score S."""
 
 import json
 import tempfile
@@ -8,13 +8,14 @@ from pathlib import Path
 
 import numpy as np
 
-from inek3.ecg import evaluate
+from inek3.ecg import evaluate, sweep_readout
 from inek3.ecg.fold10_split import EXCLUDED_FILE, SPLITS_DIR, load_split, read_excluded
 from inek3.ecg.labels import read_ecg_ids
 from inek3.ecg.predict import resolve_image
 from inek3.ecg.prevalence import training_prevalence
 from inek3.ecg import run_eval
 from inek3.ecg.run_eval import select_rows
+from inek3.ecg.report import STATEMENTS
 
 SPLIT = SPLITS_DIR / "fold10-v1.json"
 
@@ -171,6 +172,107 @@ class TestScores(unittest.TestCase):
         self.assertAlmostEqual(paired["prevalence_rule_superclass_balanced_accuracy"]["diff"], 0.0)
         self.assertGreater(summary["prevalence_rule"]["superclass"]["balanced_accuracy"]["estimate"],
                            summary["superclass"]["balanced_accuracy"]["estimate"])
+
+
+def _answer(yes: set, hr: float = 70.0) -> str:
+    """An answer in the trained format: nine statement lines, the heart rate and the boxed superclass set."""
+    lines = [f"{n}: {'yes' if n in yes else 'no'}" for n in STATEMENTS]
+    lines.append(f"Heart rate: {round(hr)} bpm")
+    return "\n".join(lines + ["\\boxed{" + ", ".join(n for n in evaluate.SUPERCLASSES if n in yes) + "}"])
+
+
+def _write_jsonl(path: Path, items: list[dict]) -> Path:
+    path.write_text("".join(json.dumps(x) + "\n" for x in items))
+    return path
+
+
+class TestSelectionScore(unittest.TestCase):
+    """S in run_eval's block is the sweep's S: mean of superclass BA and rate-label rhythm BA from the answer text."""
+
+    # (superclasses, PTB-XL rhythms, rate-consistent rhythms or None); two ECGs per patient
+    LABELS = [(["NORM"], ["SR"], ["SR"]), (["MI"], ["AFIB"], ["AFIB"]), (["STTC", "HYP"], ["STACH"], ["STACH"]),
+              (["CD"], ["SR"], ["SBRAD"]), (["MI", "CD"], ["SR"], None), (["NORM"], ["SR"], ["SR"]),
+              (["HYP"], ["AFIB"], ["AFIB"]), (["STTC"], ["SR"], ["SR"]), (["CD"], ["SBRAD"], ["SBRAD"]),
+              (["MI"], ["SR"], ["STACH"]), (["NORM"], ["SR"], ["SR"]), (["STTC", "MI"], [], None)]
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self.tmp.name)
+        self.rows = [{"ecg_id": i, "patient_id": 100 + i // 2, "variant": v, "superclasses": s, "rhythms": r,
+                      "rhythms_rate": rate, "heart_rate": 60.0 + i}
+                     for v in ("clean", "photo") for i, (s, r, rate) in enumerate(self.LABELS)]
+        self.rows_path = _write_jsonl(self.dir / "rows.jsonl", self.rows)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def _preds(self, name: str, read) -> Path:
+        """``read(row)`` gives the statements answered yes; every answer is an image-condition answer."""
+        return _write_jsonl(self.dir / f"{name}.jsonl", [
+            {"ecg_id": r["ecg_id"], "variant": r["variant"], "condition": "image", "content": _answer(read(r)),
+             "statement_probs": dict.fromkeys(STATEMENTS)} for r in self.rows])
+
+    def _reports(self, preds: Path, base: Path | None = None) -> dict:
+        """What run_eval's evaluate calls report on the clean rows, one report per rhythm label set."""
+        out = {}
+        for field in ("rhythms", "rhythms_rate"):
+            rows = evaluate.select_truth([r for r in self.rows if r["variant"] == "clean"], field)
+            table = evaluate.build_table(rows, evaluate.read_predictions(preds), "image")
+            entry = {"model": evaluate.summarize(table)}
+            if base is not None:
+                entry["vs_base"] = evaluate.compare(evaluate.build_table(rows, evaluate.read_predictions(base),
+                                                                         "image"), table)
+            out[field] = {"n_ecgs": len(rows), "variant": "clean", "floors": evaluate.floors(rows),
+                          "conditions": {"image": entry}}
+        return out
+
+    def test_s_is_the_mean_of_the_two_printed_balanced_accuracies(self):
+        # A reader that gets every other superclass line and the PTB-XL rhythms (not the rate labels) right.
+        noisy = self._preds("noisy", lambda r: set(r["superclasses"][:1]) | set(r["rhythms"]) | (
+            {"NORM"} if r["ecg_id"] % 3 == 0 else set()))
+        sel = sweep_readout.selection(self.rows_path, noisy, "clean")
+        reports = self._reports(noisy)
+        sup = reports["rhythms"]["conditions"]["image"]["model"]["superclass"]["balanced_accuracy"]["estimate"]
+        rhy = reports["rhythms_rate"]["conditions"]["image"]["model"]["rhythm"]["balanced_accuracy"]["estimate"]
+        self.assertAlmostEqual(sel["sup_ba"], sup)
+        self.assertAlmostEqual(sel["rhy_ba_rate"], rhy)
+        self.assertAlmostEqual(sel["S"], 0.5 * (sup + rhy))
+        self.assertLessEqual(sel["S_low"], sel["S"])
+        self.assertGreaterEqual(sel["S_high"], sel["S"])
+        self.assertEqual((sel["n_records"], sel["n_rate_labelled"]), (12, 10))
+        self.assertNotIn("S_rule", sel)
+
+    def test_paired_difference_and_variant(self):
+        perfect = self._preds("perfect", lambda r: set(r["superclasses"]) | set(r["rhythms_rate"] or []))
+        flat = self._preds("flat", lambda r: {"SR", "NORM"})
+        sel = sweep_readout.selection(self.rows_path, perfect, "clean", None, flat)
+        self.assertAlmostEqual(sel["S"], 1.0)
+        self.assertAlmostEqual(sel["base_S"], 0.5)  # any constant answer scores 0.5
+        self.assertAlmostEqual(sel["S_minus_base"], 0.5)
+        self.assertAlmostEqual(sel["sup_ba_minus_base"], 0.5)
+        mixed = self._preds("mixed", lambda r: {"SR", "NORM"} if r["variant"] == "photo"
+                            else set(r["superclasses"]) | set(r["rhythms_rate"] or []))
+        self.assertAlmostEqual(sweep_readout.selection(self.rows_path, mixed, "photo")["S"], 0.5)
+        self.assertAlmostEqual(sweep_readout.selection(self.rows_path, mixed, "clean")["S"], 1.0)
+        prev = dict.fromkeys(STATEMENTS, 0.5)  # no P(yes) read: the rule keeps every written line
+        ruled = sweep_readout.selection(self.rows_path, perfect, "clean", prev, flat)
+        self.assertAlmostEqual(ruled["S_rule"], 1.0)
+        self.assertAlmostEqual(ruled["S_rule_minus_base"], 0.5)
+
+    def test_block_and_missing_rate_labels(self):
+        perfect = self._preds("perfect", lambda r: set(r["superclasses"]) | set(r["rhythms_rate"] or []))
+        flat = self._preds("flat", lambda r: {"SR", "NORM"})
+        sel = sweep_readout.selection(self.rows_path, perfect, "clean", None, flat)
+        setting = {"effort": "low", "route": "user", "vllm_image": "test"}
+        text = run_eval.block("ecg", 0, setting, self._reports(perfect, flat), None, sel)
+        lines = text.splitlines()
+        self.assertEqual(lines[1], "PRIMARY (decision level, chance = 0.500)")
+        self.assertTrue(lines[2].startswith("  S (selection score)                  1.000 [1.000, 1.000]"), lines[2])
+        self.assertIn("  S (selection score)            +0.500 [+0.500, +0.500]   base S 0.500", lines)
+        no_rate = _write_jsonl(self.dir / "no-rate.jsonl", [{k: v for k, v in r.items() if k != "rhythms_rate"}
+                                                            for r in self.rows])
+        self.assertIsNone(sweep_readout.selection(no_rate, perfect, "clean"))
+        self.assertIn("n/a", run_eval.block("ecg", 0, setting, self._reports(perfect), None, None).splitlines()[2])
 
 
 if __name__ == "__main__":

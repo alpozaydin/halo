@@ -29,6 +29,9 @@ and lock c*. A checkpoint whose file is missing or incomplete is reported as suc
 
 Paired differences resample patients (2,000 draws, seed 0), as in g1_readout.py and route2x2.py.
 
+``run_eval`` prints S through ``selection`` below, so the eval command and this read-out give the same number on the
+same answers.
+
 Usage:
   python3 sweep_readout.py --repo <halo-private checkout> --rows <val-la-meas.jsonl or rows500.jsonl> \\
       --preds-dir <dir> --prevalence <prevalence.json> [--ref NAME=path ...] \\
@@ -87,13 +90,13 @@ def as_float(v):
     return None if v in (None, "", "None", "null") else float(v)
 
 
-def load_rows(path: Path) -> dict[str, dict]:
+def load_rows(path: Path, variant: str = "clean") -> dict[str, dict]:
     rows = {}
     for line in path.read_text().splitlines():
         if not line.strip():
             continue
         r = json.loads(line)
-        if r.get("variant", "clean") != "clean":
+        if r.get("variant", "clean") != variant:
             continue
         rows[str(r["ecg_id"])] = {"superclasses": as_set(r["superclasses"]) or set(),
                                   "rhythms": as_set(r["rhythms"]) or set(),
@@ -114,19 +117,25 @@ def find_file(preds_dir: Path, step: int) -> Path | None:
     return None
 
 
-def load_preds(path: Path) -> tuple[dict[str, dict], int]:
+def load_preds(path: Path, variant: str = "clean") -> tuple[dict[str, dict], int]:
     out, dup = {}, 0
     with open_text(path) as f:
         for line in f:
             if not line.strip():
                 continue
             p = json.loads(line)
-            if p.get("condition", "image") != "image" or p.get("variant", "clean") != "clean":
+            if p.get("condition", "image") != "image" or p.get("variant", "clean") != variant:
                 continue
             k = str(p["ecg_id"])
             dup += k in out
             out[k] = p
     return out, dup
+
+
+def load_prevalence(path) -> dict:
+    """The class shares of a prevalence file (``inek3.ecg.prevalence``), or of a bare {statement: share} map."""
+    prev_json = json.loads(Path(path).read_text())
+    return prev_json.get("prevalence", prev_json)
 
 
 def as_probs(v) -> dict:
@@ -195,14 +204,17 @@ def rule(P, D, names, prev):
     return np.where(np.isnan(P), D, (P >= th).astype(int)).astype(int)
 
 
-def score(data: Data, m: dict, idx: np.ndarray, prev: dict) -> dict:
+def score(data: Data, m: dict, idx: np.ndarray, prev: dict | None) -> dict:
+    """S and its parts on the rows ``idx``; the ``*_rule`` scores only with a prevalence map."""
     rm = idx[data.rate_mask[idx]]
     sup = bal(data.T_s[idx], m["D_s"][idx])
     rhy = bal(data.T_rr[rm], m["D_r"][rm])
-    sup_r = bal(data.T_s[idx], rule(m["P_s"][idx], m["D_s"][idx], SUP, prev))
-    rhy_r = bal(data.T_rr[rm], rule(m["P_r"][rm], m["D_r"][rm], RHY, prev))
-    return {"S": 0.5 * (sup + rhy), "sup_ba": sup, "rhy_ba_rate": rhy, "S_rule": 0.5 * (sup_r + rhy_r),
-            "sup_ba_rule": sup_r, "rhy_ba_rate_rule": rhy_r}
+    out = {"S": 0.5 * (sup + rhy), "sup_ba": sup, "rhy_ba_rate": rhy}
+    if prev is not None:
+        sup_r = bal(data.T_s[idx], rule(m["P_s"][idx], m["D_s"][idx], SUP, prev))
+        rhy_r = bal(data.T_rr[rm], rule(m["P_r"][rm], m["D_r"][rm], RHY, prev))
+        out.update({"S_rule": 0.5 * (sup_r + rhy_r), "sup_ba_rule": sup_r, "rhy_ba_rate_rule": rhy_r})
+    return out
 
 
 def full_report(data: Data, m: dict, prev: dict) -> dict:
@@ -227,10 +239,10 @@ def full_report(data: Data, m: dict, prev: dict) -> dict:
     return s
 
 
-def paired(data: Data, a: dict, b: dict, prev: dict) -> dict:
+def paired(data: Data, a: dict, b: dict, prev: dict | None) -> dict:
     """S(a) - S(b) and its components, with 95% patient-bootstrap intervals, in points."""
     full = np.arange(len(data.ids))
-    keys = ["S", "sup_ba", "rhy_ba_rate", "S_rule"]
+    keys = ["S", "sup_ba", "rhy_ba_rate"] + (["S_rule"] if prev is not None else [])
     pa, pb = score(data, a, full, prev), score(data, b, full, prev)
     out = {}
     bs = [(score(data, a, d, prev), score(data, b, d, prev)) for d in data.draws]
@@ -239,6 +251,37 @@ def paired(data: Data, a: dict, b: dict, prev: dict) -> dict:
         lo, hi = np.nanquantile(vals, [0.025, 0.975])
         out[k] = [round(100 * (pa[k] - pb[k]), 2), round(100 * float(lo), 2), round(100 * float(hi), 2)]
     return out
+
+
+def selection(rows_path: Path, preds_path: Path, variant: str = "clean", prev: dict | None = None,
+              base_preds_path: Path | None = None) -> dict | None:
+    """S of one answer file exactly as the checkpoint rule read it, for ``run_eval``'s block and summary.json.
+
+    Same rows, decisions and bootstrap as the sweep (``Data``, ``mats``, ``score``, ``paired``) on the image
+    condition of ``variant``. Returns S with its 95% patient-bootstrap interval, its two parts, the record counts, S
+    under the prevalence rule when ``prev`` is given, and with ``base_preds_path`` base's S and the paired
+    difference ours minus base of each key of ``paired``. Fractions, not points. None when no row carries a
+    rate-consistent rhythm label (rows built without ``rhythms_rate``)."""
+    from inek3.ecg import report as REP  # the parser of this checkout, as the sweep's --repo
+
+    rows = load_rows(Path(rows_path), variant)
+    if not any(r["rhythms_rate"] is not None for r in rows.values()):
+        return None
+    data = Data(rows)
+    m = mats(data, load_preds(Path(preds_path), variant)[0], REP)
+    s = score(data, m, np.arange(len(data.ids)), prev)
+    low, high = np.nanquantile([score(data, m, d, None)["S"] for d in data.draws], [0.025, 0.975])
+    out = {"S": s["S"], "S_low": float(low), "S_high": float(high), "sup_ba": s["sup_ba"],
+           "rhy_ba_rate": s["rhy_ba_rate"], "n_records": len(data.ids), "n_rate_labelled": int(data.rate_mask.sum())}
+    if prev is not None:
+        out["S_rule"] = s["S_rule"]
+    if base_preds_path is not None:
+        base = mats(data, load_preds(Path(base_preds_path), variant)[0], REP)
+        out["base_S"] = score(data, base, np.arange(len(data.ids)), None)["S"]
+        for key, (diff, lo, hi) in paired(data, m, base, prev).items():
+            out[f"{key}_minus_base"], out[f"{key}_minus_base_low"], out[f"{key}_minus_base_high"] = (
+                diff / 100, lo / 100, hi / 100)
+    return {k: float(v) if isinstance(v, (float, np.floating)) else v for k, v in out.items()}
 
 
 def rnd(x):
@@ -266,7 +309,7 @@ def main(argv=None) -> dict:
     from inek3.ecg import report as REP  # noqa: E402
 
     prev_json = json.loads(Path(a.prevalence).read_text())
-    prev = prev_json.get("prevalence", prev_json)
+    prev = load_prevalence(a.prevalence)
     data = Data(load_rows(Path(a.rows)))
     n = len(data.ids)
     compete = [int(x) for x in a.compete.split(",") if x.strip()]

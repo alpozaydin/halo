@@ -15,6 +15,11 @@ Per seed it writes ``<out>/seed<S>/`` (answers, one report per rhythm label set,
 and seeds) adds the paired, patient-bootstrap difference ours minus base. ``--prevalence`` (a file written by
 ``inek3.ecg.prevalence`` from the training rows) adds the prevalence decision rule as a second, separately labelled
 condition; it is off by default.
+
+The block opens with the selection score S, the checkpoint rule's number: the mean of superclass macro balanced
+accuracy (PTB-XL labels) and rhythm macro balanced accuracy on the rate-consistent labels (``rhythms_rate``), from the
+decisions ``report.parse_answer`` reads in the answer text. It is computed by ``sweep_readout.selection``, the code
+that chose the checkpoint, so the two agree on the same answers.
 """
 
 from __future__ import annotations
@@ -26,6 +31,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+from inek3.ecg import sweep_readout
 from inek3.ecg.fold10_split import load_split
 
 SPLIT_FILE = Path(__file__).resolve().parent / "splits" / "fold10-v1.json"
@@ -76,8 +82,17 @@ def _fmt(ci: dict) -> str:
     return f"{ci['estimate']:.3f} [{ci['low']:.3f}, {ci['high']:.3f}]"
 
 
-def block(model: str, seed: int, setting: dict, reports: dict, controls: dict | None) -> str:
-    """The summary a person reads: primary decision metrics, secondary metrics with their floors, per class."""
+def _selection_line(selection: dict | None) -> str:
+    if selection is None:
+        return "  S (selection score)                  n/a: no row has rate-consistent rhythm labels (rhythms_rate)"
+    return (f"  S (selection score)                  {selection['S']:.3f} [{selection['S_low']:.3f}, "
+            f"{selection['S_high']:.3f}]   mean of superclass BA and rhythms_rate BA")
+
+
+def block(model: str, seed: int, setting: dict, reports: dict, controls: dict | None,
+          selection: dict | None = None) -> str:
+    """The summary a person reads: the selection score S, primary decision metrics, secondary metrics with their
+    floors, per class. ``selection`` is ``sweep_readout.selection`` on the same answers (None: no rate labels)."""
     main = reports["rhythms"]
     image = main["conditions"]["image"]["model"]
     floors = main["floors"]
@@ -85,6 +100,7 @@ def block(model: str, seed: int, setting: dict, reports: dict, controls: dict | 
         f"== inek3 ECG eval  model={model}  seed={seed}  rows={main['n_ecgs']} ({main['variant']})  "
         f"effort={setting['effort']}  T=0  route={setting['route']}  vllm={setting['vllm_image']}",
         "PRIMARY (decision level, chance = 0.500)",
+        _selection_line(selection),
         f"  superclass macro balanced accuracy   {_fmt(image['superclass']['balanced_accuracy'])}",
     ]
     for label_set, report in reports.items():
@@ -135,6 +151,8 @@ def block(model: str, seed: int, setting: dict, reports: dict, controls: dict | 
     if rule:
         share = rule["share_of_lines_with_p_yes"]
         lines.append(f"PREVALENCE RULE (secondary, labelled; P(yes) on {share:.0%} of lines)")
+        if selection and "S_rule" in selection:
+            lines.append(f"  S (selection score)                  {selection['S_rule']:.3f}")
         lines.append(f"  superclass macro balanced accuracy   {_fmt(rule['superclass']['balanced_accuracy'])}")
         for label_set, report in reports.items():
             ruled = report["conditions"]["image"]["model"]["prevalence_rule"]["rhythm"]["balanced_accuracy"]
@@ -142,6 +160,13 @@ def block(model: str, seed: int, setting: dict, reports: dict, controls: dict | 
     vs = main["conditions"]["image"].get("vs_base")
     if vs:
         lines.append("VS BASE (ours minus base, paired by patient)")
+        if selection and "S_minus_base" in selection:
+            for key, name in (("S", "S (selection score)"), ("S_rule", "S under the prevalence rule")):
+                if f"{key}_minus_base" in selection:
+                    lines.append(f"  {name:30s} {selection[f'{key}_minus_base']:+.3f} "
+                                 f"[{selection[f'{key}_minus_base_low']:+.3f}, "
+                                 f"{selection[f'{key}_minus_base_high']:+.3f}]"
+                                 + (f"   base S {selection['base_S']:.3f}" if key == "S" else ""))
         keys = ["superclass_balanced_accuracy", "rhythm_balanced_accuracy", "jaccard",
                 "prevalence_rule_superclass_balanced_accuracy", "prevalence_rule_rhythm_balanced_accuracy"]
         for key in [k for k in keys if k in vs]:
@@ -219,6 +244,7 @@ def main() -> None:
     if args.api_key_env:
         common += ["--api-key-env", args.api_key_env]
 
+    prevalence = None if args.prevalence is None else sweep_readout.load_prevalence(args.prevalence)
     summary = {"model": args.model, "rows": len(rows), "part": args.part, "setting": setting, "seeds": {}}
     for seed in seeds:
         d = args.out / f"seed{seed}"
@@ -242,18 +268,23 @@ def main() -> None:
             _run("evaluate", "--controls", "--rows", str(args.controls), "--preds", str(control_preds),
                  "--out", str(d / "report-controls.json"))
             controls = json.loads((d / "report-controls.json").read_text())
-        text = block(args.model, seed, setting, reports, controls)
+        base_preds = args.base_out / f"seed{seed}" / "preds.jsonl" if args.base_out else None
+        selection = sweep_readout.selection(rows_path, preds, args.variant, prevalence, base_preds)
+        text = block(args.model, seed, setting, reports, controls, selection)
         (d / "summary.txt").write_text(text + "\n")
         print(text, flush=True)
         summary["seeds"][seed] = {label_set: headline(r) for label_set, r in reports.items()}
+        summary["seeds"][seed]["selection"] = selection
 
+    # "selection" holds S and its paired difference (sweep_readout.selection); absent rate labels leave it None.
+    parts = label_sets + (["selection"] if summary["seeds"][seeds[0]]["selection"] else [])
     summary["over_seeds"] = {
-        label_set: {
+        part: {
             k: {"mean": sum(v) / len(v), "min": min(v), "max": max(v)}
-            for k in summary["seeds"][seeds[0]][label_set]
-            if None not in (v := [summary["seeds"][s][label_set][k] for s in seeds])
+            for k in summary["seeds"][seeds[0]][part]
+            if None not in (v := [summary["seeds"][s][part][k] for s in seeds])
         }
-        for label_set in label_sets
+        for part in parts
     }
     (args.out / "summary.json").write_text(json.dumps(summary, indent=1, default=float) + "\n")
     print(json.dumps(summary["over_seeds"], indent=1))
