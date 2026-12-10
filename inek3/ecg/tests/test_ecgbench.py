@@ -339,6 +339,21 @@ class TestBuild(BuildCase):
         ])
         self.assertEqual(sorted({r["ecg_id"] for r in self.read_rows()[3:]}), [101, 202])
 
+    def test_check_clean_stops_on_a_disagreement_or_a_skip_after_the_manifest_is_written(self):
+        manifest = self.run_build()
+        self.assertTrue((self.out / "manifest.json").exists())
+        with self.assertRaises(SystemExit) as stop:
+            ecgbench.check_clean(manifest)
+        self.assertIn("1 gold disagreements and 2 skipped items", str(stop.exception))
+
+    def test_check_clean_passes_a_clean_manifest(self):
+        ecgbench.check_clean({"label_disagreements": {"count": 0, "items": []}, "skipped": []})
+
+    def test_check_clean_stops_on_skips_alone(self):
+        with self.assertRaises(SystemExit):
+            ecgbench.check_clean({"label_disagreements": {"count": 0, "items": []},
+                                  "skipped": [{"ecg_id": 1, "id": "ptb-xl-1", "reason": "x"}]})
+
     def test_rate_rhythms_follow_the_12sl_statements(self):
         self.run_build()
         rate = {r["ecg_id"]: r["rhythms_rate"] for r in self.read_rows()[3:]}

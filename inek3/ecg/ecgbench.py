@@ -457,6 +457,15 @@ def build(rows: Iterable[dict], labels: Labels, out_dir: Path, *, variants: tupl
     return manifest
 
 
+def check_clean(manifest: dict) -> None:
+    """Stop a build whose gold disagrees with our labels on any item or that skipped any item. The manifest is
+    already written, so its ``label_disagreements`` and ``skipped`` lists say which items and why."""
+    disagreements, skipped = manifest["label_disagreements"]["count"], len(manifest["skipped"])
+    if disagreements or skipped:
+        raise SystemExit(f"ECGBench build not clean: {disagreements} gold disagreements and {skipped} skipped items "
+                         f"(see manifest.json); rerun with --allow-unclean only if the card states both counts")
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
     sub = ap.add_subparsers(dest="command", required=True)
@@ -478,6 +487,8 @@ def main() -> None:
     b.add_argument("--expect-in-ecginstruct", type=int, default=IN_ECGINSTRUCT_COUNT,
                    help="the count --in-ecginstruct must hold")
     b.add_argument("--workers", type=int, default=os.cpu_count() or 1)
+    b.add_argument("--allow-unclean", action="store_true",
+                   help="exit 0 even with gold disagreements or skipped items (the manifest lists them)")
     args = ap.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(message)s")
 
@@ -493,11 +504,13 @@ def main() -> None:
     for name in ("question_from", "smoke_from"):
         if getattr(args, name) is not None:
             inputs[name] = getattr(args, name)
-    build(read_parquet_rows(args.parquet), load_labels(args.ptbxl, args.heart_rates, args.heart_rate_column,
+    manifest = build(read_parquet_rows(args.parquet), load_labels(args.ptbxl, args.heart_rates, args.heart_rate_column,
                                                        args.twelve_sl),
           args.out_dir, variants=variants, in_ecginstruct=in_ecginstruct, fold10=fold10_parts(),
           expected_ids=read_ecg_ids(ECGBENCH_FILE), question_from=args.question_from, smoke_from=args.smoke_from,
           ocr_version=ocr_version, workers=args.workers, inputs=inputs)
+    if not args.allow_unclean:
+        check_clean(manifest)
 
 
 if __name__ == "__main__":
