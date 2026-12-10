@@ -4,7 +4,8 @@
 ``photo`` adds creases, wrinkles, up to 5 degrees of rotation, noise and colour temperature. ``phone`` takes the clean
 print and photographs it with our own seeded pipeline (``negatives.photograph``: tilt and keystone onto a desk, uneven
 light, sensor noise) plus a little defocus and a phone-grade JPEG, the artefacts the kit does not draw. Each image is
-resized to the training size and stored as JPEG; the kit's own PNGs run to 8 MB for the photo variant.
+resized to the training size and stored as JPEG; the kit's own PNGs run to 8 MB for the photo variant. ``bw`` (eval
+only) prints in black and white. Every variant can take another lead layout than 3x4 (``LAYOUT_FLAGS``).
 
 The kit seeds only Python's ``random`` from ``-se``; its wrinkle quilting and bernoulli draws use numpy's global
 generator and its ``--augment`` uses imgaug's, which round 1 measured as not reproducible under one seed
@@ -29,6 +30,23 @@ import numpy as np
 from PIL import Image, ImageFilter
 
 VARIANTS = ("clean", "photo", "phone")
+EVAL_VARIANTS = ("bw",)  # black-and-white prints (thermal, fax); build_dataset refuses them for the train split
+# The kit flags of each variant. clean and phone draw the plain page; phone photographs it after the kit.
+VARIANT_FLAGS = {
+    "clean": (),
+    "photo": ("--wrinkles", "--augment", "-rot", "5", "--store_config", "1"),  # augment needs the stored config
+    "phone": (),
+    "bw": ("--random_bw", "1"),
+}
+# Lead layouts. 3x4 (four columns and a lead II strip) is the kit's default, which every render so far used. At the
+# pinned kit a --full_mode that names no lead falls back to the record's first lead (extract_leads.get_paper_ecg),
+# so 6x2 and 12x1 still carry a full-length lead I strip.
+DEFAULT_LAYOUT = "3x4"
+LAYOUT_FLAGS = {
+    "3x4": (),
+    "6x2": ("--num_columns", "2", "--full_mode", "None"),
+    "12x1": ("--num_columns", "1", "--full_mode", "None"),
+}
 # Width x height; both are multiples of 28 px, one image token each, so 2016x1568 is 4,032 tokens (Glimmer's cap
 # is 4,096) and 1120x868 is 1,240.
 IMAGE_SIZES = {"full": (2016, 1568), "low": (1120, 868)}
@@ -44,13 +62,25 @@ RENDER_SEEDING = ("random", "numpy", "imgaug", "sorted-listdir")
 
 @dataclass(frozen=True)
 class RenderJob:
-    """One image to render: the WFDB record path without extension, the variant, its seed and the output file."""
+    """One image to render: WFDB record path without extension, variant, seed, output file, size and lead layout."""
 
     record: Path
     variant: str
     seed: int
     dest: Path
     size: tuple[int, int]
+    layout: str = DEFAULT_LAYOUT
+
+
+def row_variant(variant: str, layout: str) -> str:
+    """The variant a row and its image folder name: the render variant, then the layout when it is not the default."""
+    return variant if layout == DEFAULT_LAYOUT else f"{variant}-{layout}"
+
+
+def kit_argv(job: RenderJob, out_dir: str) -> list[str]:
+    """The kit's command line for ``job``: input, output and seed, then its variant's and its layout's flags."""
+    return ["-i", f"{job.record}.dat", "-hea", f"{job.record}.hea", "-o", out_dir, "-se", str(job.seed), "-st", "-1",
+            *VARIANT_FLAGS[job.variant], *LAYOUT_FLAGS[job.layout]]
 
 
 def _install_generator(kit_dir: Path) -> None:
@@ -91,10 +121,7 @@ def _render(job: RenderJob) -> Path:
     if job.dest.exists():
         return job.dest
     with tempfile.TemporaryDirectory() as tmp:
-        argv = ["-i", f"{job.record}.dat", "-hea", f"{job.record}.hea", "-o", tmp, "-se", str(job.seed), "-st", "-1"]
-        if job.variant == "photo":
-            argv += ["--wrinkles", "--augment", "-rot", "5", "--store_config", "1"]  # the kit's augment path needs a config dict
-        args = generator.get_parser().parse_args(argv)
+        args = generator.get_parser().parse_args(kit_argv(job, tmp))
         random.seed(args.seed)
         np.random.seed(job.seed % 2**32)  # the kit's quilting and bernoulli draws
         if imgaug is not None:  # the kit's --augment draws from imgaug's global generator

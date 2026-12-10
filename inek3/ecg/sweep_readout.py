@@ -117,14 +117,14 @@ def find_file(preds_dir: Path, step: int) -> Path | None:
     return None
 
 
-def load_preds(path: Path, variant: str = "clean") -> tuple[dict[str, dict], int]:
+def load_preds(path: Path, variant: str = "clean", condition: str = "image") -> tuple[dict[str, dict], int]:
     out, dup = {}, 0
     with open_text(path) as f:
         for line in f:
             if not line.strip():
                 continue
             p = json.loads(line)
-            if p.get("condition", "image") != "image" or p.get("variant", "clean") != variant:
+            if p.get("condition", "image") != condition or p.get("variant", "clean") != variant:
                 continue
             k = str(p["ecg_id"])
             dup += k in out
@@ -162,7 +162,7 @@ class Data:
 
 
 def mats(data: Data, preds: dict[str, dict], REP) -> dict:
-    D_s, P_s, D_r, P_r, J, hr_p, comp, reason = [], [], [], [], [], [], [], []
+    D_s, P_s, D_r, P_r, J, hr_p, comp, reason, abstain = [], [], [], [], [], [], [], [], []
     for i in data.ids:
         p = preds[i]
         content = p.get("content") or ""
@@ -177,11 +177,12 @@ def mats(data: Data, preds: dict[str, dict], REP) -> dict:
         J.append(0.0 if b is None else (len(t & b) / len(t | b) if (t | b) else 1.0))
         hr_p.append(np.nan if parsed.heart_rate is None else parsed.heart_rate)
         comp.append(parsed.complete and parsed.heart_rate is not None and not parsed.abstained)
+        abstain.append(parsed.abstained)
         rs = str(p.get("reasoning") or "").strip()
         reason.append(bool(rs) and rs != "None" and rs != content.strip())
     return dict(D_s=np.array(D_s, int), P_s=np.array(P_s, float), D_r=np.array(D_r, int),
                 P_r=np.array(P_r, float), J=np.array(J), hr_p=np.array(hr_p, float), complete=np.array(comp),
-                reason=np.array(reason))
+                reason=np.array(reason), abstain=np.array(abstain, bool))
 
 
 def bal_per_class(T, D, names):

@@ -37,7 +37,16 @@ from inek3.ecg.labels import (
     rate_consistent_rhythms,
     read_ecg_ids,
 )
-from inek3.ecg.render import IMAGE_SIZES, VARIANTS, RenderJob, render_all
+from inek3.ecg.render import (
+    DEFAULT_LAYOUT,
+    EVAL_VARIANTS,
+    IMAGE_SIZES,
+    LAYOUT_FLAGS,
+    VARIANTS,
+    RenderJob,
+    render_all,
+    row_variant,
+)
 from inek3.ecg.report import REASONING_EFFORT, build_abstain_answer, build_answer, build_question
 
 logger = logging.getLogger(__name__)
@@ -102,8 +111,21 @@ def select_records(records: list[EcgRecord], args: argparse.Namespace) -> list[E
     return sorted(chosen, key=lambda r: r.ecg_id)
 
 
+def resolve_layouts(args: argparse.Namespace, seed: int) -> tuple[str, ...]:
+    """The lead layouts of the image with render seed ``seed``. With ``--layouts``: one drawn with equal weights on the
+    train split, or every listed layout on val and test. Without it: the kit's default. The draw has a salted stream of
+    its own: it moves neither the variant draw nor the kit's draws, which the kit seeds with the same integer."""
+    layouts = getattr(args, "layouts", None)
+    if not layouts:
+        return (DEFAULT_LAYOUT,)
+    if args.split != "train":
+        return tuple(layouts)
+    return (layouts[random.Random(f"layout:{seed}").randrange(len(layouts))],)
+
+
 def build_jobs(records: list[EcgRecord], args: argparse.Namespace) -> list[RenderJob]:
-    """One job per record and variant, or with ``--photo-share`` one job per record whose variant is drawn."""
+    """One job per record and variant, or with ``--photo-share`` one job per record whose variant is drawn; each in
+    the layouts of ``resolve_layouts``."""
     # The size is part of the path: a rebuild at another size must not reuse images, and the changed paths also give
     # Halo's dataset map cache a new key.
     # absolute(), not resolve(): on Modal the mount point is a symlink into the volume's internal path, and rows
@@ -118,16 +140,19 @@ def build_jobs(records: list[EcgRecord], args: argparse.Namespace) -> list[Rende
             draw = rng.random()  # one draw per record whatever the shares, so --phone-share 0 rebuilds the same split
             phone = getattr(args, "phone_share", 0.0)
             variants = ["photo" if draw < args.photo_share else "phone" if draw < args.photo_share + phone else "clean"]
+        seed = args.seed * 1_000_000 + record.ecg_id
         for variant in variants:
-            jobs.append(
-                RenderJob(
-                    record=(args.ptbxl / record.record).absolute(),
-                    variant=variant,
-                    seed=args.seed * 1_000_000 + record.ecg_id,
-                    dest=image_dir / variant / f"{record.ecg_id}.jpg",
-                    size=IMAGE_SIZES[args.size],
+            for layout in resolve_layouts(args, seed):
+                jobs.append(
+                    RenderJob(
+                        record=(args.ptbxl / record.record).absolute(),
+                        variant=variant,
+                        seed=seed,
+                        dest=image_dir / row_variant(variant, layout) / f"{record.ecg_id}.jpg",
+                        size=IMAGE_SIZES[args.size],
+                        layout=layout,
+                    )
                 )
-            )
     missing = [j.record for j in jobs if not j.record.with_suffix(".hea").exists()]
     if missing:
         raise FileNotFoundError(f"{len(missing)} WFDB records are missing under --ptbxl, e.g. {missing[0]}.hea")
@@ -181,13 +206,16 @@ def build_repeat_jobs(records: list[EcgRecord], jobs: list[RenderJob], args: arg
                 variant = "photo" if base.variant == "clean" else "clean"
             else:
                 variant = "photo" if rng.random() < (args.photo_share or 0.5) else "clean"
+            seed = base.seed + copy * COPY_SEED_STRIDE
+            layout = resolve_layouts(args, seed)[0]  # train only: one drawn layout per copy
             extra.append(
                 RenderJob(
                     record=base.record,
                     variant=variant,
-                    seed=base.seed + copy * COPY_SEED_STRIDE,
-                    dest=base.dest.parent.parent / variant / f"{record.ecg_id}_r{copy}.jpg",
+                    seed=seed,
+                    dest=base.dest.parent.parent / row_variant(variant, layout) / f"{record.ecg_id}_r{copy}.jpg",
                     size=base.size,
+                    layout=layout,
                 )
             )
     return extra
@@ -232,7 +260,7 @@ def build_row(
         "ecg_id": record.ecg_id,
         "patient_id": record.patient_id,
         "fold": record.fold,
-        "variant": job.variant,
+        "variant": row_variant(job.variant, job.layout),
         "copy": _copy(job),
         "superclasses": sorted(record.superclasses),
         "rhythms": sorted(record.rhythms),
@@ -415,10 +443,10 @@ def build_control_rows(jobs: list[RenderJob], by_id: dict[int, EcgRecord], args:
                 image, out_size, detail = negatives.partial(ecg, img_rng), size, "partial"
             _save(image, dest, out_size)
             record = by_id[_ecg_id(job)]
-            row = build_row(record, RenderJob(job.record, job.variant, job.seed, dest, out_size), with_heart_rate,
-                            style["rhythm_labels"], **row_extra(record))
+            control = RenderJob(job.record, job.variant, job.seed, dest, out_size, job.layout)
+            row = build_row(record, control, with_heart_rate, style["rhythm_labels"], **row_extra(record))
             row.update({"variant": f"ctl-{kind}", "control_kind": kind, "expect": expect, "detail": detail,
-                        "source_variant": job.variant})
+                        "source_variant": row_variant(job.variant, job.layout)})
             if expect == "abstain":
                 row.update({"superclasses": [], "rhythms": [], "heart_rate": None})
             rows.append(row)
@@ -441,6 +469,9 @@ def main() -> None:
     ap.add_argument("--phone-share", type=float, default=0.0,
                     help="with --photo-share: this chance of the 'phone' variant (our photo pipeline) instead of clean")
     ap.add_argument("--size", choices=sorted(IMAGE_SIZES), default="full")
+    ap.add_argument("--layouts", help=f"comma list of lead layouts ({', '.join(LAYOUT_FLAGS)}): the train split draws "
+                    "one per image with equal weights, val and test render every record in each; default "
+                    f"{DEFAULT_LAYOUT} only")
     ap.add_argument("--heart-rates", type=Path, help="PTB-XL+ feature CSV; adds the heart-rate line")
     ap.add_argument("--heart-rate-column", help="column of --heart-rates holding the ventricular rate")
     ap.add_argument("--rhythm-labels", choices=("ptbxl", "rate"), default="ptbxl",
@@ -464,9 +495,15 @@ def main() -> None:
     args = ap.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     args.variants = args.variants.split(",")
-    unknown = set(args.variants) - set(VARIANTS)
+    unknown = set(args.variants) - set(VARIANTS) - set(EVAL_VARIANTS)
     if unknown:
-        ap.error(f"unknown variants {sorted(unknown)}; choose from {VARIANTS}")
+        ap.error(f"unknown variants {sorted(unknown)}; choose from {VARIANTS + EVAL_VARIANTS}")
+    if args.split == "train" and set(args.variants) & set(EVAL_VARIANTS):
+        ap.error(f"{sorted(set(args.variants) & set(EVAL_VARIANTS))} are eval-only variants; not for the train split")
+    if args.layouts is not None:
+        args.layouts = tuple(args.layouts.split(","))
+        if set(args.layouts) - set(LAYOUT_FLAGS) or len(set(args.layouts)) < len(args.layouts):
+            ap.error(f"--layouts takes distinct names from {tuple(LAYOUT_FLAGS)}, not {args.layouts}")
     if (args.heart_rates is None) != (args.heart_rate_column is None):
         ap.error("--heart-rates and --heart-rate-column go together")
     if args.rhythm_labels == "rate" and (args.twelve_sl is None or args.heart_rates is None):
