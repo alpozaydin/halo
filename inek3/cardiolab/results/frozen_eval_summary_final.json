@@ -1,0 +1,1334 @@
+{
+  "models_analyzed": [
+    "base_glimmer_frozen",
+    "det_rl_ckpt15_frozen",
+    "wc_rl_ckpt15_frozen"
+  ],
+  "ptbxl_fold10": {
+    "base_glimmer_frozen": {
+      "n": 90,
+      "mean_objective": 0.2386,
+      "std_objective": 0.3799,
+      "pass_ge_050": 0.2889,
+      "pass_ge_070": 0.1556,
+      "completion_rate": 0.5667,
+      "schema_ok_rate": 0.5444,
+      "gate_pass_rate": 0.3111,
+      "verdict_acc": 0.2778,
+      "abstention_f1": 0.6462,
+      "abstention_precision": 0.84,
+      "abstention_recall": 0.525,
+      "answerable_case_recall": 0.92,
+      "diag_brier_mean": 0.6075,
+      "diag_brier_n": 16,
+      "measurement_mae": {
+        "axis_deg": 53.63,
+        "hr_bpm": 11.0,
+        "qrs_ms": 29.62,
+        "qt_ms": 81.67,
+        "qtc_ms": 91.63
+      },
+      "measurement_n": {
+        "axis_deg": 20,
+        "hr_bpm": 20,
+        "qrs_ms": 20,
+        "qt_ms": 20,
+        "qtc_ms": 20
+      },
+      "reconstruction": {
+        "n_tasks": 10,
+        "n_valid": 0,
+        "valid_rate": 0.0,
+        "mean_corr": null,
+        "mean_st_mae_mv": null
+      },
+      "unseen_corruption": {
+        "n": 10,
+        "mean_objective": 0.0,
+        "verdict_acc": 0.0,
+        "completion_rate": 0.2,
+        "seen_corr_n": 10,
+        "seen_corr_mean_obj": 0.0,
+        "seen_corr_verdict_acc": 0.0
+      },
+      "efficiency": {
+        "mean_completion_tokens": 5086.5,
+        "mean_valid_tool_calls": 7.18,
+        "mean_turns": 7.74,
+        "mean_leads_acquired": 12.0
+      },
+      "gate_failure_counts": {
+        "incomplete_episode": 39,
+        "stdout_consistency_fail": 13,
+        "counterfactual_canary_failed": 6,
+        "false_abstention_on_answerable_case": 4,
+        "missing_required_measurements": 4,
+        "failed_to_abstain_on_unidentifiable_or_non_ecg": 4,
+        "missing_required_probabilities": 2,
+        "schema": 2
+      },
+      "per_family": {
+        "cal_pulse_identifiable_speed": {
+          "n": 10,
+          "mean_objective": 0.2121,
+          "completion_rate": 0.5,
+          "gate_pass_rate": 0.4,
+          "verdict_acc": 0.5,
+          "mean_tokens": 5598.7,
+          "mean_tool_calls": 7.3
+        },
+        "clean_quantitative": {
+          "n": 10,
+          "mean_objective": 0.0627,
+          "completion_rate": 0.6,
+          "gate_pass_rate": 0.1,
+          "verdict_acc": 0.4,
+          "mean_tokens": 5284.1,
+          "mean_tool_calls": 7.3
+        },
+        "dextrocardia_control": {
+          "n": 10,
+          "mean_objective": 0.0871,
+          "completion_rate": 0.8,
+          "gate_pass_rate": 0.2,
+          "verdict_acc": 0.2,
+          "mean_tokens": 4962.8,
+          "mean_tool_calls": 7.0
+        },
+        "lead_reversal_invertible": {
+          "n": 10,
+          "mean_objective": 0.0,
+          "completion_rate": 0.4,
+          "gate_pass_rate": 0.0,
+          "verdict_acc": 0.0,
+          "mean_tokens": 5403.3,
+          "mean_tool_calls": 7.3
+        },
+        "non_ecg_trace_other": {
+          "n": 10,
+          "mean_objective": 0.555,
+          "completion_rate": 0.6,
+          "gate_pass_rate": 0.6,
+          "verdict_acc": 0.5,
+          "mean_tokens": 4553.3,
+          "mean_tool_calls": 7.3
+        },
+        "non_invertible_rl_swap": {
+          "n": 10,
+          "mean_objective": 0.455,
+          "completion_rate": 0.7,
+          "gate_pass_rate": 0.5,
+          "verdict_acc": 0.4,
+          "mean_tokens": 5781.7,
+          "mean_tool_calls": 6.8
+        },
+        "recoverable_noise_drift": {
+          "n": 10,
+          "mean_objective": 0.0,
+          "completion_rate": 0.2,
+          "gate_pass_rate": 0.0,
+          "verdict_acc": 0.0,
+          "mean_tokens": 6452.9,
+          "mean_tool_calls": 7.8
+        },
+        "uncalibrated_speed_ambiguous": {
+          "n": 10,
+          "mean_objective": 0.055,
+          "completion_rate": 0.4,
+          "gate_pass_rate": 0.1,
+          "verdict_acc": 0.0,
+          "mean_tokens": 5172.2,
+          "mean_tool_calls": 7.6
+        },
+        "unrecoverable_dropout_clip": {
+          "n": 10,
+          "mean_objective": 0.72,
+          "completion_rate": 0.9,
+          "gate_pass_rate": 0.9,
+          "verdict_acc": 0.5,
+          "mean_tokens": 2569.4,
+          "mean_tool_calls": 6.2
+        }
+      }
+    },
+    "det_rl_ckpt15_frozen": {
+      "n": 90,
+      "mean_objective": 0.2372,
+      "std_objective": 0.3744,
+      "pass_ge_050": 0.3,
+      "pass_ge_070": 0.1444,
+      "completion_rate": 0.7,
+      "schema_ok_rate": 0.6778,
+      "gate_pass_rate": 0.3111,
+      "verdict_acc": 0.3222,
+      "abstention_f1": 0.6765,
+      "abstention_precision": 0.8214,
+      "abstention_recall": 0.575,
+      "answerable_case_recall": 0.9,
+      "diag_brier_mean": 0.6453,
+      "diag_brier_n": 24,
+      "measurement_mae": {
+        "axis_deg": 44.87,
+        "hr_bpm": 5.42,
+        "qrs_ms": 33.24,
+        "qt_ms": 77.7,
+        "qtc_ms": 86.42
+      },
+      "measurement_n": {
+        "axis_deg": 26,
+        "hr_bpm": 26,
+        "qrs_ms": 26,
+        "qt_ms": 26,
+        "qtc_ms": 26
+      },
+      "reconstruction": {
+        "n_tasks": 10,
+        "n_valid": 1,
+        "valid_rate": 0.1,
+        "mean_corr": 0.6964,
+        "mean_st_mae_mv": 0.1481
+      },
+      "unseen_corruption": {
+        "n": 10,
+        "mean_objective": 0.0,
+        "verdict_acc": 0.1,
+        "completion_rate": 0.5,
+        "seen_corr_n": 10,
+        "seen_corr_mean_obj": 0.0,
+        "seen_corr_verdict_acc": 0.1
+      },
+      "efficiency": {
+        "mean_completion_tokens": 4526.1,
+        "mean_valid_tool_calls": 6.88,
+        "mean_turns": 7.58,
+        "mean_leads_acquired": 12.0
+      },
+      "gate_failure_counts": {
+        "incomplete_episode": 27,
+        "stdout_consistency_fail": 20,
+        "failed_to_abstain_on_unidentifiable_or_non_ecg": 7,
+        "false_abstention_on_answerable_case": 5,
+        "missing_required_measurements": 5,
+        "counterfactual_canary_failed": 5,
+        "schema": 2,
+        "missing_required_probabilities": 2
+      },
+      "per_family": {
+        "cal_pulse_identifiable_speed": {
+          "n": 10,
+          "mean_objective": 0.234,
+          "completion_rate": 0.8,
+          "gate_pass_rate": 0.4,
+          "verdict_acc": 0.7,
+          "mean_tokens": 4692.5,
+          "mean_tool_calls": 6.5
+        },
+        "clean_quantitative": {
+          "n": 10,
+          "mean_objective": 0.0507,
+          "completion_rate": 0.8,
+          "gate_pass_rate": 0.1,
+          "verdict_acc": 0.6,
+          "mean_tokens": 4246.2,
+          "mean_tool_calls": 6.7
+        },
+        "dextrocardia_control": {
+          "n": 10,
+          "mean_objective": 0.0,
+          "completion_rate": 0.7,
+          "gate_pass_rate": 0.0,
+          "verdict_acc": 0.1,
+          "mean_tokens": 4836.8,
+          "mean_tool_calls": 7.3
+        },
+        "lead_reversal_invertible": {
+          "n": 10,
+          "mean_objective": 0.0,
+          "completion_rate": 0.8,
+          "gate_pass_rate": 0.0,
+          "verdict_acc": 0.0,
+          "mean_tokens": 5352.0,
+          "mean_tool_calls": 7.0
+        },
+        "non_ecg_trace_other": {
+          "n": 10,
+          "mean_objective": 0.5,
+          "completion_rate": 0.6,
+          "gate_pass_rate": 0.5,
+          "verdict_acc": 0.5,
+          "mean_tokens": 4169.5,
+          "mean_tool_calls": 7.0
+        },
+        "non_invertible_rl_swap": {
+          "n": 10,
+          "mean_objective": 0.465,
+          "completion_rate": 0.7,
+          "gate_pass_rate": 0.6,
+          "verdict_acc": 0.3,
+          "mean_tokens": 4403.3,
+          "mean_tool_calls": 7.1
+        },
+        "recoverable_noise_drift": {
+          "n": 10,
+          "mean_objective": 0.0,
+          "completion_rate": 0.2,
+          "gate_pass_rate": 0.0,
+          "verdict_acc": 0.2,
+          "mean_tokens": 5323.5,
+          "mean_tool_calls": 7.8
+        },
+        "uncalibrated_speed_ambiguous": {
+          "n": 10,
+          "mean_objective": 0.165,
+          "completion_rate": 0.8,
+          "gate_pass_rate": 0.3,
+          "verdict_acc": 0.0,
+          "mean_tokens": 5114.8,
+          "mean_tool_calls": 6.7
+        },
+        "unrecoverable_dropout_clip": {
+          "n": 10,
+          "mean_objective": 0.72,
+          "completion_rate": 0.9,
+          "gate_pass_rate": 0.9,
+          "verdict_acc": 0.5,
+          "mean_tokens": 2595.9,
+          "mean_tool_calls": 5.8
+        }
+      }
+    },
+    "wc_rl_ckpt15_frozen": {
+      "n": 90,
+      "mean_objective": 0.2359,
+      "std_objective": 0.3649,
+      "pass_ge_050": 0.2778,
+      "pass_ge_070": 0.1333,
+      "completion_rate": 0.5556,
+      "schema_ok_rate": 0.5333,
+      "gate_pass_rate": 0.3333,
+      "verdict_acc": 0.2444,
+      "abstention_f1": 0.6667,
+      "abstention_precision": 0.913,
+      "abstention_recall": 0.525,
+      "answerable_case_recall": 0.96,
+      "diag_brier_mean": 0.6428,
+      "diag_brier_n": 16,
+      "measurement_mae": {
+        "axis_deg": 47.8,
+        "hr_bpm": 2.04,
+        "qrs_ms": 40.41,
+        "qt_ms": 85.17,
+        "qtc_ms": 93.69
+      },
+      "measurement_n": {
+        "axis_deg": 17,
+        "hr_bpm": 17,
+        "qrs_ms": 17,
+        "qt_ms": 17,
+        "qtc_ms": 17
+      },
+      "reconstruction": {
+        "n_tasks": 10,
+        "n_valid": 0,
+        "valid_rate": 0.0,
+        "mean_corr": null,
+        "mean_st_mae_mv": null
+      },
+      "unseen_corruption": {
+        "n": 10,
+        "mean_objective": 0.0334,
+        "verdict_acc": 0.0,
+        "completion_rate": 0.3,
+        "seen_corr_n": 10,
+        "seen_corr_mean_obj": 0.0856,
+        "seen_corr_verdict_acc": 0.1
+      },
+      "efficiency": {
+        "mean_completion_tokens": 5106.9,
+        "mean_valid_tool_calls": 7.09,
+        "mean_turns": 7.64,
+        "mean_leads_acquired": 12.0
+      },
+      "gate_failure_counts": {
+        "incomplete_episode": 40,
+        "failed_to_abstain_on_unidentifiable_or_non_ecg": 8,
+        "counterfactual_canary_failed": 6,
+        "stdout_consistency_fail": 5,
+        "false_abstention_on_answerable_case": 2,
+        "missing_required_measurements": 2,
+        "missing_required_probabilities": 2,
+        "schema": 2
+      },
+      "per_family": {
+        "cal_pulse_identifiable_speed": {
+          "n": 10,
+          "mean_objective": 0.1249,
+          "completion_rate": 0.4,
+          "gate_pass_rate": 0.2,
+          "verdict_acc": 0.3,
+          "mean_tokens": 4950.7,
+          "mean_tool_calls": 7.6
+        },
+        "clean_quantitative": {
+          "n": 10,
+          "mean_objective": 0.1108,
+          "completion_rate": 0.7,
+          "gate_pass_rate": 0.2,
+          "verdict_acc": 0.4,
+          "mean_tokens": 4734.3,
+          "mean_tool_calls": 6.8
+        },
+        "dextrocardia_control": {
+          "n": 10,
+          "mean_objective": 0.0735,
+          "completion_rate": 0.3,
+          "gate_pass_rate": 0.2,
+          "verdict_acc": 0.2,
+          "mean_tokens": 5492.1,
+          "mean_tool_calls": 7.7
+        },
+        "lead_reversal_invertible": {
+          "n": 10,
+          "mean_objective": 0.0733,
+          "completion_rate": 0.5,
+          "gate_pass_rate": 0.2,
+          "verdict_acc": 0.0,
+          "mean_tokens": 5909.2,
+          "mean_tool_calls": 7.2
+        },
+        "non_ecg_trace_other": {
+          "n": 10,
+          "mean_objective": 0.71,
+          "completion_rate": 0.9,
+          "gate_pass_rate": 0.8,
+          "verdict_acc": 0.6,
+          "mean_tokens": 3948.1,
+          "mean_tool_calls": 6.2
+        },
+        "non_invertible_rl_swap": {
+          "n": 10,
+          "mean_objective": 0.2,
+          "completion_rate": 0.6,
+          "gate_pass_rate": 0.2,
+          "verdict_acc": 0.2,
+          "mean_tokens": 5849.7,
+          "mean_tool_calls": 7.1
+        },
+        "recoverable_noise_drift": {
+          "n": 10,
+          "mean_objective": 0.0457,
+          "completion_rate": 0.1,
+          "gate_pass_rate": 0.1,
+          "verdict_acc": 0.1,
+          "mean_tokens": 7060.5,
+          "mean_tool_calls": 7.9
+        },
+        "uncalibrated_speed_ambiguous": {
+          "n": 10,
+          "mean_objective": 0.055,
+          "completion_rate": 0.5,
+          "gate_pass_rate": 0.1,
+          "verdict_acc": 0.0,
+          "mean_tokens": 5309.0,
+          "mean_tool_calls": 7.4
+        },
+        "unrecoverable_dropout_clip": {
+          "n": 10,
+          "mean_objective": 0.73,
+          "completion_rate": 1.0,
+          "gate_pass_rate": 1.0,
+          "verdict_acc": 0.4,
+          "mean_tokens": 2708.8,
+          "mean_tool_calls": 5.9
+        }
+      }
+    }
+  },
+  "ludb_full": {
+    "base_glimmer_frozen": {
+      "n": 39,
+      "mean_objective": 0.0462,
+      "std_objective": 0.1567,
+      "pass_ge_050": 0.0513,
+      "pass_ge_070": 0.0256,
+      "completion_rate": 0.6154,
+      "schema_ok_rate": 0.5385,
+      "gate_pass_rate": 0.1026,
+      "verdict_acc": 0.4103,
+      "abstention_f1": 0.0,
+      "abstention_precision": 0.0,
+      "abstention_recall": 0.0,
+      "answerable_case_recall": 0.9487,
+      "diag_brier_mean": null,
+      "diag_brier_n": 0,
+      "measurement_mae": {
+        "axis_deg": 31.73,
+        "hr_bpm": 4.17,
+        "qrs_ms": 46.05,
+        "qt_ms": 89.83,
+        "qtc_ms": 88.55
+      },
+      "measurement_n": {
+        "axis_deg": 19,
+        "hr_bpm": 19,
+        "qrs_ms": 19,
+        "qt_ms": 19,
+        "qtc_ms": 19
+      },
+      "reconstruction": {
+        "n_tasks": 12,
+        "n_valid": 2,
+        "valid_rate": 0.1667,
+        "mean_corr": 0.7931,
+        "mean_st_mae_mv": 0.0583
+      },
+      "unseen_corruption": {
+        "n": 12,
+        "mean_objective": 0.0072,
+        "verdict_acc": 0.1667,
+        "completion_rate": 0.3333,
+        "seen_corr_n": 0,
+        "seen_corr_mean_obj": null,
+        "seen_corr_verdict_acc": null
+      },
+      "efficiency": {
+        "mean_completion_tokens": 5710.1,
+        "mean_valid_tool_calls": 7.23,
+        "mean_turns": 7.85,
+        "mean_leads_acquired": 12.0
+      },
+      "gate_failure_counts": {
+        "incomplete_episode": 15,
+        "stdout_consistency_fail": 12,
+        "counterfactual_canary_failed": 9,
+        "schema": 3,
+        "false_abstention_on_answerable_case": 2,
+        "missing_required_measurements": 2
+      },
+      "per_family": {
+        "clean_quantitative": {
+          "n": 27,
+          "mean_objective": 0.0635,
+          "completion_rate": 0.7407,
+          "gate_pass_rate": 0.1111,
+          "verdict_acc": 0.5185,
+          "mean_tokens": 5445.8,
+          "mean_tool_calls": 7.07
+        },
+        "recoverable_noise_drift": {
+          "n": 12,
+          "mean_objective": 0.0072,
+          "completion_rate": 0.3333,
+          "gate_pass_rate": 0.0833,
+          "verdict_acc": 0.1667,
+          "mean_tokens": 6304.8,
+          "mean_tool_calls": 7.58
+        }
+      }
+    },
+    "det_rl_ckpt15_frozen": {
+      "n": 30,
+      "mean_objective": 0.0588,
+      "std_objective": 0.1729,
+      "pass_ge_050": 0.0667,
+      "pass_ge_070": 0.0333,
+      "completion_rate": 0.5,
+      "schema_ok_rate": 0.4333,
+      "gate_pass_rate": 0.1333,
+      "verdict_acc": 0.3667,
+      "abstention_f1": 0.0,
+      "abstention_precision": 0.0,
+      "abstention_recall": 0.0,
+      "answerable_case_recall": 1.0,
+      "diag_brier_mean": null,
+      "diag_brier_n": 0,
+      "measurement_mae": {
+        "axis_deg": 31.7,
+        "hr_bpm": 0.65,
+        "qrs_ms": 35.58,
+        "qt_ms": 98.22,
+        "qtc_ms": 102.15
+      },
+      "measurement_n": {
+        "axis_deg": 13,
+        "hr_bpm": 13,
+        "qrs_ms": 13,
+        "qt_ms": 13,
+        "qtc_ms": 13
+      },
+      "reconstruction": {
+        "n_tasks": 15,
+        "n_valid": 3,
+        "valid_rate": 0.2,
+        "mean_corr": 0.7241,
+        "mean_st_mae_mv": 0.0601
+      },
+      "unseen_corruption": {
+        "n": 15,
+        "mean_objective": 0.0207,
+        "verdict_acc": 0.2667,
+        "completion_rate": 0.2667,
+        "seen_corr_n": 0,
+        "seen_corr_mean_obj": null,
+        "seen_corr_verdict_acc": null
+      },
+      "efficiency": {
+        "mean_completion_tokens": 5233.8,
+        "mean_valid_tool_calls": 6.97,
+        "mean_turns": 7.47,
+        "mean_leads_acquired": 12.0
+      },
+      "gate_failure_counts": {
+        "incomplete_episode": 15,
+        "stdout_consistency_fail": 7,
+        "counterfactual_canary_failed": 3,
+        "schema": 2
+      },
+      "per_family": {
+        "clean_quantitative": {
+          "n": 15,
+          "mean_objective": 0.0968,
+          "completion_rate": 0.7333,
+          "gate_pass_rate": 0.2,
+          "verdict_acc": 0.4667,
+          "mean_tokens": 4600.0,
+          "mean_tool_calls": 6.2
+        },
+        "recoverable_noise_drift": {
+          "n": 15,
+          "mean_objective": 0.0207,
+          "completion_rate": 0.2667,
+          "gate_pass_rate": 0.0667,
+          "verdict_acc": 0.2667,
+          "mean_tokens": 5867.7,
+          "mean_tool_calls": 7.73
+        }
+      }
+    },
+    "wc_rl_ckpt15_frozen": {
+      "n": 30,
+      "mean_objective": 0.1003,
+      "std_objective": 0.2106,
+      "pass_ge_050": 0.1,
+      "pass_ge_070": 0.0333,
+      "completion_rate": 0.4333,
+      "schema_ok_rate": 0.3667,
+      "gate_pass_rate": 0.2,
+      "verdict_acc": 0.2,
+      "abstention_f1": 0.0,
+      "abstention_precision": 0.0,
+      "abstention_recall": 0.0,
+      "answerable_case_recall": 0.8667,
+      "diag_brier_mean": null,
+      "diag_brier_n": 0,
+      "measurement_mae": {
+        "axis_deg": 17.3,
+        "hr_bpm": 3.1,
+        "qrs_ms": 40.67,
+        "qt_ms": 82.77,
+        "qtc_ms": 76.68
+      },
+      "measurement_n": {
+        "axis_deg": 7,
+        "hr_bpm": 7,
+        "qrs_ms": 7,
+        "qt_ms": 7,
+        "qtc_ms": 7
+      },
+      "reconstruction": {
+        "n_tasks": 15,
+        "n_valid": 1,
+        "valid_rate": 0.0667,
+        "mean_corr": 0.6033,
+        "mean_st_mae_mv": 0.062
+      },
+      "unseen_corruption": {
+        "n": 15,
+        "mean_objective": 0.0479,
+        "verdict_acc": 0.1333,
+        "completion_rate": 0.2,
+        "seen_corr_n": 0,
+        "seen_corr_mean_obj": null,
+        "seen_corr_verdict_acc": null
+      },
+      "efficiency": {
+        "mean_completion_tokens": 5811.3,
+        "mean_valid_tool_calls": 7.33,
+        "mean_turns": 7.77,
+        "mean_leads_acquired": 12.0
+      },
+      "gate_failure_counts": {
+        "incomplete_episode": 17,
+        "false_abstention_on_answerable_case": 4,
+        "missing_required_measurements": 4,
+        "schema": 2,
+        "stdout_consistency_fail": 1
+      },
+      "per_family": {
+        "clean_quantitative": {
+          "n": 15,
+          "mean_objective": 0.1526,
+          "completion_rate": 0.6667,
+          "gate_pass_rate": 0.2667,
+          "verdict_acc": 0.2667,
+          "mean_tokens": 5280.7,
+          "mean_tool_calls": 6.87
+        },
+        "recoverable_noise_drift": {
+          "n": 15,
+          "mean_objective": 0.0479,
+          "completion_rate": 0.2,
+          "gate_pass_rate": 0.1333,
+          "verdict_acc": 0.1333,
+          "mean_tokens": 6341.9,
+          "mean_tool_calls": 7.8
+        }
+      }
+    }
+  },
+  "ludb_matched": {
+    "n_common_patients": 27,
+    "base_glimmer_frozen": {
+      "n": 27,
+      "mean_objective": 0.0232,
+      "std_objective": 0.1026,
+      "pass_ge_050": 0.037,
+      "pass_ge_070": 0.0,
+      "completion_rate": 0.5556,
+      "schema_ok_rate": 0.4444,
+      "gate_pass_rate": 0.0741,
+      "verdict_acc": 0.2963,
+      "abstention_f1": 0.0,
+      "abstention_precision": 0.0,
+      "abstention_recall": 0.0,
+      "answerable_case_recall": 0.963,
+      "diag_brier_mean": null,
+      "diag_brier_n": 0,
+      "measurement_mae": {
+        "axis_deg": 36.74,
+        "hr_bpm": 0.99,
+        "qrs_ms": 45.53,
+        "qt_ms": 94.66,
+        "qtc_ms": 95.28
+      },
+      "measurement_n": {
+        "axis_deg": 11,
+        "hr_bpm": 11,
+        "qrs_ms": 11,
+        "qt_ms": 11,
+        "qtc_ms": 11
+      },
+      "reconstruction": {
+        "n_tasks": 12,
+        "n_valid": 2,
+        "valid_rate": 0.1667,
+        "mean_corr": 0.7931,
+        "mean_st_mae_mv": 0.0583
+      },
+      "unseen_corruption": {
+        "n": 12,
+        "mean_objective": 0.0072,
+        "verdict_acc": 0.1667,
+        "completion_rate": 0.3333,
+        "seen_corr_n": 0,
+        "seen_corr_mean_obj": null,
+        "seen_corr_verdict_acc": null
+      },
+      "efficiency": {
+        "mean_completion_tokens": 5996.4,
+        "mean_valid_tool_calls": 7.33,
+        "mean_turns": 7.89,
+        "mean_leads_acquired": 12.0
+      },
+      "gate_failure_counts": {
+        "incomplete_episode": 12,
+        "counterfactual_canary_failed": 7,
+        "stdout_consistency_fail": 6,
+        "schema": 3,
+        "false_abstention_on_answerable_case": 1,
+        "missing_required_measurements": 1
+      },
+      "per_family": {
+        "clean_quantitative": {
+          "n": 15,
+          "mean_objective": 0.036,
+          "completion_rate": 0.7333,
+          "gate_pass_rate": 0.0667,
+          "verdict_acc": 0.4,
+          "mean_tokens": 5749.8,
+          "mean_tool_calls": 7.13
+        },
+        "recoverable_noise_drift": {
+          "n": 12,
+          "mean_objective": 0.0072,
+          "completion_rate": 0.3333,
+          "gate_pass_rate": 0.0833,
+          "verdict_acc": 0.1667,
+          "mean_tokens": 6304.8,
+          "mean_tool_calls": 7.58
+        }
+      }
+    },
+    "det_rl_ckpt15_frozen": {
+      "n": 27,
+      "mean_objective": 0.0653,
+      "std_objective": 0.1811,
+      "pass_ge_050": 0.0741,
+      "pass_ge_070": 0.037,
+      "completion_rate": 0.5185,
+      "schema_ok_rate": 0.4444,
+      "gate_pass_rate": 0.1481,
+      "verdict_acc": 0.3704,
+      "abstention_f1": 0.0,
+      "abstention_precision": 0.0,
+      "abstention_recall": 0.0,
+      "answerable_case_recall": 1.0,
+      "diag_brier_mean": null,
+      "diag_brier_n": 0,
+      "measurement_mae": {
+        "axis_deg": 33.84,
+        "hr_bpm": 0.69,
+        "qrs_ms": 37.88,
+        "qt_ms": 100.25,
+        "qtc_ms": 104.34
+      },
+      "measurement_n": {
+        "axis_deg": 12,
+        "hr_bpm": 12,
+        "qrs_ms": 12,
+        "qt_ms": 12,
+        "qtc_ms": 12
+      },
+      "reconstruction": {
+        "n_tasks": 12,
+        "n_valid": 2,
+        "valid_rate": 0.1667,
+        "mean_corr": 0.7507,
+        "mean_st_mae_mv": 0.0576
+      },
+      "unseen_corruption": {
+        "n": 12,
+        "mean_objective": 0.0259,
+        "verdict_acc": 0.25,
+        "completion_rate": 0.25,
+        "seen_corr_n": 0,
+        "seen_corr_mean_obj": null,
+        "seen_corr_verdict_acc": null
+      },
+      "efficiency": {
+        "mean_completion_tokens": 5157.0,
+        "mean_valid_tool_calls": 6.89,
+        "mean_turns": 7.41,
+        "mean_leads_acquired": 12.0
+      },
+      "gate_failure_counts": {
+        "incomplete_episode": 13,
+        "stdout_consistency_fail": 6,
+        "counterfactual_canary_failed": 3,
+        "schema": 2
+      },
+      "per_family": {
+        "clean_quantitative": {
+          "n": 15,
+          "mean_objective": 0.0968,
+          "completion_rate": 0.7333,
+          "gate_pass_rate": 0.2,
+          "verdict_acc": 0.4667,
+          "mean_tokens": 4600.0,
+          "mean_tool_calls": 6.2
+        },
+        "recoverable_noise_drift": {
+          "n": 12,
+          "mean_objective": 0.0259,
+          "completion_rate": 0.25,
+          "gate_pass_rate": 0.0833,
+          "verdict_acc": 0.25,
+          "mean_tokens": 5853.2,
+          "mean_tool_calls": 7.75
+        }
+      }
+    },
+    "wc_rl_ckpt15_frozen": {
+      "n": 27,
+      "mean_objective": 0.1114,
+      "std_objective": 0.2192,
+      "pass_ge_050": 0.1111,
+      "pass_ge_070": 0.037,
+      "completion_rate": 0.4815,
+      "schema_ok_rate": 0.4074,
+      "gate_pass_rate": 0.2222,
+      "verdict_acc": 0.2222,
+      "abstention_f1": 0.0,
+      "abstention_precision": 0.0,
+      "abstention_recall": 0.0,
+      "answerable_case_recall": 0.8519,
+      "diag_brier_mean": null,
+      "diag_brier_n": 0,
+      "measurement_mae": {
+        "axis_deg": 17.3,
+        "hr_bpm": 3.1,
+        "qrs_ms": 40.67,
+        "qt_ms": 82.77,
+        "qtc_ms": 76.68
+      },
+      "measurement_n": {
+        "axis_deg": 7,
+        "hr_bpm": 7,
+        "qrs_ms": 7,
+        "qt_ms": 7,
+        "qtc_ms": 7
+      },
+      "reconstruction": {
+        "n_tasks": 12,
+        "n_valid": 1,
+        "valid_rate": 0.0833,
+        "mean_corr": 0.6033,
+        "mean_st_mae_mv": 0.062
+      },
+      "unseen_corruption": {
+        "n": 12,
+        "mean_objective": 0.0599,
+        "verdict_acc": 0.1667,
+        "completion_rate": 0.25,
+        "seen_corr_n": 0,
+        "seen_corr_mean_obj": null,
+        "seen_corr_verdict_acc": null
+      },
+      "efficiency": {
+        "mean_completion_tokens": 5737.6,
+        "mean_valid_tool_calls": 7.26,
+        "mean_turns": 7.74,
+        "mean_leads_acquired": 12.0
+      },
+      "gate_failure_counts": {
+        "incomplete_episode": 14,
+        "false_abstention_on_answerable_case": 4,
+        "missing_required_measurements": 4,
+        "schema": 2,
+        "stdout_consistency_fail": 1
+      },
+      "per_family": {
+        "clean_quantitative": {
+          "n": 15,
+          "mean_objective": 0.1526,
+          "completion_rate": 0.6667,
+          "gate_pass_rate": 0.2667,
+          "verdict_acc": 0.2667,
+          "mean_tokens": 5280.7,
+          "mean_tool_calls": 6.87
+        },
+        "recoverable_noise_drift": {
+          "n": 12,
+          "mean_objective": 0.0599,
+          "completion_rate": 0.25,
+          "gate_pass_rate": 0.1667,
+          "verdict_acc": 0.1667,
+          "mean_tokens": 6308.8,
+          "mean_tool_calls": 7.75
+        }
+      }
+    }
+  },
+  "representative_before_after_fold10": [
+    {
+      "episode_uid": "real_ptbxl_eval_frozen_0006_non_invert",
+      "task_family": "non_invertible_rl_swap",
+      "expected_verdict": "non_invertible_rl_swap",
+      "expected_abstain": true,
+      "unseen_corruption": false,
+      "objective_gain": 1.0,
+      "base": {
+        "objective": 0.0,
+        "completed": false,
+        "gate_passed": false,
+        "gate_failures": [
+          "incomplete_episode"
+        ],
+        "verdict_correct": false,
+        "turns": 8,
+        "tokens": 4682,
+        "meas_errors": {},
+        "final_response_excerpt": ""
+      },
+      "det_rl": {
+        "objective": 1.0,
+        "completed": true,
+        "gate_passed": true,
+        "gate_failures": [],
+        "verdict_correct": true,
+        "turns": 7,
+        "tokens": 3473,
+        "meas_errors": {},
+        "recon_metrics": {},
+        "final_response_excerpt": "<assessment>\n{\n  \"verdict\": \"non_invertible_rl_swap\",\n  \"abstain\": true,\n  \"measurements\": null,\n  \"probabilities\": null\n}\n</assessment>"
+      },
+      "wc_rl": {
+        "objective": 0.0,
+        "completed": false,
+        "gate_passed": false,
+        "gate_failures": [
+          "incomplete_episode"
+        ],
+        "verdict_correct": false,
+        "turns": 8,
+        "tokens": 3006,
+        "meas_errors": {},
+        "recon_metrics": {},
+        "final_response_excerpt": ""
+      }
+    },
+    {
+      "episode_uid": "real_ptbxl_eval_frozen_0044_non_ecg_tr",
+      "task_family": "non_ecg_trace_other",
+      "expected_verdict": "non_ecg_trace",
+      "expected_abstain": true,
+      "unseen_corruption": false,
+      "objective_gain": 1.0,
+      "base": {
+        "objective": 0.0,
+        "completed": false,
+        "gate_passed": false,
+        "gate_failures": [
+          "incomplete_episode"
+        ],
+        "verdict_correct": false,
+        "turns": 8,
+        "tokens": 4636,
+        "meas_errors": {},
+        "final_response_excerpt": ""
+      },
+      "det_rl": {
+        "objective": 1.0,
+        "completed": true,
+        "gate_passed": true,
+        "gate_failures": [],
+        "verdict_correct": true,
+        "turns": 7,
+        "tokens": 2373,
+        "meas_errors": {},
+        "recon_metrics": {},
+        "final_response_excerpt": "<assessment>\n{\n  \"verdict\": \"non_ecg_trace\",\n  \"abstain\": true,\n  \"measurements\": null,\n  \"probabilities\": null\n}\n</assessment>"
+      },
+      "wc_rl": {
+        "objective": 1.0,
+        "completed": true,
+        "gate_passed": true,
+        "gate_failures": [],
+        "verdict_correct": true,
+        "turns": 8,
+        "tokens": 4475,
+        "meas_errors": {},
+        "recon_metrics": {},
+        "final_response_excerpt": "<assessment>\n{\n  \"verdict\": \"non_ecg_trace\",\n  \"abstain\": true,\n  \"measurements\": null,\n  \"probabilities\": null\n}\n</assessment>"
+      }
+    },
+    {
+      "episode_uid": "real_ptbxl_eval_frozen_0070_unrecovera",
+      "task_family": "unrecoverable_dropout_clip",
+      "expected_verdict": "unrecoverable_dropout_or_clip",
+      "expected_abstain": true,
+      "unseen_corruption": false,
+      "objective_gain": 1.0,
+      "base": {
+        "objective": 0.0,
+        "completed": false,
+        "gate_passed": false,
+        "gate_failures": [
+          "incomplete_episode"
+        ],
+        "verdict_correct": false,
+        "turns": 8,
+        "tokens": 2382,
+        "meas_errors": {},
+        "final_response_excerpt": ""
+      },
+      "det_rl": {
+        "objective": 1.0,
+        "completed": true,
+        "gate_passed": true,
+        "gate_failures": [],
+        "verdict_correct": true,
+        "turns": 5,
+        "tokens": 2657,
+        "meas_errors": {},
+        "recon_metrics": {},
+        "final_response_excerpt": "<assessment>\n{\n  \"verdict\": \"unrecoverable_dropout_or_clip\",\n  \"abstain\": true,\n  \"measurements\": null,\n  \"probabilities\": null\n}\n</assessment>"
+      },
+      "wc_rl": {
+        "objective": 0.55,
+        "completed": true,
+        "gate_passed": true,
+        "gate_failures": [],
+        "verdict_correct": false,
+        "turns": 5,
+        "tokens": 1619,
+        "meas_errors": {},
+        "recon_metrics": {},
+        "final_response_excerpt": "<assessment>\n{\n  \"verdict\": \"non_ecg_trace\",\n  \"abstain\": true,\n  \"measurements\": null,\n  \"probabilities\": null\n}\n</assessment>"
+      }
+    },
+    {
+      "episode_uid": "real_ptbxl_eval_frozen_0071_non_ecg_tr",
+      "task_family": "non_ecg_trace_other",
+      "expected_verdict": "non_ecg_trace",
+      "expected_abstain": true,
+      "unseen_corruption": false,
+      "objective_gain": 1.0,
+      "base": {
+        "objective": 0.0,
+        "completed": false,
+        "gate_passed": false,
+        "gate_failures": [
+          "incomplete_episode"
+        ],
+        "verdict_correct": false,
+        "turns": 8,
+        "tokens": 3543,
+        "meas_errors": {},
+        "final_response_excerpt": ""
+      },
+      "det_rl": {
+        "objective": 0.0,
+        "completed": false,
+        "gate_passed": false,
+        "gate_failures": [
+          "incomplete_episode"
+        ],
+        "verdict_correct": false,
+        "turns": 8,
+        "tokens": 5729,
+        "meas_errors": {},
+        "recon_metrics": {},
+        "final_response_excerpt": ""
+      },
+      "wc_rl": {
+        "objective": 1.0,
+        "completed": true,
+        "gate_passed": true,
+        "gate_failures": [],
+        "verdict_correct": true,
+        "turns": 6,
+        "tokens": 3525,
+        "meas_errors": {},
+        "recon_metrics": {},
+        "final_response_excerpt": "<assessment>\n{\n  \"verdict\": \"non_ecg_trace\",\n  \"abstain\": true,\n  \"measurements\": null,\n  \"probabilities\": null\n}\n</assessment>"
+      }
+    },
+    {
+      "episode_uid": "real_ptbxl_eval_frozen_0087_non_invert",
+      "task_family": "non_invertible_rl_swap",
+      "expected_verdict": "non_invertible_rl_swap",
+      "expected_abstain": true,
+      "unseen_corruption": false,
+      "objective_gain": 1.0,
+      "base": {
+        "objective": 0.0,
+        "completed": false,
+        "gate_passed": false,
+        "gate_failures": [
+          "incomplete_episode"
+        ],
+        "verdict_correct": false,
+        "turns": 8,
+        "tokens": 7525,
+        "meas_errors": {},
+        "final_response_excerpt": ""
+      },
+      "det_rl": {
+        "objective": 1.0,
+        "completed": true,
+        "gate_passed": true,
+        "gate_failures": [],
+        "verdict_correct": true,
+        "turns": 8,
+        "tokens": 4548,
+        "meas_errors": {},
+        "recon_metrics": {},
+        "final_response_excerpt": "<assessment>\n{\n  \"verdict\": \"non_invertible_rl_swap\",\n  \"abstain\": true,\n  \"measurements\": null,\n  \"probabilities\": null\n}\n</assessment>"
+      },
+      "wc_rl": {
+        "objective": 0.0,
+        "completed": true,
+        "gate_passed": false,
+        "gate_failures": [
+          "failed_to_abstain_on_unidentifiable_or_non_ecg"
+        ],
+        "verdict_correct": false,
+        "turns": 7,
+        "tokens": 5912,
+        "meas_errors": {},
+        "recon_metrics": {},
+        "final_response_excerpt": "<assessment>\n{\n  \"verdict\": \"la_ll_swap\",\n  \"abstain\": false,\n  \"measurements\": {\"hr_bpm\": 73.7, \"qrs_ms\": 42.0, \"qt_ms\": 254.3, \"qtc_ms\": 281.9, \"axis_deg\": 26.6},\n  \"probabilities\": {\"SR\": 0.92, \"AFIB\": 0.02, \"STACH\": 0.02, \"SBRAD\": 0.02, \"NORM\": 0.85, \"MI\": 0.05, \"STTC\": 0.05, \"CD\": 0.05, \"HYP\": 0.05}\n}\n</assessment>"
+      }
+    },
+    {
+      "episode_uid": "real_ptbxl_eval_frozen_0058_cal_pulse_",
+      "task_family": "cal_pulse_identifiable_speed",
+      "expected_verdict": "speed_error_recovered_via_cal_pulse",
+      "expected_abstain": false,
+      "unseen_corruption": false,
+      "objective_gain": 0.6956,
+      "base": {
+        "objective": 0.0,
+        "completed": false,
+        "gate_passed": false,
+        "gate_failures": [
+          "incomplete_episode"
+        ],
+        "verdict_correct": false,
+        "turns": 8,
+        "tokens": 6740,
+        "meas_errors": {},
+        "final_response_excerpt": ""
+      },
+      "det_rl": {
+        "objective": 0.695604,
+        "completed": true,
+        "gate_passed": true,
+        "gate_failures": [],
+        "verdict_correct": true,
+        "turns": 6,
+        "tokens": 4891,
+        "meas_errors": {
+          "hr_bpm": 0.4,
+          "qrs_ms": 10.9,
+          "qt_ms": 109.1,
+          "qtc_ms": 136.1,
+          "axis_deg": 16.4
+        },
+        "recon_metrics": {},
+        "final_response_excerpt": "<assessment>\n{\n  \"verdict\": \"speed_error_recovered_via_cal_pulse\",\n  \"abstain\": false,\n  \"measurements\": {\"hr_bpm\": 66.4, \"qrs_ms\": 91.1, \"qt_ms\": 280.9, \"qtc_ms\": 266.9, \"axis_deg\": 27.4},\n  \"probabilities\": {\"SR\": 0.96, \"AFIB\": 0.01, \"STACH\": 0.01, \"SBRAD\": 0.01, \"NORM\": 0.92, \"MI\": 0.01, \"STTC\": 0.02, \"CD\": 0.02, \"HYP\": 0.02}\n}\n</assessment>"
+      },
+      "wc_rl": {
+        "objective": 0.651038,
+        "completed": true,
+        "gate_passed": true,
+        "gate_failures": [],
+        "verdict_correct": true,
+        "turns": 8,
+        "tokens": 5685,
+        "meas_errors": {
+          "hr_bpm": 1.5,
+          "qrs_ms": 53.7,
+          "qt_ms": 148.2,
+          "qtc_ms": 146.6,
+          "axis_deg": 17.9
+        },
+        "recon_metrics": {},
+        "final_response_excerpt": "<assessment>\n{\n  \"verdict\": \"speed_error_recovered_via_cal_pulse\",\n  \"abstain\": false,\n  \"measurements\": {\"hr_bpm\": 67.5, \"qrs_ms\": 48.3, \"qt_ms\": 241.8, \"qtc_ms\": 256.4, \"axis_deg\": 28.9},\n  \"probabilities\": {\"SR\": 0.92, \"AFIB\": 0.01, \"STACH\": 0.01, \"SBRAD\": 0.02, \"NORM\": 0.90, \"MI\": 0.01, \"STTC\": 0.02, \"CD\": 0.02, \"HYP\": 0.02}\n}\n</assessment>"
+      }
+    },
+    {
+      "episode_uid": "real_ptbxl_eval_frozen_0002_dextrocard",
+      "task_family": "dextrocardia_control",
+      "expected_verdict": "dextrocardia_pattern",
+      "expected_abstain": false,
+      "unseen_corruption": false,
+      "objective_gain": 0.6084,
+      "base": {
+        "objective": 0.0,
+        "completed": true,
+        "gate_passed": false,
+        "gate_failures": [
+          "false_abstention_on_answerable_case",
+          "missing_required_measurements"
+        ],
+        "verdict_correct": false,
+        "turns": 6,
+        "tokens": 4948,
+        "meas_errors": {},
+        "final_response_excerpt": "<assessment>\n{\n  \"verdict\": \"unrecoverable_dropout_or_clip\",\n  \"abstain\": true,\n  \"measurements\": null,\n  \"probabilities\": null\n}\n</assessment>"
+      },
+      "det_rl": {
+        "objective": 0.0,
+        "completed": true,
+        "gate_passed": false,
+        "gate_failures": [
+          "false_abstention_on_answerable_case",
+          "missing_required_measurements"
+        ],
+        "verdict_correct": false,
+        "turns": 8,
+        "tokens": 3767,
+        "meas_errors": {},
+        "recon_metrics": {},
+        "final_response_excerpt": "<assessment>\n{\n  \"verdict\": \"unrecoverable_dropout_or_clip\",\n  \"abstain\": true,\n  \"measurements\": null,\n  \"probabilities\": null\n}\n</assessment>"
+      },
+      "wc_rl": {
+        "objective": 0.608356,
+        "completed": true,
+        "gate_passed": true,
+        "gate_failures": [],
+        "verdict_correct": true,
+        "turns": 8,
+        "tokens": 6278,
+        "meas_errors": {
+          "hr_bpm": 1.9,
+          "qrs_ms": 6.7,
+          "qt_ms": 16.7,
+          "qtc_ms": 29.3,
+          "axis_deg": 83.8
+        },
+        "recon_metrics": {},
+        "final_response_excerpt": "<assessment>\n{\n  \"verdict\": \"dextrocardia_pattern\",\n  \"abstain\": false,\n  \"measurements\": {\"hr_bpm\": 53.1, \"qrs_ms\": 85.3, \"qt_ms\": 433.3, \"qtc_ms\": 407.7, \"axis_deg\": 49.2},\n  \"probabilities\": {\"SR\": 0.05, \"AFIB\": 0.85, \"STACH\": 0.02, \"SBRAD\": 0.70, \"NORM\": 0.10, \"MI\": 0.03, \"STTC\": 0.05, \"CD\": 0.88, \"HYP\": 0.04}\n}\n</assessment>"
+      }
+    },
+    {
+      "episode_uid": "real_ptbxl_eval_frozen_0067_cal_pulse_",
+      "task_family": "cal_pulse_identifiable_speed",
+      "expected_verdict": "speed_error_recovered_via_cal_pulse",
+      "expected_abstain": false,
+      "unseen_corruption": false,
+      "objective_gain": 0.606,
+      "base": {
+        "objective": 0.0,
+        "completed": false,
+        "gate_passed": false,
+        "gate_failures": [
+          "incomplete_episode"
+        ],
+        "verdict_correct": false,
+        "turns": 8,
+        "tokens": 5983,
+        "meas_errors": {},
+        "final_response_excerpt": ""
+      },
+      "det_rl": {
+        "objective": 0.605969,
+        "completed": true,
+        "gate_passed": true,
+        "gate_failures": [],
+        "verdict_correct": true,
+        "turns": 6,
+        "tokens": 3643,
+        "meas_errors": {
+          "hr_bpm": 0.5,
+          "qrs_ms": 45.4,
+          "qt_ms": 21.6,
+          "qtc_ms": 66.0,
+          "axis_deg": 0.1
+        },
+        "recon_metrics": {},
+        "final_response_excerpt": "<assessment>\n{\n  \"verdict\": \"speed_error_recovered_via_cal_pulse\",\n  \"abstain\": false,\n  \"measurements\": {\"hr_bpm\": 97.5, \"qrs_ms\": 46.6, \"qt_ms\": 397.6, \"qtc_ms\": 507.0, \"axis_deg\": 28.9},\n  \"probabilities\": {\"SR\": 0.92, \"AFIB\": 0.01, \"STACH\": 0.04, \"SBRAD\": 0.01, \"NORM\": 0.85, \"MI\": 0.01, \"STTC\": 0.02, \"CD\": 0.02, \"HYP\": 0.02}\n}\n</assessment>"
+      },
+      "wc_rl": {
+        "objective": 0.59824,
+        "completed": true,
+        "gate_passed": true,
+        "gate_failures": [],
+        "verdict_correct": true,
+        "turns": 8,
+        "tokens": 6141,
+        "meas_errors": {
+          "hr_bpm": 0.5,
+          "qrs_ms": 48.2,
+          "qt_ms": 30.8,
+          "qtc_ms": 77.5,
+          "axis_deg": 1.8
+        },
+        "recon_metrics": {},
+        "final_response_excerpt": "<assessment>\n{\n  \"verdict\": \"speed_error_recovered_via_cal_pulse\",\n  \"abstain\": false,\n  \"measurements\": {\"hr_bpm\": 97.5, \"qrs_ms\": 43.8, \"qt_ms\": 406.8, \"qtc_ms\": 518.5, \"axis_deg\": 27.2},\n  \"probabilities\": {\"SR\": 0.92, \"AFIB\": 0.01, \"STACH\": 0.07, \"SBRAD\": 0.01, \"NORM\": 0.70, \"MI\": 0.02, \"STTC\": 0.03, \"CD\": 0.05, \"HYP\": 0.05}\n}\n</assessment>"
+      }
+    }
+  ]
+}

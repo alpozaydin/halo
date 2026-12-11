@@ -1,0 +1,19 @@
+{
+  "adapter_dir": "/Users/ahmeterdempmk/Desktop/halo-competition/research/cardiolab_audit/checkpoints/wc_opt_ckpt15",
+  "r": 32,
+  "lora_alpha": 64,
+  "base_model_name_or_path": "meta-models/Muse-Glimmer-30B",
+  "tensor_count": 728,
+  "expected_tensor_count": 728,
+  "lora_a_count": 364,
+  "lora_b_count": 364,
+  "nonzero_lora_b_count": 364,
+  "total_trainable_params": 191692800,
+  "vision_leak_keys": [],
+  "nonfinite_keys": [],
+  "lora_b_norm_min": 0.008392,
+  "lora_b_norm_mean": 0.050193,
+  "lora_b_norm_max": 0.101672,
+  "file_size_mb": 365.73,
+  "passed": true
+}

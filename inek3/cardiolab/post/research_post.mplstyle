@@ -1,0 +1,57 @@
+# Research-post chart style. Plain: white, greys, one brand color (orange) for our model only.
+# Load through research_fig.use(), which registers ./fonts. Width 6.4 in = 640 px text column at 100 dpi.
+
+font.family:        sans-serif
+font.sans-serif:    Hanken Grotesk, Helvetica Neue, Arial
+font.size:          9.5
+text.color:         1A1A1A
+
+axes.prop_cycle:    cycler('color', ['E8590C', '333333', '8C8C8C', 'BDBDBD'])
+axes.facecolor:     FFFFFF
+axes.edgecolor:     C8C8C8
+axes.linewidth:     0.8
+axes.labelcolor:    555555
+axes.labelsize:     9
+axes.labelpad:      6
+axes.titlesize:     9.5
+axes.titleweight:   semibold
+axes.titlelocation: left
+axes.titlepad:      6
+axes.spines.top:    False
+axes.spines.right:  False
+axes.grid:          True
+axes.grid.axis:     y
+axes.axisbelow:     True
+axes.xmargin:       0.02
+grid.color:         EBEBEB
+grid.linewidth:     0.7
+
+xtick.color:        6E6E6E
+ytick.color:        6E6E6E
+xtick.labelsize:    8.5
+ytick.labelsize:    8.5
+xtick.major.size:   0
+ytick.major.size:   0
+xtick.major.pad:    5
+ytick.major.pad:    5
+
+lines.linewidth:    1.2
+lines.markersize:   4
+lines.solid_capstyle: round
+patch.linewidth:    0
+errorbar.capsize:   0
+
+legend.frameon:     False
+legend.fontsize:    8.5
+
+figure.figsize:     6.4, 3.4
+figure.dpi:         100
+figure.facecolor:   FFFFFF
+figure.constrained_layout.use: True
+
+savefig.dpi:        200
+savefig.format:     svg
+savefig.facecolor:  FFFFFF
+savefig.bbox:       tight
+savefig.pad_inches: 0.03
+svg.fonttype:       path

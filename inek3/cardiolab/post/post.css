@@ -1,0 +1,104 @@
+/* Research post. Plain on purpose: white page, ink and greys, hairline rules.
+   The only color is the brand orange, and it appears only where it marks our model.
+   Fonts (OFL, ./fonts, Turkish glyphs verified): Literata for text, Hanken Grotesk for UI, captions, tables. */
+
+@font-face { font-family: Literata; font-weight: 400; src: url(fonts/Literata-400.woff2) format("woff2"); font-display: swap; }
+@font-face { font-family: Literata; font-weight: 400; font-style: italic; src: url(fonts/Literata-400italic.woff2) format("woff2"); font-display: swap; }
+@font-face { font-family: Literata; font-weight: 600; src: url(fonts/Literata-600.woff2) format("woff2"); font-display: swap; }
+@font-face { font-family: "Hanken Grotesk"; font-weight: 400; src: url(fonts/HankenGrotesk-400.woff2) format("woff2"); font-display: swap; }
+@font-face { font-family: "Hanken Grotesk"; font-weight: 500; src: url(fonts/HankenGrotesk-500.woff2) format("woff2"); font-display: swap; }
+@font-face { font-family: "Hanken Grotesk"; font-weight: 600; src: url(fonts/HankenGrotesk-600.woff2) format("woff2"); font-display: swap; }
+
+:root {
+  --bg: #FFFFFF; --ink: #1A1A1A; --ink-2: #555555; --muted: #6E6E6E; --faint: #A6A6A6;
+  --rule: #E3E3E3; --ours: #E8590C;
+  --serif: Literata, Charter, Georgia, serif;
+  --sans: "Hanken Grotesk", -apple-system, "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  --measure: 640px; --rail: 190px; --note: 220px; --gap: 52px;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.62 var(--serif); -webkit-font-smoothing: antialiased; }
+a { color: inherit; text-decoration: underline; text-decoration-color: var(--faint); text-underline-offset: 2px; }
+
+.site { display: flex; justify-content: space-between; padding: 18px 24px; font: 15px var(--sans); }
+.site .name { font-weight: 600; text-decoration: none; }
+.site nav a { margin-left: 24px; text-decoration: none; color: var(--ink-2); }
+
+/* One grid for head and body, so the title sits on the text column */
+.grid { display: grid; grid-template-columns: var(--rail) minmax(0, var(--measure)) var(--note); gap: 0 var(--gap); justify-content: center; padding: 0 24px; }
+.grid > .main { grid-column: 2; min-width: 0; }
+
+.head { margin: 72px 0 44px; }
+.head h1 { font: 600 38px/1.18 var(--serif); letter-spacing: -.012em; margin: 0 0 18px; text-wrap: balance; }
+.head .meta { font: 15px/1.5 var(--sans); color: var(--ink-2); margin: 0; }
+.head .meta .date { color: var(--muted); }
+
+.toc { grid-column: 1; grid-row: 1; position: sticky; top: 28px; align-self: start; font: 14px/1.4 var(--sans); }
+.toc a { display: block; padding: 4px 0; text-decoration: none; color: var(--muted); }
+.toc a.active { color: var(--ink); }
+
+article { padding-bottom: 96px; counter-reset: fig note; }
+article p, article ul, article ol { margin: 0 0 1.05em; }
+article h2 { font: 600 24px/1.3 var(--serif); margin: 2.3em 0 .6em; }
+article h3 { font: 600 16.5px/1.4 var(--sans); margin: 1.9em 0 .4em; }
+
+/* Sidenotes */
+.note-ref { counter-increment: note; }
+.note-ref::after { content: counter(note); font: 11px var(--sans); vertical-align: super; margin-left: 1px; }
+.note { float: right; clear: right; width: var(--note); margin: .2em calc(-1 * (var(--note) + var(--gap))) 1em 0;
+        font: 13.5px/1.45 var(--sans); color: var(--ink-2); }
+.note::before { content: counter(note) ". "; }
+
+/* Figures: plain caption below; first sentence carries the claim */
+figure { margin: 2.2em 0; counter-increment: fig; }
+figure img, figure > svg { display: block; width: 100%; height: auto; }
+figcaption { margin-top: 12px; font: 14px/1.5 var(--sans); color: var(--ink-2); }
+figcaption::before { content: "Figure " counter(fig) ". "; font-weight: 600; color: var(--ink); }
+
+/* Transcript comparison */
+.tx { width: 100%; border-collapse: collapse; font: 15.5px/1.5 var(--sans); border: 0; }
+.tx td { padding: 8px 0; border-bottom: 1px solid var(--rule); vertical-align: top; }
+.tx td:first-child { width: 88px; color: var(--muted); font-size: 13.5px; padding-top: 10px; }
+.tx tr:first-child td { border-top: 1px solid var(--ink); }
+.tx .gloss { display: block; font: italic 14px/1.45 var(--serif); color: var(--muted); }
+.tx del { text-decoration: line-through; text-decoration-color: var(--ink); color: var(--muted); }
+.tx ins { text-decoration: none; color: var(--ours); font-weight: 600; }
+
+/* Audio example */
+.audio { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; border-top: 1px solid var(--ink); padding-top: 12px; }
+.audio .label { font: 600 14px var(--sans); }
+.audio .label span { font-weight: 400; color: var(--muted); margin-left: 6px; }
+.audio .wave { display: block; margin: 10px 0 8px; }
+.audio audio { width: 100%; height: 32px; }
+.audio p { font: 14.5px/1.45 var(--sans); color: var(--ink-2); margin: 8px 0 0; }
+
+/* Tables */
+table.data { width: 100%; border-collapse: collapse; font: 14.5px/1.4 var(--sans); font-variant-numeric: tabular-nums; }
+table.data th { font-weight: 500; color: var(--muted); text-align: left; padding: 8px 10px; border-top: 1px solid var(--ink); border-bottom: 1px solid var(--rule); }
+table.data td { padding: 8px 10px; border-bottom: 1px solid var(--rule); }
+table.data .num { text-align: right; }
+table.data tr.ours td:first-child { font-weight: 600; }
+table.data .ci { color: var(--faint); font-weight: 400; margin-left: 3px; }
+
+code { font: .86em var(--mono); overflow-wrap: anywhere; }
+pre { font: 13px/1.55 var(--mono); background: #F6F6F6; padding: 12px 14px; overflow-x: auto; max-width: 100%; }
+
+@media (max-width: 1140px) {
+  .grid { grid-template-columns: minmax(0, var(--measure)); }
+  .grid > .main { grid-column: 1; min-width: 0; }
+  .toc { display: none; }
+  .note { float: none; display: block; width: auto; margin: 0 0 1em; color: var(--muted); }
+}
+@media (max-width: 640px) {
+  body { font-size: 16.5px; }
+  .site { flex-wrap: wrap; gap: 8px; padding: 14px 16px; }
+  .site nav a { margin-left: 14px; }
+  .site nav a:first-child { margin-left: 0; }
+  .grid { padding: 0 16px; }
+  .head { margin: 40px 0 28px; }
+  .head h1 { font-size: 30px; }
+  .audio { grid-template-columns: 1fr; gap: 20px; }
+  table.data, .tx { display: block; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+}

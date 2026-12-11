@@ -1,0 +1,13 @@
+{
+  "bubblewrap_constructed": false,
+  "error": "OSError: [Errno 22] Invalid argument: '/tmp/halo_sandbox_17ss0jmq'",
+  "euid": 0,
+  "fail_closed_blocker": "BubblewrapSandbox failed closed on HF Jobs container (likely unprivileged container lacking SYS_ADMIN / seccomp=unconfined). Per security policy, do NOT fall back to local subprocess.",
+  "fullproc_mount_attempted": true,
+  "fullproc_mount_ok": false,
+  "fullproc_mount_stderr": "mount: /run/fullproc: permission denied.\n       dmesg(1) may have more information after failed mount system call.",
+  "has_hf_token_in_parent": true,
+  "security_checks": {},
+  "status": "FAIL",
+  "uid": 0
+}

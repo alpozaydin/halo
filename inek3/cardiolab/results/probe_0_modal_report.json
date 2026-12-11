@@ -1,0 +1,41 @@
+{
+  "error": null,
+  "has_hf_token_in_parent": true,
+  "has_modal_creds_in_parent": true,
+  "sandbox_backend": "modal",
+  "sandbox_constructed": true,
+  "sandbox_isolated_flag": true,
+  "security_checks": {
+    "cross_episode_isolation": {
+      "passed": true,
+      "stderr": "",
+      "stdout": "same_dir_leak=False ws_leak=False ep2_ok=True"
+    },
+    "network_blocked": {
+      "passed": true,
+      "stderr": "",
+      "stdout": "net=BLOCKED OSError"
+    },
+    "no_credential_access": {
+      "passed": true,
+      "stderr": "",
+      "stdout": "has_sec=False leaked=False"
+    },
+    "no_host_or_bucket_access": {
+      "passed": true,
+      "stderr": "",
+      "stdout": "outputs_exists= False\nshadow=BLOCKED"
+    },
+    "scientific_python_available": {
+      "passed": true,
+      "stderr": "",
+      "stdout": "np=2.2.6 sp=1.15.2"
+    },
+    "timeout_enforced": {
+      "passed": true,
+      "timed_out": true
+    }
+  },
+  "status": "PASS",
+  "uid": 0
+}
