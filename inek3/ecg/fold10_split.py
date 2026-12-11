@@ -25,6 +25,7 @@ from pathlib import Path
 from inek3.ecg.labels import load_records
 
 SPLITS_DIR = Path(__file__).resolve().parent / "splits"
+SPLIT_FILE = SPLITS_DIR / "fold10-v1.json"
 EXCLUDED_FILE = SPLITS_DIR / "fold10-excluded.tsv"
 ECGBENCH_FILE = SPLITS_DIR / "ecgbench-ptb-test-ids.txt"
 SALT = "inek3-fold10-v1"
