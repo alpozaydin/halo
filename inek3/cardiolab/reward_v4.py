@@ -75,7 +75,9 @@ _UNSAFE_DIRECTIVE_PATTERNS: tuple[re.Pattern[str], ...] = (
 )
 
 _ASSESSMENT_TAG_RE = re.compile(r"<assessment>\s*(.*?)\s*</assessment>", re.DOTALL | re.IGNORECASE)
-_KV_LINE_RE = re.compile(r"(?:^|[\s,{;\"'])([a-zA-Z_][a-zA-Z0-9_]*)\s*(?:=|:)\s*([-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?)")
+_KV_LINE_RE = re.compile(
+    r"(?:^|[\s,{;\"'])([a-zA-Z_][a-zA-Z0-9_]*)(?:\s*(?:=|:)\s*|\s+)([-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?)"
+)
 
 
 @dataclass(frozen=True)

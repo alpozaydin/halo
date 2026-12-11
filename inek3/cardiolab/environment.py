@@ -512,7 +512,8 @@ class CardioLabForensicsEnvironment(AsyncNativeToolUseEnvironment):
         if EPISODE_ERROR_KEY in trajectory.info or trajectory.info.get(SANDBOX_FAULT_KEY) == SANDBOX_FAULT_INFRA:
             return self._invalid_grade(trajectory, "infrastructure_or_sandbox_fault")
 
-        ctx = context or trajectory.info.get(CONTEXT_KEY) or {}
+        traj_ctx = trajectory.info.get(CONTEXT_KEY) or {}
+        ctx = traj_ctx if "episode_spec" in traj_ctx else (context or traj_ctx)
         try:
             spec = _parse_episode_spec(ctx)
         except Exception as exc:
