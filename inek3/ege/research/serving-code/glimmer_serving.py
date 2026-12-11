@@ -73,19 +73,22 @@ STATEMENTS = ("SR", "AFIB", "STACH", "SBRAD", "NORM", "MI", "STTC", "CD", "HYP")
 # Server command
 # --------------------------------------------------------------------------------------------------------------
 def serve_argv(halo_dir: str, lora_path: str | None = None, *, max_model_len: int = 8192, port: int = 8000,
-               max_num_seqs: int = 64, gpu_memory_utilization: float = 0.92, extra: list[str] | None = None) -> list[str]:
+               max_num_seqs: int = 64, gpu_memory_utilization: float = 0.92, chat_template: str | None = None,
+               extra: list[str] | None = None) -> list[str]:
     """``vllm serve`` argv for base Glimmer (+ our LoRA) inside the Halo vLLM image. Also export VLLM_SERVER_DEV_MODE=0.
 
     max_model_len 8192 covers an ECG request (about 4,200 prompt tokens + ECG_MAX_TOKENS); use 65536 for the
     general-ability check. Reasoning and tool parsers are required: without them the ``to=self`` header lands in
     ``content`` and the statement probabilities of predict.py read the wrong lines.
+    ``chat_template`` replaces Halo's template: the demo passes the eval's inek3/ecg/muse-glimmer-ecg-route.jinja
+    (inek3/ecg/serve.sh), the only one that applies a request's ``answer_route`` kwarg; Halo's ignores it silently.
     """
     argv = [
         "vllm", "serve", MODEL_ID,
         "--revision", MODEL_REVISION,
         "--served-model-name", BASE_NAME,
         "--dtype", "bfloat16",
-        "--chat-template", str(Path(halo_dir) / HALO_TEMPLATE),
+        "--chat-template", chat_template or str(Path(halo_dir) / HALO_TEMPLATE),
         "--reasoning-parser", "muse_glimmer",
         "--enable-auto-tool-choice", "--tool-call-parser", "muse_glimmer",
         "--max-model-len", str(max_model_len),

@@ -1,12 +1,22 @@
 """Demo backend core: the request the demo sends, the parsing it applies and the public HTTP API. No Modal import.
 
-The request contract is NOT defined here. It comes from two places, imported, never retyped:
-- ``glimmer_serving`` (research/deep/r2-serving/glimmer_serving.py, CONTRACT v1): server argv, ``ecg_request`` body
-  (temperature 0, reasoning_effort "low" top-level, max_tokens 1536, logprob_token_ids for exact P(yes)),
-  ``prepare_image`` (render.py:74-79 resize to 2016x1568, JPEG q92), ``parse_reply``, ``statement_probs``.
-- ``inek3.ecg.report`` (Alp's team code): ``build_question`` (the user text) and ``parse_answer`` (the eval parser).
+The request is the team's eval request for one image, not a contract of its own. ``run_eval`` (defaults: forced answer
+route ``user``, decision D14; effort ``low``; ``max_tokens`` 1536; seeds 0,1,2) hands its settings to ``predict``,
+whose ``ask()`` posts:
+  {model, messages: [user: image part, question], temperature 0, max_tokens, logprobs true, top_logprobs 20, seed,
+   chat_template_kwargs: {reasoning_effort, answer_route}}
+``ask()`` is built inside ``predict.main``, so its shape is restated in ``request_body`` below, with every piece that
+predict or report exports imported, never retyped: ``predict._image_part``, ``predict.TOP_LOGPROBS``,
+``report.build_question`` (format (b): measurement lines first, ``with_measurements=True``), ``report.REASONING_EFFORT``.
+``tests/test_eval_request.py`` runs run_eval and predict themselves and checks the two bodies are equal.
+Parsing is the eval's too: ``report.parse_answer`` (decisions, heart rate, box, abstention) and
+``predict.resolve_statement_probs`` (P(yes) from the top-20 alternatives). The three other measurement lines (P waves,
+QRS duration, QRS axis) have no reader in report.py, so ``parse_measurements`` reads them in the format
+``report.measurement_lines`` writes.
 There is no system message (CONTRACT v3 item 15): training rows have none (build_dataset.py:81-85), so the template's
 default system block is part of the trained prompt; a client system message would replace it.
+``glimmer_serving`` still gives the server argv (with the eval's route template), image preparation, served names and
+``parse_reply``.
 
 ``modal_app.py`` wraps this for Modal; ``local_server.py`` runs the same API against r2-serving's stub_server.
 """
@@ -19,6 +29,7 @@ import hashlib
 import io
 import json
 import os
+import re
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -27,11 +38,26 @@ from pathlib import Path
 from typing import Callable
 
 HERE = Path(__file__).resolve().parent
-# Local layout: research/deep/r2-demo/backend -> research/deep/r2-serving; team repo for inek3. In the Modal image
-# both are copied next to this file (/root), so the first sys.path entry already finds them.
-for p in (HERE, HERE.parent.parent / "r2-serving",
-          Path(os.environ.get("INEK3_ROOT", "/Users/egemert/Developer/halo-competition/team-repos/halo-private"))):
-    if p.is_dir() and str(p) not in sys.path:
+
+
+def _find_up(rels: tuple[str, ...], must_contain: str) -> Path | None:
+    """The first <ancestor>/<rel> holding ``must_contain``, closest ancestor first (modal_app.find_up's rule)."""
+    for anc in (HERE, *HERE.parents):
+        for rel in rels:
+            if (anc / rel / must_contain).is_file():
+                return anc / rel
+    return None
+
+
+# glimmer_serving and the team's inek3 package: next to this file in the Modal image (/root), or found upward in the
+# pushed layout (halo-private: inek3/ege/research/serving-code and the repo root) or the research layout.
+# GLIMMER_SERVING_DIR / INEK3_ROOT override, as in modal_app.source_roots.
+SERVING_DIR = Path(os.environ["GLIMMER_SERVING_DIR"]) if os.environ.get("GLIMMER_SERVING_DIR") else _find_up(
+    (".", "r2-serving", "research/deep/r2-serving", "research/serving-code"), "glimmer_serving.py")
+TEAM_ROOT = Path(os.environ["INEK3_ROOT"]) if os.environ.get("INEK3_ROOT") else _find_up(
+    (".", "team-repos/halo-private"), "inek3/ecg/report.py")
+for p in (HERE, SERVING_DIR, TEAM_ROOT):
+    if p is not None and p.is_dir() and str(p) not in sys.path:
         sys.path.append(str(p))
 
 import glimmer_serving as gs  # noqa: E402
@@ -40,22 +66,32 @@ try:  # module level so FastAPI can resolve the handler annotations; the GPU ima
     from fastapi import Body, Request
 except ImportError:  # pragma: no cover
     Body = Request = None
-from inek3.ecg.report import STATEMENTS, build_question, parse_answer  # noqa: E402
+from inek3.ecg import predict as eval_predict  # noqa: E402  (the eval's client)
+from inek3.ecg import report as eval_report  # noqa: E402
+from inek3.ecg.report import ABSTAIN_PREFIX, REASONING_EFFORT, STATEMENTS, build_question, parse_answer  # noqa: E402
 
 SCHEMA = "ecg-read/v1"
 MODELS = {"base": gs.BASE_NAME, "ecg": gs.LORA_NAME}  # demo key -> vLLM served name
 MAX_UPLOAD_BYTES = 8 * 1024 * 1024
 MAX_PIXELS = 40_000_000  # refuse decompression bombs before resizing
 
+# run_eval's defaults, which it passes to predict; they live in run_eval's argparse, not in an importable constant.
+# tests/test_eval_request.py reads them back from the predict command run_eval builds.
+EVAL_ANSWER_ROUTE = "user"  # --answer-route user: the template opens the to=user channel, no reasoning turn (D14)
+EVAL_MAX_TOKENS = 1536  # --max-tokens
+EVAL_SEED = 0  # the first of --seeds 0,1,2; at temperature 0 it changes nothing, it only makes the bodies equal
+
 assert tuple(STATEMENTS) == tuple(gs.STATEMENTS), "team statement order and serving contract disagree"
 
 
 @dataclass(frozen=True)
 class DemoConfig:
-    """Deploy-time switches. ``with_heart_rate`` MUST equal what the adapter's training rows used
-    (build_dataset.py --heart-rates); the question text changes with it."""
+    """Deploy-time switches. Both MUST equal the build flags of the adapter's training rows, since the question text
+    changes with them: ``with_heart_rate`` = build_dataset.py --heart-rates, ``with_measurements`` =
+    --measurement-lines (answer format (b), the shipped checkpoint-1640 and the eval rows: both on)."""
 
     with_heart_rate: bool
+    with_measurements: bool = True
     upload_fit: str = "pad"  # gs.prepare_image fit: "pad" (contract v3 advice for phone uploads) or "stretch"
     adapter_id: str = ""
     adapter_revision: str = ""
@@ -65,29 +101,48 @@ class DemoConfig:
         hr = os.environ.get("ECG_WITH_HEART_RATE")
         if hr not in ("0", "1"):
             raise RuntimeError("set ECG_WITH_HEART_RATE to 0 or 1 to match the adapter's training rows")
-        return DemoConfig(with_heart_rate=hr == "1", upload_fit=os.environ.get("ECG_UPLOAD_FIT") or "pad",
+        meas = os.environ.get("ECG_WITH_MEASUREMENTS") or "1"
+        if meas not in ("0", "1"):
+            raise RuntimeError("ECG_WITH_MEASUREMENTS must be 0 or 1 (default 1, format (b)) to match the training rows")
+        return DemoConfig(with_heart_rate=hr == "1", with_measurements=meas == "1",
+                          upload_fit=os.environ.get("ECG_UPLOAD_FIT") or "pad",
                           adapter_id=os.environ.get("ECG_ADAPTER_ID", ""),
                           adapter_revision=os.environ.get("ECG_ADAPTER_REVISION", ""))
 
 
 def question(cfg: DemoConfig) -> str:
-    q = build_question(cfg.with_heart_rate)
-    assert q == gs.ecg_question(cfg.with_heart_rate), "report.py and glimmer_serving disagree on the question"
-    return q
+    """The rows' question (build_dataset.build_row), which predict sends as written."""
+    return build_question(cfg.with_heart_rate, with_measurements=cfg.with_measurements)
 
 
 def request_body(model_key: str, jpeg: bytes, cfg: DemoConfig) -> dict:
-    """The exact chat-completions body for one model. Identical to gs.ecg_request (tests diff them)."""
-    return gs.ecg_request(MODELS[model_key], jpeg, question(cfg))
+    """The exact chat-completions body for one model: predict's ``ask()`` body for the ``image`` condition, under
+    run_eval's defaults and seed 0. Equal to it but for ``model`` (tests/test_eval_request.py)."""
+    return {
+        "model": MODELS[model_key],
+        "messages": [{"role": "user", "content": [eval_predict._image_part(jpeg),
+                                                  {"type": "text", "text": question(cfg)}]}],
+        "temperature": 0,
+        "max_tokens": EVAL_MAX_TOKENS,
+        "logprobs": True,
+        "top_logprobs": eval_predict.TOP_LOGPROBS,
+        "seed": EVAL_SEED,
+        "chat_template_kwargs": {"reasoning_effort": REASONING_EFFORT, "answer_route": EVAL_ANSWER_ROUTE},
+    }
 
 
 def contract_summary(cfg: DemoConfig) -> dict:
-    """What the page shows under "How this was asked", plus a hash both the eval and the demo can log."""
-    probe = gs.ecg_request(gs.BASE_NAME, None, question(cfg))
-    probe.pop("model")
-    digest = hashlib.sha256(json.dumps(probe, sort_keys=True).encode()).hexdigest()[:12]
-    return {"reasoning_effort": probe["reasoning_effort"], "temperature": probe["temperature"],
-            "max_tokens": probe["max_tokens"], "image_size": list(gs.TRAIN_IMAGE_SIZE), "with_heart_rate": cfg.with_heart_rate,
+    """What the page shows under "How this was asked", plus a hash both the eval and the demo can log (sha256 over
+    the body without model and image, and with the question)."""
+    body = request_body("base", b"", cfg)
+    fixed = {k: v for k, v in body.items() if k not in ("model", "messages")} | {"question": question(cfg)}
+    digest = hashlib.sha256(json.dumps(fixed, sort_keys=True).encode()).hexdigest()[:12]
+    kwargs = body["chat_template_kwargs"]
+    return {"reasoning_effort": kwargs["reasoning_effort"], "answer_route": kwargs["answer_route"],
+            "temperature": body["temperature"], "max_tokens": body["max_tokens"], "seed": body["seed"],
+            "top_logprobs": body["top_logprobs"], "image_size": list(gs.TRAIN_IMAGE_SIZE),
+            "with_heart_rate": cfg.with_heart_rate or cfg.with_measurements,  # format (b) asks the rate as a measurement
+            "with_measurements": cfg.with_measurements,
             "system_message": None, "question": question(cfg), "contract_sha": digest,
             "base_model": f"{gs.MODEL_ID}@{gs.MODEL_REVISION[:7]}",
             "adapter": f"{cfg.adapter_id}@{cfg.adapter_revision[:7]}" if cfg.adapter_id else None}
@@ -119,6 +174,38 @@ def prepare_upload(raw: bytes, fit: str = "pad") -> bytes:
     return gs.prepare_image(raw, fit=fit)
 
 
+def gallery_inputs(gallery_json: Path, model_dir: Path | None = None) -> dict[str, bytes]:
+    """The 2016x1568 model input of every gallery item, by item id, each checked against gallery.json's sha256.
+
+    The inputs (gallery/model/, 8.7 MB) are not in the repo. Each is looked for under ``model_dir`` (same layout as
+    gallery/model), then at <demo>/<model_input>, then where gallery/rows.jsonl names it (the research folder that
+    built the gallery). Raises FileNotFoundError naming every missing item, so a GPU job can check before it starts."""
+    gallery_json = Path(gallery_json)
+    demo = gallery_json.resolve().parent.parent
+    items = json.loads(gallery_json.read_text())["items"]
+    named: dict = {}
+    rows = gallery_json.parent / "rows.jsonl"
+    if rows.is_file():
+        for line in rows.read_text().splitlines():
+            row = json.loads(line)
+            named[(row["ecg_id"], row["variant"])] = Path(json.loads(row["prompt"])[0]["content"][0]["image"])
+    dirs = ([Path(model_dir)] if model_dir else []) + sorted({p.parents[1] for p in named.values()})  # .../gallery/model
+    out, missing = {}, []
+    for it in items:
+        rel = Path(it["model_input"]).relative_to("gallery/model")
+        for c in [*(d / rel for d in dirs[:1]), demo / it["model_input"], named.get((it["ecg_id"], it["kind"])),
+                  *(d / rel for d in dirs[1:])]:
+            if c is not None and c.is_file() and hashlib.sha256(c.read_bytes()).hexdigest() == it["sha256"]:
+                out[it["id"]] = c.read_bytes()
+                break
+        else:
+            missing.append(it["id"])
+    if missing:
+        raise FileNotFoundError(f"gallery model inputs not found or not matching gallery.json: {missing}; "
+                                "pass the folder that holds gallery/model's files")
+    return out
+
+
 def decode_b64(data: str) -> bytes:
     if data.startswith("data:"):
         data = data.split(",", 1)[1]
@@ -133,20 +220,67 @@ def decode_b64(data: str) -> bytes:
 # ---------------------------------------------------------------------------------------------------------------
 # Reading
 # ---------------------------------------------------------------------------------------------------------------
+# The measurement lines report.measurement_lines writes ("P waves: present", "QRS duration: 96 ms", "QRS axis: -30 deg"),
+# tolerating the list markers and bold report.STATEMENT_LINE tolerates. report.parse_answer reads only the heart rate.
+_LINE_HEAD = r"^\s*(?:[-*•]|\d+\.)?\s*\*{0,2}"
+_MEASUREMENT_LINES = {
+    "p_waves": re.compile(_LINE_HEAD + r"P waves\*{0,2}\s*:\s*\*{0,2}(present|absent)\b", re.IGNORECASE | re.MULTILINE),
+    "qrs_duration_ms": re.compile(_LINE_HEAD + r"QRS duration\*{0,2}\s*:\s*\*{0,2}([-+]?\d+(?:\.\d+)?)\s*ms\b",
+                                  re.IGNORECASE | re.MULTILINE),
+    "qrs_axis_deg": re.compile(_LINE_HEAD + r"QRS axis\*{0,2}\s*:\s*\*{0,2}([-+]?\d+(?:\.\d+)?)\s*deg",
+                               re.IGNORECASE | re.MULTILINE),
+}
+
+
+def parse_measurements(text: str, heart_rate: float | None) -> dict:
+    """The four measurement lines of a format (b) answer; ``heart_rate`` is parse_answer's. The last line of each
+    counts, as in parse_answer; ``None`` where a line is missing."""
+    out: dict = {"heart_rate_bpm": heart_rate}
+    for key, pattern in _MEASUREMENT_LINES.items():
+        found = pattern.findall(text)
+        if not found:
+            out[key] = None
+        elif key == "p_waves":
+            out[key] = found[-1].lower()
+        else:
+            out[key] = float(found[-1])
+    return out
+
+
+def abstain_line(text: str) -> str | None:
+    """The model's own "Unreadable: <cause>" line, for the page to show as written (list markers and bold dropped).
+    Found with report.py's abstention pattern, the one parse_answer sets ``abstained`` by; the last such line counts.
+    ``None`` when there is none."""
+    found = list(eval_report._ABSTAIN_LINE.finditer(text))
+    if not found:
+        return None
+    rest = text[found[-1].end():].split("\n", 1)[0].strip().strip("*").strip()
+    return f"{ABSTAIN_PREFIX} {rest}" if rest else ABSTAIN_PREFIX
+
+
 def model_read(model_key: str, reply: dict, latency_ms: int) -> dict:
-    """One model's chat completion -> the page's ModelRead, through the eval's own parsers."""
+    """One model's chat completion -> the page's ModelRead, through the eval's own parsers (predict.main's run())."""
     r = gs.parse_reply(reply)
-    parsed = parse_answer(r.content)  # inek3/ecg/report.py:72, same function predict.py:175 calls
-    probs = gs.statement_probs(r.tokens, r.content) if r.tokens else dict.fromkeys(STATEMENTS)
+    if r.reasoning:
+        # As predict.py does under --answer-route: the forced channel leaves no reasoning turn, so one here means the
+        # server's template ignored answer_route (Halo's instead of inek3/ecg/muse-glimmer-ecg-route.jinja). Fail
+        # rather than show free generation under the eval's forced-route label.
+        raise RuntimeError(f"answer_route {EVAL_ANSWER_ROUTE!r} produced a reasoning turn ({MODELS[model_key]}); "
+                           "is the route template loaded?")
+    parsed = parse_answer(r.content)  # inek3/ecg/report.py, the function predict.main calls
+    probs = eval_predict.resolve_statement_probs(r.tokens, r.content)  # predict.main's P(yes)
     return {
         "served_name": MODELS[model_key],
         "latency_ms": latency_ms,
         "finish_reason": r.finish_reason,
         "truncated": r.truncated,
         "complete": parsed.complete,
+        "abstained": parsed.abstained,
+        "abstain_line": abstain_line(r.content) if parsed.abstained else None,
         "statements": {n: {"answer": parsed.statements[n], "p_yes": None if probs[n] is None else round(probs[n], 4)}
                        for n in STATEMENTS},
         "heart_rate": parsed.heart_rate,
+        "measurements": parse_measurements(r.content, parsed.heart_rate),
         "boxed": None if parsed.boxed is None else [c for c in STATEMENTS if c in parsed.boxed],
         "content": r.content,
         "reasoning": r.reasoning,

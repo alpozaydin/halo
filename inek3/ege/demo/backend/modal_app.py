@@ -16,7 +16,8 @@ the report). Commands, from this folder:
 
 Pieces
 - Reader (GPU, max_containers=1, scale to zero): starts `vllm serve` with glimmer_serving.serve_argv (CONTRACT v1:
-  same image, flags, template, LoRA rank) and answers with ecg_demo_core.read_image (same request body as the eval).
+  same image, flags, LoRA rank) and the eval's chat template inek3/ecg/muse-glimmer-ecg-route.jinja (inek3/ecg/serve.sh;
+  Halo's template ignores the answer_route kwarg), and answers with ecg_demo_core.read_image (the eval's request body).
 - api (CPU, asgi): ecg_demo_core.make_api. GET /v1/health reads the shared Dict and never wakes the GPU. POST /v1/wake
   and POST /v1/read spawn Reader.ping when cold and answer 503 "starting" until vLLM is up; the page retries every
   10 s, so no request waits through the boot (web requests are cut at 150 s, docs: guide/webhook-timeouts).
@@ -38,11 +39,12 @@ GPU = os.environ.get("ECG_DEMO_GPU") or "H100"  # 80 GB; see report "GPU choice"
 SCALEDOWN_S = 10 * 60  # Modal allows 2 s to 60 min (docs: guide/cold-start)
 STARTUP_TIMEOUT_S = 20 * 60  # covers @modal.enter (vLLM load); takes precedence over `timeout` (app.py:963, Modal 1.7.0)
 CACHE = "/cache"  # one Volume: HF cache (base weights + adapter) and vLLM compile cache
-HALO_DIR = "/root/halo"  # serve_argv() looks for <halo>/jinja-templates/muse-glimmer/...jinja
+HALO_DIR = "/root/halo"  # serve_argv's halo_dir; unused for the template, which chat_template= replaces
 ALLOW_ORIGINS = r"https://([a-z0-9-]+\.)*(hf\.space|huggingface\.co)|http://(127\.0\.0\.1|localhost)(:\d+)?"
 
 # Settings baked into both images at deploy time (read by ecg_demo_core.DemoConfig.from_env in the container).
-DEMO_ENV = {k: os.environ.get(k, "") for k in ("ECG_WITH_HEART_RATE", "ECG_UPLOAD_FIT", "ECG_ADAPTER_ID",
+DEMO_ENV = {k: os.environ.get(k, "") for k in ("ECG_WITH_HEART_RATE", "ECG_WITH_MEASUREMENTS", "ECG_UPLOAD_FIT",
+                                               "ECG_ADAPTER_ID",
                                                "ECG_ADAPTER_REVISION", "ECG_GPU_HOURS_PER_DAY", "ECG_DEMO_GPU",
                                                "ECG_GPU_SNAPSHOT")}
 # Optional GPU memory snapshot (alpha, docs: guide/memory-snapshot; recipe: examples/vllm_snapshot). It needs vLLM's dev
@@ -51,7 +53,8 @@ DEMO_ENV = {k: os.environ.get(k, "") for k in ("ECG_WITH_HEART_RATE", "ECG_UPLOA
 # (CONTRACT v3 item 14). Off by default; turn on only after a plain cold start has been measured.
 SNAPSHOT = DEMO_ENV["ECG_GPU_SNAPSHOT"] == "1"
 
-GLIMMER_TEMPLATE = "jinja-templates/muse-glimmer/muse-glimmer-reasoning-effort.jinja"
+# The eval's serving template (inek3/ecg/serve.sh): Halo's plus the answer_route kwarg every demo request sends.
+ROUTE_TEMPLATE = "inek3/ecg/muse-glimmer-ecg-route.jinja"
 CONTAINER_FILES = {  # path in the container -> path relative to (r2-serving | this folder | team repo)
     "/root/glimmer_serving.py": ("serving", "glimmer_serving.py"),
     "/root/ecg_demo_core.py": ("here", "ecg_demo_core.py"),
@@ -59,7 +62,8 @@ CONTAINER_FILES = {  # path in the container -> path relative to (r2-serving | t
     "/root/inek3/ecg/__init__.py": ("team", "inek3/ecg/__init__.py"),
     "/root/inek3/ecg/labels.py": ("team", "inek3/ecg/labels.py"),
     "/root/inek3/ecg/report.py": ("team", "inek3/ecg/report.py"),
-    f"{HALO_DIR}/{GLIMMER_TEMPLATE}": ("team", GLIMMER_TEMPLATE),
+    "/root/inek3/ecg/predict.py": ("team", "inek3/ecg/predict.py"),  # the eval's image part and P(yes) reader
+    f"/root/{ROUTE_TEMPLATE}": ("team", ROUTE_TEMPLATE),
 }
 
 def find_up(start: Path, rels: tuple[str, ...], must_contain: str) -> Path | None:
@@ -96,6 +100,8 @@ if modal.is_local():
         raise SystemExit(f"set GLIMMER_SERVING_DIR / INEK3_ROOT (found {ROOTS['serving']} / {ROOTS['team']})")
     if DEMO_ENV["ECG_WITH_HEART_RATE"] not in ("0", "1"):
         raise SystemExit("set ECG_WITH_HEART_RATE=0 or 1 to match the adapter's training rows (build_dataset.py --heart-rates)")
+    if DEMO_ENV["ECG_WITH_MEASUREMENTS"] not in ("", "0", "1"):
+        raise SystemExit("ECG_WITH_MEASUREMENTS must be 0 or 1 (default 1: format (b), build_dataset.py --measurement-lines)")
     LOCAL_FILES = [(ROOTS[root] / rel, dst) for dst, (root, rel) in CONTAINER_FILES.items()]
     missing = [str(p) for p, _ in LOCAL_FILES if not p.is_file()]
     if missing:
@@ -134,7 +140,9 @@ serve_image = _with_files(
           "HF_HOME": f"{CACHE}/hf", "VLLM_CACHE_ROOT": f"{CACHE}/vllm", "HF_XET_HIGH_PERFORMANCE": "1"})
 )
 api_image = _with_files(
-    modal.Image.debian_slim(python_version="3.11").uv_pip_install("fastapi==0.165.2", "pillow==12.3.0")
+    # requests: ecg_demo_core imports inek3.ecg.predict, which imports it at module level
+    modal.Image.debian_slim(python_version="3.11").uv_pip_install("fastapi==0.165.2", "pillow==12.3.0",
+                                                                  "requests==2.32.5")
     .env(DEMO_ENV)
 )
 
@@ -188,6 +196,7 @@ class Reader:
         self.ledger.gpu_started()  # before loading: boot time and failed boots count against the daily cap
         self.boot_t0 = float(state.get("started_at", 0) or 0)
         argv = gs.serve_argv(HALO_DIR, lora_path=_adapter_dir(),  # CONTRACT v3 item 2; vLLM logs no requests by default
+                             chat_template=f"/root/{ROUTE_TEMPLATE}",  # applies answer_route, as serve.sh does
                              extra=["--enable-sleep-mode"] if SNAPSHOT else None)
         self.proc = subprocess.Popen(argv, env={**os.environ})
         self._wait_ready()
@@ -269,9 +278,12 @@ def api():
 
 
 @app.local_entrypoint()
-def store_gallery(gallery: str = "../gallery/gallery.json", out: str = "../contract/stored_outputs.json") -> None:
+def store_gallery(gallery: str = "../gallery/gallery.json", out: str = "../contract/stored_outputs.json",
+                  model_dir: str = "") -> None:
     """Run the deployed-identical Reader once over the gallery and save real outputs for the page (no live GPU later).
-    Gallery files are already 2016x1568 q92 renders, so their bytes are sent unchanged, as predict.py:57 does."""
+    Gallery files are already 2016x1568 q92 renders, so their bytes are sent unchanged, as predict.py:57 does.
+    The model inputs are not in the repo: ``--model-dir`` names the folder holding gallery/model's files (else
+    ecg_demo_core.gallery_inputs looks where rows.jsonl names them). All are found and hash-checked before the GPU starts."""
     import datetime
     import json
 
@@ -279,11 +291,11 @@ def store_gallery(gallery: str = "../gallery/gallery.json", out: str = "../contr
 
     cfg = core.DemoConfig.from_env()
     g = json.loads(Path(gallery).read_text())
-    root = Path(gallery).resolve().parent.parent
+    inputs = core.gallery_inputs(Path(gallery), Path(model_dir) if model_dir else None)  # fails here, before any GPU
     reader = Reader()
     items = []
     for it in g["items"]:
-        reads = reader.read.remote((root / it["model_input"]).read_bytes())
+        reads = reader.read.remote(inputs[it["id"]])
         stored = {"generated_at": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%MZ"),
                   "adapter": f"{cfg.adapter_id}@{cfg.adapter_revision}", "gpu": GPU, "source": "modal Reader"}
         ref = None if it["reference"] is None else {**it["reference"], "ecg_id": it["ecg_id"], "variant": it["kind"]}

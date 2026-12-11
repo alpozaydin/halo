@@ -8,11 +8,74 @@ Tags: **[V]** checked by me now · **measured** (command given) · **[inf]** my 
 
 ---
 
+## R10 update (11 Dec 2026): the demo sends the eval's request
+
+Everything in this section is current. Where an older section below disagrees, this one wins; those places are marked
+"(superseded, see R10)". Nothing here ran on a GPU.
+
+**Request.** `backend/ecg_demo_core.request_body` builds predict's `ask()` body under run_eval's defaults:
+- one user turn: `predict._image_part(jpeg)`, then `report.build_question(True, with_measurements=True)` (answer
+  format (b): measurement lines first); no system message;
+- `temperature 0`, `max_tokens 1536`, `logprobs true`, `top_logprobs 20`, `seed 0`;
+- `chat_template_kwargs {"reasoning_effort": "low", "answer_route": "user"}` (decision D14's forced answer route);
+- served with the eval's route template `inek3/ecg/muse-glimmer-ecg-route.jinja` (Halo's ignores `answer_route`).
+
+`backend/tests/test_eval_request.py` runs `run_eval.main` and `predict.main` themselves (HTTP captured) and checks the
+two bodies are equal but `model` (`glimmer-base`/`ecg-lora` here, `base`/`ecg` in serve.sh). A reasoning turn in a
+reply fails the read, as in predict.
+
+**Reading.** `report.parse_answer` (decisions, heart rate, box, `abstained`), `predict.resolve_statement_probs`
+(P(yes) from the top-20 alternatives), `ecg_demo_core.parse_measurements` (P waves, QRS duration, QRS axis, which
+report.py writes but does not read) and `ecg_demo_core.abstain_line` (the model's own "Unreadable:" line).
+
+**Page.**
+- Rows in the answer's order: Measurements (heart rate, P waves, QRS duration, QRS axis), Rhythm, Diagnostic
+  class, boxed set, time. The gallery reference now carries 12SL's P waves, QRS duration and axis
+  (`tools/build_gallery.py --add-measurements`). The heart rate is marked outside the IEC 60601-2-27 tolerance
+  (5 bpm or 10%); P waves when they differ; QRS duration and axis show "off by N" only.
+- When a model abstains, its "Unreadable: <cause>" line is shown as written above the table, its cells show a dash
+  and the tally says so. The hard-image and blank-page callouts now say the adapter was trained to abstain.
+- "How this was asked" lists the answer format, the answer route, the seed and the top-20 probabilities.
+- The base model's reasoning box is gone: under the forced route neither model reasons.
+
+**Uploads** (`upload.js`, unit tests in `tests/upload.test.mjs`): any image the browser decodes (JPEG, PNG, WebP,
+AVIF; HEIC in Safari, with a plain message elsewhere). EXIF orientation is applied before the canvas re-encode drops
+it: the browser's own (checked once with a probe JPEG), else upload.js's. A portrait upload shows a hint and a
+**Turn 90°** button, for photos saved upright with the page on its side (4 of 87 D0 phone photos). No automatic
+straightening (see the R10 report: it would change what the model sees on clean images).
+
+**Outputs.** `contract/mock_outputs.json` (invented, format (b), the adapter abstains on the hard image and the blank
+page) and `contract/stub_outputs.json` (the real request path; the stub's LoRA abstains on near-uniform images by an
+invented rule) were regenerated. `stored_outputs.json` still needs one GPU run:
+`modal run modal_app.py::store_gallery --model-dir <folder holding clean/ photo/ hard/ blank/>`. The model inputs
+are not in the repo, so `ecg_demo_core.gallery_inputs` finds and hash-checks all eight before the GPU starts (it
+also looks where `gallery/rows.jsonl` names them); before R10 the entrypoint read `gallery/model/` and would have
+stopped on the first item.
+
+**Tests (R10, all local).** From the worktree root, with `V=<venv with fastapi, httpx, pillow, requests, modal>`:
+```
+$V -I -B inek3/ege/demo/backend/tests/test_demo_backend.py                       # 44 checks: API, stub, predict.py cross-check
+$V -I -B -m unittest discover -s inek3/ege/demo/backend/tests -p test_eval_request.py
+$V -B -m pytest -q -p no:cacheprovider inek3/ecg/tests                          # team ecg tests (unchanged)
+node --test inek3/ege/demo/tests/                                                 # upload.js
+```
+Screenshots: `tools/shoot.mjs` drives 26 states (13 at 1440 px, 13 at 390 px) and checks what the page shows (69
+checks). From `inek3/ege/demo`:
+```
+$V -I -B tools/make_upload_fixtures.py $FX                                       # test photos (EXIF, sideways, blank, HEIC)
+$V -I -B backend/local_server.py --port 8770 --boot-seconds 8 --scaledown-seconds 45 --with-heart-rate 1
+python3 -m http.server 8781 --bind 127.0.0.1
+"<Chrome>" --headless=new --user-data-dir=<fresh scratch profile> --remote-debugging-port=9333 about:blank
+node tools/shoot.mjs 9333 http://127.0.0.1:8781 <out dir> $FX http://127.0.0.1:8770 http://127.0.0.1:8799
+```
+
+---
+
 ## Readiness
 
 Verdict: **ready for a first GPU run; nothing GPU-side is verified.** Everything that can run without a GPU has run end to end.
 - The gallery is 8 real, reproducible fold-10 renders: 3 clean, 3 photo style, 1 deliberately degraded, 1 blank page.
-- The request the backend sends is byte-identical to `glimmer_serving.ecg_request` with Alp's own `build_question`. A test diffs them.
+- (superseded, see R10) The request the backend sends is byte-identical to `glimmer_serving.ecg_request` with Alp's own `build_question`. A test diffs them.
 - The page parses answers with Alp's own `parse_answer`. On the same images against the same stub, Alp's unmodified `predict.py` and the demo parse identical answers (14/14).
 - The API, cost guard and every page state have been driven in headless Chrome against r2-serving's stub on desktop and at 390 px. Three real bugs surfaced that way and are fixed.
 - The cost ledger is tested under a patched clock: boot time counted, a dead container bounded, day rollover. 37/37 checks pass.
@@ -72,9 +135,9 @@ Round-1 source: `research/07-demo.md` (cited as 07:§). Status: confirmed / corr
 | # | Conflict | Side A | Side B | Recommendation |
 |---|---|---|---|---|
 | C1 | Answer format of the demo | Round 1: three questions, `Answer: X` (`research/07-demo/contract/schema.md:31-45`, `07-demo/modal_backend/serve_ecg_reader.py:46-52`) | Team: nine yes/no lines + heart rate + `\boxed{}` (`inek3/ecg/report.py:34-56`) | **Team format.** Done. Round-1 files kept in `r2-demo/round1-orig/` |
-| C2 | Request body differs between the eval script and the contract | `predict.py:159-170`: `max_tokens` 400, `top_logprobs` 5, effort in `chat_template_kwargs` | `gs.ecg_request` (`r2-serving/glimmer_serving.py:204-241`): 1536, `logprob_token_ids`, top-level effort | Demo follows the contract. Measured on the stub, both give identical decisions and P(yes) within 0.02, but 400 truncates about 18% of base answers (CONTRACT item 10). **Ask Alp to switch predict.py to `gs.ecg_request`**, so the demo, eval and generator send one body |
+| C2 | (superseded, see R10: the demo now sends predict's body) Request body differs between the eval script and the contract | `predict.py:159-170`: `max_tokens` 400, `top_logprobs` 5, effort in `chat_template_kwargs` | `gs.ecg_request` (`r2-serving/glimmer_serving.py:204-241`): 1536, `logprob_token_ids`, top-level effort | Demo follows the contract. Measured on the stub, both give identical decisions and P(yes) within 0.02, but 400 truncates about 18% of base answers (CONTRACT item 10). **Ask Alp to switch predict.py to `gs.ecg_request`**, so the demo, eval and generator send one body |
 | C3 | Heart-rate line on or off | Optional, needs `--heart-rates` (`build_dataset.py:116,131`); the pipeline's build commands do not pass it (`modal/ecg_pipeline.py:6-7`) | D11 makes HR MAE a primary endpoint (`DECISIONS.md:21`) | Demo refuses to start until `ECG_WITH_HEART_RATE` is set to 0 or 1. **Alp to state what the final adapter trained on** |
-| C4 | "Unreadable" answer | Round 1 planned "Can't read this image" if trained (07:§5.4); `research/02-rendering/abstain_templates.py` exists | `report.py` has no abstain option; the parser has no such state | No abstain in the demo. The hard image carries a callout that the model always answers. Teaching abstention is a training decision for Alp, not a demo feature |
+| C4 | (superseded, see R10: the adapter abstains and the page shows its line) "Unreadable" answer | Round 1 planned "Can't read this image" if trained (07:§5.4); `research/02-rendering/abstain_templates.py` exists | `report.py` has no abstain option; the parser has no such state | No abstain in the demo. The hard image carries a callout that the model always answers. Teaching abstention is a training decision for Alp, not a demo feature |
 | C5 | Upload resize | Training: stretch (`render.py:79`) | CONTRACT v3 item 9: `fit="pad"` for off-aspect uploads [inf, untrained] | Default `pad` (switch `ECG_UPLOAD_FIT=stretch`). Decide with the phone-photo session: run both fits on the same 10 photos |
 | C6 | Boxed-set order | `predict.py:185` sorts alphabetically | `report.py:55` uses training order NORM, MI, STTC, CD, HYP | Harmless for metrics (sets). The demo shows training order. Tell Alp in case anything string-compares |
 | C7 | predict.py resume key ignores the model | `predict.py:144-145` key = (ecg_id, variant, condition) | Running two models into one `--out` silently skips the second (measured: 7 of 14 rows) | Bug report for Alp. My test writes one file per model |
@@ -153,7 +216,7 @@ INEK3_ROOT=$S/r2gen/checkout OMP_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1 OPENBLAS
 - `contract/stored_outputs.json`: real model output, written by `store_gallery` after deploy. The page prefers it automatically.
 - **Stub numbers are not real** (supervisor review 06, S4). r2-serving's stub sizes prompts as `len(json)/4`, which overcounts base64 images, and its timings are local CPU. So the `usage` fields in `stub_outputs.json` and the "Time to answer" in `screenshots/*-06-live-result.jpg` are not measurements. Nothing in this report cites them. Mock latencies in `mock_outputs.json` are invented. The demo never calls `tool_request()`.
 
-## B. Request contract
+## B. Request contract (superseded, see R10)
 
 Full text: `research/deep/r2-demo/contract/schema.md` (ecg-read/v1).
 
@@ -293,7 +356,7 @@ env -i HOME=$S/r2demo/fakehome PATH=/usr/bin:/bin MODAL_CONFIG_PATH=$S/r2demo/fa
    curl -s -X POST -H 'content-type: application/json' --data @/tmp/b.json $URL/v1/read | head -c 600
    ```
    Expect `"schema": "ecg-read/v1"` and nine statements per model. Compare `request.contract_sha` with the eval run's settings.
-7. **Real gallery answers:** `modal run modal_app.py::store_gallery`. It writes `../contract/stored_outputs.json`. Then rerun the tests: `python -I -B tests/test_demo_backend.py`.
+7. **Real gallery answers:** `modal run modal_app.py::store_gallery --model-dir <gallery model inputs>` (R10). It writes `../contract/stored_outputs.json`. Then rerun the tests: `python -I -B tests/test_demo_backend.py`.
 8. **Create the Space.** huggingface.co → New Space → name, licence apache-2.0, SDK **Static**, visibility **Public** → Create.
 9. **Fill it.** This needs step 7's `stored_outputs.json`: `package_space.sh` refuses to package the invented mock answers unless `--allow-mock` is passed (private preview only).
    ```

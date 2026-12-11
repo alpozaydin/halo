@@ -18,8 +18,9 @@
     <div class="masthead-text">
       <h1>Reading paper ECGs from a photo</h1>
       <p class="byline"><strong>Team lead:</strong> <a href="https://github.com/alpozaydin">@alpozaydin</a> · team inek[3] · White Circle Halo Competition, track ft-meta</p>
-      <p class="lede">Muse Glimmer 30B, fine-tuned with Halo on rendered PTB-XL ECGs. It answers nine yes/no statements
-        about a 12-lead ECG image, then gives the heart rate and the diagnostic classes. Every answer sits next to the base
+      <p class="lede">Muse Glimmer 30B, fine-tuned with Halo on rendered PTB-XL ECGs. Given a 12-lead ECG image, it first
+        measures the heart rate, P waves, QRS duration and QRS axis. Then it answers nine yes/no statements and lists the
+        diagnostic classes. When it cannot read the image, it says so in one line. Every answer sits next to the base
         model's answer to the same image and the same question.</p>
       <p class="links-top">
         <a href="#writeup">Writeup</a>
@@ -41,7 +42,8 @@
       <div class="sheet" id="sheet">
         <div class="sheet-empty" id="sheet-empty">
           <p class="sheet-title">Add a photo of a 12-lead ECG</p>
-          <p class="sheet-hint">Upload one or pick an example. A flat sheet in even light with the whole page in frame reads best.</p>
+          <p class="sheet-hint">Upload one or pick an example. A flat page photographed from straight above in even light,
+            filling the frame, reads best.</p>
         </div>
         <img id="preview" alt="" hidden>
         <p class="sheet-caption" id="sheet-caption" hidden></p>
@@ -50,10 +52,15 @@
       <div class="actions">
         <button class="btn btn-quiet" id="upload-btn" type="button">Upload an image</button>
         <button class="btn btn-quiet only-touch" id="camera-btn" type="button">Take a photo</button>
-        <input id="file-input" type="file" accept="image/jpeg,image/png" hidden>
+        <button class="btn btn-quiet" id="rotate-btn" type="button" hidden>Turn 90°</button>
+        <input id="file-input" type="file" accept="image/*" hidden>
         <input id="camera-input" type="file" accept="image/*" capture="environment" hidden>
         <button class="btn btn-primary" id="read-btn" type="button" disabled>Read this ECG</button>
       </div>
+      <p class="upload-hint" id="upload-hint" role="status" hidden></p>
+      <p class="privacy">Photos: JPEG, PNG, WebP or HEIC where this browser opens it. Hold the phone straight above the
+        page so the page fills the frame. In the team's tests the heart rate read too high when the page filled less of
+        the picture.</p>
       <p class="privacy">Your image goes to a GPU server for this one request. It is not stored or logged.
         Crop out names, dates of birth and record numbers before you upload.</p>
     </section>
@@ -85,13 +92,14 @@
       <p class="callout" id="callout" hidden></p>
 
       <div id="result" hidden>
+        <div class="verdicts" id="verdicts" hidden></div>
         <p class="tally" id="tally"></p>
         <div class="table-wrap">
           <table class="compare">
-            <caption class="visually-hidden">Each statement with the base model's answer, the fine-tuned model's answer and the reference label</caption>
+            <caption class="visually-hidden">Each answer line with the base model's answer, the fine-tuned model's answer and the reference</caption>
             <thead>
               <tr>
-                <th scope="col" class="q-col">Statement</th>
+                <th scope="col" class="q-col">Line</th>
                 <th scope="col" class="m-base">Base</th>
                 <th scope="col" class="m-ecg">Fine-tuned</th>
                 <th scope="col" class="m-ref" id="ref-head">Reference</th>
@@ -101,7 +109,8 @@
           </table>
         </div>
         <p class="probs-src">Bars show each model's own probability of <em>yes</em> at that line, read from its output tokens.
-          They are not calibrated risks.</p>
+          They are not calibrated risks. A heart rate is marked when it is off by more than 5 bpm or 10% of the reference,
+          whichever is larger (IEC 60601-2-27). Measurement references are the 12SL program's (PTB-XL+).</p>
 
         <div class="more">
           <details>
@@ -110,12 +119,6 @@
               <div><h3>Base</h3><pre id="raw-base"></pre></div>
               <div><h3>Fine-tuned</h3><pre id="raw-ecg"></pre></div>
             </div>
-          </details>
-          <details id="reasoning-box">
-            <summary>Base model's reasoning</summary>
-            <p class="muted">Both models are asked at reasoning strength <em>low</em>. The base model writes a short reasoning
-              before its answer. The fine-tuned model was trained to answer directly.</p>
-            <pre id="reasoning-base"></pre>
           </details>
           <details>
             <summary>How this was asked</summary>
@@ -211,6 +214,7 @@
       Data: PTB-XL 1.0.3 and PTB-XL+ 1.0.1 (CC BY 4.0), rendered with ecg-image-kit (BSD-3-Clause).</p>
   </footer>
 
+  <script src="upload.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

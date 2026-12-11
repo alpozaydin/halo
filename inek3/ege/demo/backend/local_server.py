@@ -1,8 +1,8 @@
 """Run the demo API locally, exactly as modal_app.api builds it, against r2-serving's CPU stub of vLLM/Glimmer.
 
 The GPU is simulated: a wake marks the "container" started and warm after --boot-seconds. Every request body still
-comes from ecg_demo_core.read_image -> glimmer_serving.ecg_request, and every reply goes through parse_answer and
-statement_probs, so the page sees the real response shape (with invented stub answers).
+comes from ecg_demo_core.read_image -> request_body (the eval's body), and every reply goes through parse_answer and
+predict.resolve_statement_probs, so the page sees the real response shape (with invented stub answers).
 
   python -I local_server.py --port 8770 --boot-seconds 12 --with-heart-rate 1 [--tokenizer tokenizer.json]
   then open the page with ?endpoint=http://127.0.0.1:8770
@@ -56,7 +56,8 @@ def build(args) -> tuple:
         r.raise_for_status()
         return r.json()
 
-    cfg = core.DemoConfig(with_heart_rate=args.with_heart_rate == "1", upload_fit=args.upload_fit)
+    cfg = core.DemoConfig(with_heart_rate=args.with_heart_rate == "1", with_measurements=args.with_measurements == "1",
+                          upload_fit=args.upload_fit)
     store: dict = {}
     ledger = core.Ledger(store, core.Limits(gpu_hours_per_day=args.gpu_hours_per_day))
     events: list[str] = []
@@ -91,6 +92,8 @@ def main(argv=None) -> None:
     ap.add_argument("--scaledown-seconds", type=int, default=600)
     ap.add_argument("--gpu-hours-per-day", type=float, default=3.0)
     ap.add_argument("--with-heart-rate", choices=("0", "1"), required=True)
+    ap.add_argument("--with-measurements", choices=("0", "1"), default="1",
+                    help="answer format (b), the shipped adapter's and the eval rows' (build_dataset --measurement-lines)")
     ap.add_argument("--upload-fit", choices=("pad", "stretch"), default="pad")
     args = ap.parse_args(argv)
     import uvicorn

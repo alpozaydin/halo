@@ -11,11 +11,16 @@ It mimics the RESPONSE SHAPE of `vllm serve ... --reasoning-parser muse_glimmer 
 - `logprob_token_ids` (exact ids scored at each step), `continue_final_message`, `seed`, finish_reason "length";
 - reasoning effort resolution: top-level `reasoning_effort` > `chat_template_kwargs.reasoning_effort` >
   server `--default-chat-template-kwargs` > template default "high";
-- HTTP 400 for Halo's training-row image part {"type": "image"} and for an unknown model name.
+- HTTP 400 for Halo's training-row image part {"type": "image"} and for an unknown model name;
+- the eval's route template (inek3/ecg/muse-glimmer-ecg-route.jinja): ``chat_template_kwargs.answer_route`` opens the
+  answer channel in the prompt, so the output is the answer body alone, with no reasoning turn.
 
-What is invented (do not read results as model behaviour): the yes/no answers (a hash of the image bytes and the
-model name), the reasoning text and its length per effort (defaults below are rough medians from Alp's OpenRouter
-probe: low ~255 reasoning tokens, high ~1265; exp/ecg-baseline/run1/results/*.jsonl), and the tool-call arguments.
+What is invented (do not read results as model behaviour): the yes/no answers and the measurement lines a format (b)
+question asks for (a hash of the image bytes and the model name), the LoRA's abstention (an "Unreadable:" line and an
+empty box, report.build_abstain_answer's shape, when the image is near uniform: a blank page, or a dark low-contrast
+one), the reasoning text and its length per effort
+(defaults below are rough medians from Alp's OpenRouter probe: low ~255 reasoning tokens, high ~1265;
+exp/ecg-baseline/run1/results/*.jsonl), and the tool-call arguments.
 The LoRA name answers at "low" with no reasoning, as the ECG rows train it (no reasoning_content in the rows).
 
 Run:  python -I stub_server.py --port 8011 [--tokenizer path/to/tokenizer.json] [--lora-name ecg-lora]
@@ -222,15 +227,25 @@ class Stub:
             call = (f'<atem:function_calls>\n<atem:invoke name="{tool["name"]}">\n{args}</atem:invoke>\n</atem:function_calls>')
             head = f" to=self<|message|>{_filler(min(n_reason, 60))}<|eom|><|start|>assistant" if n_reason else ""
             return f"{head} to={tool['name']}<|message|>{call}", []
-        if is_ecg:
+        cause = _abstain_cause(images[0]) if (is_ecg and model in self.loras and images) else None
+        if cause:  # the LoRA's trained abstention (report.build_abstain_answer); the base was never taught it
+            answer = f"{ABSTAIN_PREFIX} {ABSTAIN_REASONS[cause]}\n\\boxed{{}}"
+        elif is_ecg:
             ans = []
             for i, n in enumerate(gs.STATEMENTS):
                 yes = (rng.random() < p_yes[i]) if temperature > 0 else p_yes[i] >= 0.5
                 ans.append(f"{n}: {'yes' if yes else 'no'}")
             sup = [n for i, n in enumerate(gs.STATEMENTS) if i >= 4 and ans[i].endswith("yes")] or ["NORM"]
+            if "First give the measurements" in user_text:  # answer format (b), report.measurement_lines (invented)
+                ans = [f"Heart rate: {50 + key[9] % 70} bpm", f"P waves: {'present' if key[10] % 4 else 'absent'}",
+                       f"QRS duration: {80 + key[11] % 70} ms", f"QRS axis: {key[12] % 150 - 40} deg"] + ans
             answer = "\n".join(ans) + "\n\\boxed{" + ", ".join(sup) + "}"
         else:
             answer = "This is a stub answer."
+        if (req.get("chat_template_kwargs") or {}).get("answer_route"):
+            # inek3/ecg/muse-glimmer-ecg-route.jinja: the prompt already ends "<|start|>assistant to=<route><|message|>",
+            # so the model writes the answer body straight away: no reasoning turn and no header in the output.
+            return answer, p_yes
         if n_reason:
             # Reasoning carries decoy answer lines so clients that read the wrong span fail visibly.
             w = self.decoy_word
@@ -272,6 +287,31 @@ class Stub:
                             "top_logprobs": [{"token": self.tok.id_text(i), "logprob": lp.get(i, -30.0),
                                               "bytes": list(self.tok.id_text(i).encode())} for i in alts]})
         return {"content": content}
+
+
+# report.ABSTAIN_PREFIX / ABSTAIN_REASONS (inek3/ecg/report.py), copied because the stub runs without the team package;
+# the demo's test_demo_backend.py checks the copy against report.py.
+ABSTAIN_PREFIX = "Unreadable:"
+ABSTAIN_REASONS = {"no_ecg": "no 12-lead ECG is visible in this image.",
+                   "too_degraded": "the ECG in this image is too blurred, small or dark to read."}
+
+
+def _abstain_cause(data: bytes) -> str | None:
+    """Invented rule for when the stub's LoRA abstains: grey range of a 504x392 copy under 24 (a blank page) gives
+    no_ecg; under 64 with a mean below 100 (dark and flat, like the gallery's hard image) gives too_degraded.
+    Every gallery ECG render spans 159 or more."""
+    try:
+        from PIL import Image, ImageStat
+
+        img = Image.open(io.BytesIO(data)).convert("L").resize((504, 392), Image.BILINEAR)
+    except Exception:
+        return None
+    lo, hi = img.getextrema()
+    if hi - lo < 24:
+        return "no_ecg"
+    if hi - lo < 64 and ImageStat.Stat(img).mean[0] < 100:
+        return "too_degraded"
+    return None
 
 
 def _image_tokens(data: bytes) -> int:
