@@ -154,16 +154,18 @@ def readout(clean_path: Path, preds_dir: Path, rows_paths: dict[str, Path]) -> d
             "v3_mixed_layouts": "yes" if layout == "add" else "no" if layout == "skip" else layout}
 
 
+def format_pass(name: str, entry: dict, width: int = 16) -> str:
+    """One read-out line: a pass's status, or its n and each metric as clean->probe, difference and interval."""
+    if entry["status"] != "ok":
+        return f"{name:{width}s} {entry['status']}" + (f" ({entry['answered']} of {entry['n']} answered)"
+                                                        if entry["status"] == "incomplete" else "")
+    parts = [f"{key} {entry[key]['clean']:.3f}->{entry[key]['probe']:.3f} {entry[key]['diff']:+.2f} "
+             f"[{entry[key]['low']:+.2f}, {entry[key]['high']:+.2f}]" for key in METRICS]
+    return f"{name:{width}s} n={entry['n']}  " + " | ".join(parts)
+
+
 def format_report(out: dict) -> str:
-    lines = []
-    for name, entry in out["passes"].items():
-        if entry["status"] != "ok":
-            lines.append(f"{name:16s} {entry['status']}" + (f" ({entry['answered']} of {entry['n']} answered)"
-                                                             if entry["status"] == "incomplete" else ""))
-            continue
-        parts = [f"{key} {entry[key]['clean']:.3f}->{entry[key]['probe']:.3f} {entry[key]['diff']:+.2f} "
-                 f"[{entry[key]['low']:+.2f}, {entry[key]['high']:+.2f}]" for key in METRICS]
-        lines.append(f"{name:16s} n={entry['n']}  " + " | ".join(parts))
+    lines = [format_pass(name, entry) for name, entry in out["passes"].items()]
     lines += ["", "Differences: probe minus clean; BA, complete and abstain in points, hr_mae in bpm; 95% patient "
               "bootstrap.", "", "Phone trigger (pre-registered):", PHONE_RULE, f"-> {out['phone_trigger']}",
               "(The real-photo parts of the trigger are not measured here.)", "",
