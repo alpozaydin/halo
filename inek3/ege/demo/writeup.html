@@ -382,7 +382,7 @@ HYP: no
 </tbody>
 </table>
 <p>Astra had less heart-rate error. We used PTB-XL rhythm labels because Astra never received our rate rule. The rhythm interval crosses zero and extends past +3. The diagnosis result says nothing about agreement on individual patients. Astra cost $39.12 for the 1,000 images, about $0.04 per ECG. One eval seed of the adapter, the same 1,000 images plus blank and text-only checks, takes about 10 minutes on one B200 at $7.49 an hour, about $1.25, or $0.001 per ECG.</p>
-<p><strong>ECGBench.</strong> On its 2,082 PTB-XL images, enlarged to our training size, the adapter scored <strong>68.5 [67.3, 69.7]</strong> with our question and parser. ECGBench calls this metric AUC. It averages balanced accuracy across the five diagnosis groups and reports it as a percentage. Our preset threshold for comparison was 75. We report this result alone. Heart-rate error averaged 19.6 bpm in absolute terms. These are other images of fold-10 records, including 850 from the fresh pool.</p>
+<p><strong>ECGBench.</strong> On its 2,082 PTB-XL images, enlarged to our training size, the adapter scored <strong>68.5 [67.3, 69.7]</strong> with our question and parser, against 54.6 for base. ECGBench calls this metric AUC. It averages balanced accuracy across the five diagnosis groups and reports it as a percentage. Our preset threshold for comparison was 75. We report this result alone. At native size it scored 58.0 [57.1, 59.0]. The heart rate read too high on 98% of the images, by 21% at the median (mean absolute error 19.6 bpm). These are other images of fold-10 records, including 850 from the fresh pool.</p>
 <h2>6. How we trained with Halo</h2>
 <p><strong>What went into a row.</strong> We drew 2016 × 1568 images from PTB-XL signals with ecg-image-kit. The diagnosis groups and AFIB come from PTB-XL. The measurements come from GE's 12SL program in PTB-XL+. For a sinus rhythm below 60 or above 100 bpm, we use the slow or fast label when 12SL agrees. We omit conflicting or missing cases from the rate labels. The exact rules are in <code>inek3/ecg/labels.py</code>.</p>
 <table>
@@ -515,7 +515,7 @@ score_pair /tmp/inek3-fresh-eval 0 --rows /tmp/inek3-fresh/items.jsonl --part fr
 <tr>
 <td>Halo</td>
 <td>Train the adapter, mask the routing label and run the separate reward study</td>
-<td>9 LoRA training runs, plus a smoke run and dry runs. The submitted adapter took 1,640 steps</td>
+<td>9 LoRA training runs, plus a smoke run and dry runs, and 3 RL runs for the separate study. The submitted adapter took 1,640 steps</td>
 </tr>
 <tr>
 <td>Modal</td>
@@ -584,7 +584,8 @@ score_pair /tmp/inek3-fresh-eval 0 --rows /tmp/inek3-fresh/items.jsonl --part fr
 </tr>
 </tbody>
 </table>
-<p>The differences below use paired 95% intervals across patients. Adding White Circle changed the flag rate by −16.7 percentage points [−26.7, −6.7] and completion by −14.4 points [−27.8, −1.1]. Unfinished cases give fewer chances to report a number. A checker can also miss a value printed under another name or unit. These counts cannot tell us how often a model invented a measurement.</p>
+<p>The differences below use paired 95% intervals across patients. Adding White Circle changed the flag rate by −16.7 percentage points [−26.7, −6.7] and completion by −14.4 points [−27.8, −1.1]. Unfinished cases give fewer chances to report a number. Against base, which finished about as often (50 against 51), the flags still fell from 13 to 5, −8.9 points [−16.7, −1.1]. A checker can also miss a value printed under another name or unit. These counts cannot tell us how often a model invented a measurement.</p>
+<p>A second check ran each model's final script again on a recording with a very different heart rate and axis. A script fails when it crashes or none of its numbers change. On 27 patients of LUDB, another hospital's recordings, failures fell from 7 of 27 for base and 3 of 27 with the task score only to 0 of 27 with White Circle (against base −25.9 points [−44.4, −11.1]).</p>
 <p>There was <strong>no clear difference</strong> in task score between the trained models (−0.001 [−0.077, +0.072]). Neither reached our target of +0.15 over base. Each ran with one seed. Neither adapter is part of the submission.</p>
   </main>
 </body>
