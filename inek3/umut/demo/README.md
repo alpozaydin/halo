@@ -24,7 +24,7 @@ MODAL_PROFILE=<workspace> modal deploy inek3/umut/demo/modal_app.py       # http
 ```
 
 `check` sends the eight stored test images through the live path. Every answer has to equal the one the fold-10 test
-run recorded for the same file. `ECG_DEMO_GPU` picks the GPU (default B200, the test run's type), and
+run recorded for the same file. `ECG_DEMO_GPU` picks the GPU (default A100-80GB, the cheapest the model fits on; the test run used a B200), and
 `ECG_GPU_HOURS_PER_DAY` sets the daily cap (default 2).
 
 ## Limits a visitor should know
