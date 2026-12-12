@@ -9,7 +9,7 @@ license: apache-2.0
 short_description: Research demo and write-up. Not a medical device.
 models:
 - meta-models/Muse-Glimmer-30B
-- HUmutI/inek3-ecg-glimmer-lora
+- inek3/inek3-ecg-glimmer-lora
 ---
 
 Research demo and write-up for team inek[3], White Circle Halo Competition (track ft-meta).

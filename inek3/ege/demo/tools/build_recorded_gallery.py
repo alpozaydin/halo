@@ -133,7 +133,7 @@ def main() -> None:
         print(" ".join(p[4][2] for p in picked))
         return
     items = picked + [(*c, None) for c in CONTROLS]
-    cfg = core.DemoConfig(with_heart_rate=True, with_measurements=True, adapter_id="HUmutI/inek3-ecg-glimmer-lora")
+    cfg = core.DemoConfig(with_heart_rate=True, with_measurements=True, adapter_id="inek3/inek3-ecg-glimmer-lora")
 
     gallery, recorded = [], []
     for item_id, title, kind, image, key, row in items:

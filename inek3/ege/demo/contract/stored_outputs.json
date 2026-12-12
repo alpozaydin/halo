@@ -35,7 +35,7 @@
      "question": "Read this 12-lead ECG. First give the measurements, one per line: 'Heart rate: <n> bpm', 'P waves: present' or 'P waves: absent', 'QRS duration: <n> ms', 'QRS axis: <n> deg'. Answer each statement below with yes or no, one per line as '<NAME>: yes' or '<NAME>: no', in this order. Then give the diagnostic superclasses present, in the order listed, as \\boxed{...}.\nSR (sinus rhythm)\nAFIB (atrial fibrillation)\nSTACH (sinus tachycardia)\nSBRAD (sinus bradycardia)\nNORM (normal ECG)\nMI (myocardial infarction)\nSTTC (ST/T change)\nCD (conduction disturbance)\nHYP (hypertrophy)",
      "contract_sha": "f2809d2b76d3",
      "base_model": "meta-models/Muse-Glimmer-30B@1297fd7",
-     "adapter": "HUmutI/inek3-ecg-glimmer-lora@"
+     "adapter": "inek3/inek3-ecg-glimmer-lora@e5860d2c32fda767572d2746a0c390ab9d49109b"
     },
     "models": {
      "base": {
@@ -225,7 +225,7 @@
      "question": "Read this 12-lead ECG. First give the measurements, one per line: 'Heart rate: <n> bpm', 'P waves: present' or 'P waves: absent', 'QRS duration: <n> ms', 'QRS axis: <n> deg'. Answer each statement below with yes or no, one per line as '<NAME>: yes' or '<NAME>: no', in this order. Then give the diagnostic superclasses present, in the order listed, as \\boxed{...}.\nSR (sinus rhythm)\nAFIB (atrial fibrillation)\nSTACH (sinus tachycardia)\nSBRAD (sinus bradycardia)\nNORM (normal ECG)\nMI (myocardial infarction)\nSTTC (ST/T change)\nCD (conduction disturbance)\nHYP (hypertrophy)",
      "contract_sha": "f2809d2b76d3",
      "base_model": "meta-models/Muse-Glimmer-30B@1297fd7",
-     "adapter": "HUmutI/inek3-ecg-glimmer-lora@"
+     "adapter": "inek3/inek3-ecg-glimmer-lora@e5860d2c32fda767572d2746a0c390ab9d49109b"
     },
     "models": {
      "base": {
@@ -417,7 +417,7 @@
      "question": "Read this 12-lead ECG. First give the measurements, one per line: 'Heart rate: <n> bpm', 'P waves: present' or 'P waves: absent', 'QRS duration: <n> ms', 'QRS axis: <n> deg'. Answer each statement below with yes or no, one per line as '<NAME>: yes' or '<NAME>: no', in this order. Then give the diagnostic superclasses present, in the order listed, as \\boxed{...}.\nSR (sinus rhythm)\nAFIB (atrial fibrillation)\nSTACH (sinus tachycardia)\nSBRAD (sinus bradycardia)\nNORM (normal ECG)\nMI (myocardial infarction)\nSTTC (ST/T change)\nCD (conduction disturbance)\nHYP (hypertrophy)",
      "contract_sha": "f2809d2b76d3",
      "base_model": "meta-models/Muse-Glimmer-30B@1297fd7",
-     "adapter": "HUmutI/inek3-ecg-glimmer-lora@"
+     "adapter": "inek3/inek3-ecg-glimmer-lora@e5860d2c32fda767572d2746a0c390ab9d49109b"
     },
     "models": {
      "base": {
@@ -607,7 +607,7 @@
      "question": "Read this 12-lead ECG. First give the measurements, one per line: 'Heart rate: <n> bpm', 'P waves: present' or 'P waves: absent', 'QRS duration: <n> ms', 'QRS axis: <n> deg'. Answer each statement below with yes or no, one per line as '<NAME>: yes' or '<NAME>: no', in this order. Then give the diagnostic superclasses present, in the order listed, as \\boxed{...}.\nSR (sinus rhythm)\nAFIB (atrial fibrillation)\nSTACH (sinus tachycardia)\nSBRAD (sinus bradycardia)\nNORM (normal ECG)\nMI (myocardial infarction)\nSTTC (ST/T change)\nCD (conduction disturbance)\nHYP (hypertrophy)",
      "contract_sha": "f2809d2b76d3",
      "base_model": "meta-models/Muse-Glimmer-30B@1297fd7",
-     "adapter": "HUmutI/inek3-ecg-glimmer-lora@"
+     "adapter": "inek3/inek3-ecg-glimmer-lora@e5860d2c32fda767572d2746a0c390ab9d49109b"
     },
     "models": {
      "base": {
@@ -799,7 +799,7 @@
      "question": "Read this 12-lead ECG. First give the measurements, one per line: 'Heart rate: <n> bpm', 'P waves: present' or 'P waves: absent', 'QRS duration: <n> ms', 'QRS axis: <n> deg'. Answer each statement below with yes or no, one per line as '<NAME>: yes' or '<NAME>: no', in this order. Then give the diagnostic superclasses present, in the order listed, as \\boxed{...}.\nSR (sinus rhythm)\nAFIB (atrial fibrillation)\nSTACH (sinus tachycardia)\nSBRAD (sinus bradycardia)\nNORM (normal ECG)\nMI (myocardial infarction)\nSTTC (ST/T change)\nCD (conduction disturbance)\nHYP (hypertrophy)",
      "contract_sha": "f2809d2b76d3",
      "base_model": "meta-models/Muse-Glimmer-30B@1297fd7",
-     "adapter": "HUmutI/inek3-ecg-glimmer-lora@"
+     "adapter": "inek3/inek3-ecg-glimmer-lora@e5860d2c32fda767572d2746a0c390ab9d49109b"
     },
     "models": {
      "base": {
@@ -988,7 +988,7 @@
      "question": "Read this 12-lead ECG. First give the measurements, one per line: 'Heart rate: <n> bpm', 'P waves: present' or 'P waves: absent', 'QRS duration: <n> ms', 'QRS axis: <n> deg'. Answer each statement below with yes or no, one per line as '<NAME>: yes' or '<NAME>: no', in this order. Then give the diagnostic superclasses present, in the order listed, as \\boxed{...}.\nSR (sinus rhythm)\nAFIB (atrial fibrillation)\nSTACH (sinus tachycardia)\nSBRAD (sinus bradycardia)\nNORM (normal ECG)\nMI (myocardial infarction)\nSTTC (ST/T change)\nCD (conduction disturbance)\nHYP (hypertrophy)",
      "contract_sha": "f2809d2b76d3",
      "base_model": "meta-models/Muse-Glimmer-30B@1297fd7",
-     "adapter": "HUmutI/inek3-ecg-glimmer-lora@"
+     "adapter": "inek3/inek3-ecg-glimmer-lora@e5860d2c32fda767572d2746a0c390ab9d49109b"
     },
     "models": {
      "base": {
@@ -1178,7 +1178,7 @@
      "question": "Read this 12-lead ECG. First give the measurements, one per line: 'Heart rate: <n> bpm', 'P waves: present' or 'P waves: absent', 'QRS duration: <n> ms', 'QRS axis: <n> deg'. Answer each statement below with yes or no, one per line as '<NAME>: yes' or '<NAME>: no', in this order. Then give the diagnostic superclasses present, in the order listed, as \\boxed{...}.\nSR (sinus rhythm)\nAFIB (atrial fibrillation)\nSTACH (sinus tachycardia)\nSBRAD (sinus bradycardia)\nNORM (normal ECG)\nMI (myocardial infarction)\nSTTC (ST/T change)\nCD (conduction disturbance)\nHYP (hypertrophy)",
      "contract_sha": "f2809d2b76d3",
      "base_model": "meta-models/Muse-Glimmer-30B@1297fd7",
-     "adapter": "HUmutI/inek3-ecg-glimmer-lora@"
+     "adapter": "inek3/inek3-ecg-glimmer-lora@e5860d2c32fda767572d2746a0c390ab9d49109b"
     },
     "models": {
      "base": {
@@ -1353,7 +1353,7 @@
      "question": "Read this 12-lead ECG. First give the measurements, one per line: 'Heart rate: <n> bpm', 'P waves: present' or 'P waves: absent', 'QRS duration: <n> ms', 'QRS axis: <n> deg'. Answer each statement below with yes or no, one per line as '<NAME>: yes' or '<NAME>: no', in this order. Then give the diagnostic superclasses present, in the order listed, as \\boxed{...}.\nSR (sinus rhythm)\nAFIB (atrial fibrillation)\nSTACH (sinus tachycardia)\nSBRAD (sinus bradycardia)\nNORM (normal ECG)\nMI (myocardial infarction)\nSTTC (ST/T change)\nCD (conduction disturbance)\nHYP (hypertrophy)",
      "contract_sha": "f2809d2b76d3",
      "base_model": "meta-models/Muse-Glimmer-30B@1297fd7",
-     "adapter": "HUmutI/inek3-ecg-glimmer-lora@"
+     "adapter": "inek3/inek3-ecg-glimmer-lora@e5860d2c32fda767572d2746a0c390ab9d49109b"
     },
     "models": {
      "base": {
