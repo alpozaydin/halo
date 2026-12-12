@@ -39,9 +39,13 @@ RULES = [
     (".banner", ["background: #fbeff0", "border-bottom: 1px solid #f0d6da", "padding: 0.5rem 16px",
                  "font: 14px/1.4 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"]),
     ("html", ["scroll-behavior: smooth"]),
-    (".page", ["display: grid", "grid-template-columns: 12.5rem minmax(0, 44rem)", "gap: 3.5rem", "max-width: 62rem",
-               "margin: 0 auto", "padding: 2rem 16px 5rem", "box-sizing: border-box"]),
-    ("nav.toc", ["position: sticky", "top: 1.5rem", "align-self: start", "max-height: calc(100vh - 3rem)",
+    # Wide screens: the text column sits in the middle and the contents list in the left margin.
+    (".page", ["display: grid", "grid-template-columns: minmax(0, 1fr) minmax(0, 44rem) minmax(0, 1fr)",
+               "column-gap: 3rem", "max-width: 91rem", "margin: 0 auto", "padding: 2rem 16px 5rem",
+               "box-sizing: border-box"]),
+    ("main", ["grid-column: 2", "min-width: 0"]),
+    ("nav.toc", ["grid-column: 1", "justify-self: start", "width: 12.5rem",
+                 "position: sticky", "top: 1.5rem", "align-self: start", "max-height: calc(100vh - 3rem)",
                  "overflow-y: auto", "font: 14px/1.4 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
                  "padding-top: 0.9rem"]),
     ("nav.toc p", ["margin: 0 0 0.6rem", "font-size: 12px", "letter-spacing: 0.06em", "text-transform: uppercase",
@@ -71,8 +75,10 @@ RULES = [
     (".aside", ["background: #fff", f"border: 1px solid {LINE}", "border-radius: 8px", "padding: 0.4rem 1.1rem",
                 "font-size: 16px", "margin: 1.4rem 0"]),
     ("a", ["color: #1f4fa8"]),
-    ("figure", ["margin: 1.8rem 0", "width: calc(100% + min(14rem, max(0px, (100vw - 62rem) / 2 - 24px)))"]),
-    ("figcaption", ["max-width: 44rem"]),
+    # Figures grow the same amount on both sides, but never under the contents list.
+    ("figure", ["margin: 1.8rem 0", "--x: clamp(0px, calc((min(100vw, 91rem) - 32px - 50rem) / 2 - 10.5rem), 8rem)",
+                "width: calc(100% + 2 * var(--x))", "margin-left: calc(-1 * var(--x))"]),
+    ("figcaption", ["max-width: 44rem", "margin-left: var(--x)"]),
     ("figure img", ["width: 100%", "height: auto", f"border: 1px solid {LINE}", "background: #fff",
                     "border-radius: 4px"]),
     ("figcaption", ["font-size: 14.5px", f"color: {MUTED}", "line-height: 1.45", "margin-top: 0.5rem"]),
@@ -87,6 +93,13 @@ RULES = [
     ("pre code", ["background: none", "padding: 0"]),
     ("footer", ["margin-top: 3rem", "font-size: 14px", f"color: {MUTED}"]),
 ]
+# From 961px to 1231px there is no room for a centred column beside the list, so list and text sit side by side.
+MID = [
+    (".page", ["grid-template-columns: 12.5rem minmax(0, 44rem)", "column-gap: 3.5rem", "max-width: 62rem"]),
+    ("main", ["grid-column: 2"]),
+    ("figure", ["width: calc(100% + min(14rem, max(0px, (100vw - 62rem) / 2 - 24px)))", "margin-left: 0"]),
+    ("figcaption", ["margin-left: 0"]),
+]
 # Below 960px the contents list moves above the text and figures keep to the text width.
 NARROW = [
     (".page", ["display: block"]),
@@ -96,6 +109,8 @@ NARROW = [
 ]
 SEP = chr(59) + " "
 css = "\n".join(f"    {sel} {{ {SEP.join(decls)} }}" for sel, decls in RULES)
+css += "\n    @media (max-width: 1231px) {\n" + "\n".join(
+    f"      {sel} {{ {SEP.join(decls)} }}" for sel, decls in MID) + "\n    }"
 css += "\n    @media (max-width: 960px) {\n" + "\n".join(
     f"      {sel} {{ {SEP.join(decls)} }}" for sel, decls in NARROW) + "\n    }"
 
