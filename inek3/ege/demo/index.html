@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>ECG image reader · Muse Glimmer 30B fine-tuned with Halo</title>
-  <meta name="description" content="Research demo and writeup: Muse Glimmer 30B fine-tuned with Halo to read photos of paper 12-lead ECGs. Not a medical device.">
+  <meta name="description" content="Research demo and writeup: Muse Glimmer 30B fine-tuned with Halo to read 12-lead ECG images. Not a medical device.">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -23,7 +23,7 @@
         diagnostic classes. When it cannot read the image, it says so in one line. Every answer sits next to the base
         model's answer to the same image and the same question.</p>
       <p class="links-top">
-        <a href="#writeup">Writeup</a>
+        <a href="writeup.html">Full write-up</a>
         <a href="#todo-model" data-slot="model-url">Model</a>
         <a href="#todo-dataset" data-slot="dataset-url">Dataset</a>
         <a href="#todo-code" data-slot="code-url">Code</a>
@@ -146,7 +146,7 @@
       <li><strong>General skills:</strong> no clear drop at the default reasoning effort, small drops in knowledge and tool
         use at low effort.</li>
     </ul>
-    <p><a href="#todo-writeup" data-slot="writeup-url">Read the full write-up</a>: how we trained it, the controls
+    <p><a href="writeup.html" data-slot="writeup-url">Read the full write-up</a>: how we trained it, the controls
       (blank page, no image, another patient's image), a commercial model on the same images, real phone photos of
       printed ECGs, the one routing token that cost tool use, and how to reproduce every number.</p>
 
