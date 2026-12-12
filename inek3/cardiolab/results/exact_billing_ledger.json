@@ -1,0 +1,90 @@
+{
+  "authorized_hf_account": "alpozaydin",
+  "authorized_bucket": "alpozaydin/cardiolab-runs",
+  "authorized_model_repo": "alpozaydin/inek3-stage2-rl",
+  "hard_budget_ceiling_usd": 80.0,
+  "modal_account": "ahmeterdempmkk (personal ONLY; $0.00 team Modal pool)",
+  "whitecircle_credits": "separately authorized competition key (environment 0c21554b-61b8-4585-bf99-d1aec6c22d4d)",
+  "pricing_rates_usd_per_hr": {
+    "cpu-basic": 0.01,
+    "cpu-upgrade": 0.03,
+    "h200": 5.0,
+    "h200x2": 10.0
+  },
+  "line_items": [
+    {
+      "phase": "Probe 0a/0b (Sandbox Confinement Security)",
+      "jobs": "cpu-basic x2 (6b1b1f84...)",
+      "duration_min": 1.2,
+      "cost_usd": 0.01,
+      "outcome": "PASS (6/6 gVisor ModalSandbox security checks)"
+    },
+    {
+      "phase": "Probe A Runs 1-4 + 4 CPU Dry-Runs (Hopper RL Stack)",
+      "jobs": "h200 x2 runs + cpu-basic dry-runs (Run 4: 6b1b2ed91d2c2e31c0b312c5)",
+      "duration_min": 32.8,
+      "cost_usd": 5.46,
+      "outcome": "PASS (2-step GRPO, 0.000 nats sync parity, 728/728 tensors verified, 0.0 vision diff)"
+    },
+    {
+      "phase": "Probe B Runs 1-2 (Policy Readiness on Real PTB-XL+ Fold 9 Dev)",
+      "jobs": "h200 + cpu-upgrade (144 with-tools + 36 no-tools real ECG rollouts)",
+      "duration_min": 56.5,
+      "cost_usd": 4.73,
+      "outcome": "PASS (88.9% non-degenerate groups, 3.1x pass@8 headroom -> direct RL justified)"
+    },
+    {
+      "phase": "Control RL Preflight Attempts 1-2 (output_dir & wandb_v1 fixes)",
+      "jobs": "6b1b421c... (3.2m), 6b1b43a2... (4.6m), wandb cpu smoke 6b1b4517... (4.8m)",
+      "duration_min": 7.8,
+      "cost_usd": 1.29,
+      "outcome": "Root-caused non-empty output_dir & wandb 0.25.1 vs CoreWeave Forge wandb_v1 key"
+    },
+    {
+      "phase": "Run 1a — Conservative-LR Pilot Control RL (cardiolab_v4_det_real_v3, lr=1e-5)",
+      "jobs": "trainer 6b1b46841d2c2e31c0b385e5 (87.3m) + vllm 6b1b46847e960a4a63358e80 (87.2m)",
+      "duration_min": 87.25,
+      "cost_usd": 14.54,
+      "outcome": "10 steps, checkpoint-10 saved, kl=0.00186 -> diagnosed scale_rewards:none LR scaling"
+    },
+    {
+      "phase": "Run 1b — Matched Control RL (cardiolab_v4_det_opt, 100% Det v4, lr=4e-5)",
+      "jobs": "trainer 6b1b5b337e960a4a6335fbbc (129.8m) + vllm 6b1b5b337e960a4a6335fbb8 (129.8m)",
+      "duration_min": 129.8,
+      "cost_usd": 21.64,
+      "outcome": "19 steps (228 real episodes, 0% faults/degen), ckpt-5/10/15 saved, reward 6.7x climb"
+    },
+    {
+      "phase": "Run 2 — Matched Calibrated White Circle RL (cardiolab_v4_wc_opt, 0.92 Det + 0.08 WC view:full)",
+      "jobs": "trainer 6b1b79f91d2c2e31c0b4802e (129.8m) + vllm 6b1b79f97e960a4a63368f26 (129.8m)",
+      "duration_min": 129.8,
+      "cost_usd": 21.63,
+      "outcome": "19 steps (228 real episodes, 100% WC scored), ckpt-5/10/15 saved, wc_flag -63.6%"
+    },
+    {
+      "phase": "Eval 1 — Base Muse-Glimmer-30B Frozen Real-ECG Eval (PTB-XL+ Fold 10 n=90 + LUDB n=39)",
+      "jobs": "client 6b1b98ab1d2c2e31c0b52e06 (37.7m) + vllm 6b1b98ab1d2c2e31c0b52e04 (37.7m)",
+      "duration_min": 37.7,
+      "cost_usd": 3.16,
+      "outcome": "90/90 Fold 10 + 39 LUDB streamed (0% infra faults)"
+    },
+    {
+      "phase": "Eval 2 — Det-RL ckpt-15 Frozen Real-ECG Eval (PTB-XL+ Fold 10 n=90 + LUDB n=30)",
+      "jobs": "client 6b1ba2001d2c2e31c0b5631d (28.1m) + vllm 6b1ba2007e960a4a63377851 (28.4m)",
+      "duration_min": 28.35,
+      "cost_usd": 2.38,
+      "outcome": "COMPLETED (364/364 exact safetensors merge, vision untouched, 0% infra faults)"
+    },
+    {
+      "phase": "Eval 3 — WC-RL ckpt-15 Frozen Real-ECG Eval (PTB-XL+ Fold 10 n=90 + LUDB n=30)",
+      "jobs": "client 6b1ba8dd7e960a4a63379e91 (22.4m) + vllm 6b1ba8dd7e960a4a63379e8e (22.8m)",
+      "duration_min": 22.8,
+      "cost_usd": 1.91,
+      "outcome": "COMPLETED (364/364 exact safetensors merge, vision untouched, 0% infra faults)"
+    }
+  ],
+  "total_hf_usd": 76.75,
+  "remaining_hf_usd": 3.25,
+  "team_modal_usd": 0.0,
+  "budget_compliant": true
+}

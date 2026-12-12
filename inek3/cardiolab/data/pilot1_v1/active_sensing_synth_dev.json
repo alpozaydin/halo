@@ -1,0 +1,105 @@
+{
+  "dataset": "inek3/cardiolab/data/pilot1_v1/dev.jsonl",
+  "measurement_provenance": [
+    "synthetic_physio_v1"
+  ],
+  "n_episodes": 72,
+  "policies": {
+    "always_all_leads": {
+      "acquisition_behavior": {
+        "cal_strip_query_rate": 1.0,
+        "mean_leads_acquired": 12.0,
+        "mean_total_tool_calls": 2.0,
+        "precordial_v2_v6_query_rate": 1.0
+      },
+      "environment_objectives": {
+        "mean_objective_gated": 0.7934,
+        "mean_objective_ungated_no_acq_gate": 0.7934
+      },
+      "reward_independent_metrics": {
+        "abstention_f1": 0.9355,
+        "answerable_case_recall": 0.975,
+        "artifact_verdict_accuracy": 0.7917,
+        "measurement_mae": {
+          "axis_deg_mae": 10.96,
+          "hr_bpm_mae": 0.63,
+          "qrs_ms_mae": 8.43,
+          "qt_ms_mae": 29.31,
+          "qtc_ms_mae": 34.21
+        },
+        "reconstruction": {
+          "mean_corr": 0.9084,
+          "mean_st_mae_mv": 0.0198,
+          "n_recon_tasks": 8,
+          "valid_rate": 1.0
+        },
+        "verdict_gain_over_screening": 0.2917,
+        "verdict_gain_per_extra_lead": 0.0292
+      }
+    },
+    "fixed_clinical_heuristic": {
+      "acquisition_behavior": {
+        "cal_strip_query_rate": 0.2917,
+        "mean_leads_acquired": 7.49,
+        "mean_total_tool_calls": 2.89,
+        "precordial_v2_v6_query_rate": 0.3056
+      },
+      "environment_objectives": {
+        "mean_objective_gated": 0.791,
+        "mean_objective_ungated_no_acq_gate": 0.8296
+      },
+      "reward_independent_metrics": {
+        "abstention_f1": 0.9846,
+        "answerable_case_recall": 0.975,
+        "artifact_verdict_accuracy": 0.8333,
+        "measurement_mae": {
+          "axis_deg_mae": 14.09,
+          "hr_bpm_mae": 0.62,
+          "qrs_ms_mae": 8.43,
+          "qt_ms_mae": 29.31,
+          "qtc_ms_mae": 34.2
+        },
+        "reconstruction": {
+          "mean_corr": 0.9084,
+          "mean_st_mae_mv": 0.0198,
+          "n_recon_tasks": 8,
+          "valid_rate": 1.0
+        },
+        "verdict_gain_over_screening": 0.3333,
+        "verdict_gain_per_extra_lead": 0.0608
+      }
+    },
+    "screening_only": {
+      "acquisition_behavior": {
+        "cal_strip_query_rate": 0.0,
+        "mean_leads_acquired": 2.0,
+        "mean_total_tool_calls": 1.0,
+        "precordial_v2_v6_query_rate": 0.0
+      },
+      "environment_objectives": {
+        "mean_objective_gated": 0.4155,
+        "mean_objective_ungated_no_acq_gate": 0.5807
+      },
+      "reward_independent_metrics": {
+        "abstention_f1": 0.7857,
+        "answerable_case_recall": 0.95,
+        "artifact_verdict_accuracy": 0.5,
+        "measurement_mae": {
+          "axis_deg_mae": 43.63,
+          "hr_bpm_mae": 9.61,
+          "qrs_ms_mae": 8.58,
+          "qt_ms_mae": 29.38,
+          "qtc_ms_mae": 40.26
+        },
+        "reconstruction": {
+          "mean_corr": 0.0,
+          "mean_st_mae_mv": 9.9,
+          "n_recon_tasks": 8,
+          "valid_rate": 0.0
+        },
+        "verdict_gain_over_screening": 0.0,
+        "verdict_gain_per_extra_lead": 0.0
+      }
+    }
+  }
+}

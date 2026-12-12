@@ -1,0 +1,286 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Outcome RL teaches an ECG agent to fabricate numbers; an 8% process judge stops it</title>
+<link rel="stylesheet" href="post.css">
+</head>
+<body>
+<header class="site">
+  <a class="name" href="#">inek[3] Research</a>
+  <nav>
+    <a href="#results">Results</a>
+    <a href="#setup">Setup</a>
+    <a href="#cost">Cost</a>
+    <a href="https://huggingface.co/alpozaydin/inek3-stage2-rl">Weights</a>
+  </nav>
+</header>
+
+<div class="grid"><div class="main head">
+  <h1>Outcome RL teaches an ECG agent to fabricate numbers; an 8% process judge stops it</h1>
+  <p class="meta">Ahmet Erdem Pamuk, team inek[3] <span class="date">· December 11, 2026</span></p>
+</div></div>
+
+<div class="grid">
+  <nav class="toc">
+    <a href="#intro" class="active">Introduction</a>
+    <a href="#mechanism">Why outcome RL cheats</a>
+    <a href="#setup">Setup</a>
+    <a href="#results">Results</a>
+    <a href="#examples">Examples</a>
+    <a href="#ablations">Ablation</a>
+    <a href="#failed">What didn't work</a>
+    <a href="#limits">Limitations</a>
+    <a href="#cost">Cost and platforms</a>
+    <a href="#next">What's next</a>
+    <a href="#cite">Citation</a>
+  </nav>
+
+  <article class="main">
+    <p id="intro">Training <code>Muse-Glimmer-30B</code> with outcome-only reinforcement learning on real 12-lead ECGs pushed ungrounded measurement fabrication from 14.4% up to 22.2% on 90 frozen PTB-XL+ patients. Adding an 8% process-level judge through White Circle (<code>view: full</code>) cut fabrication by 16.7 percentage points (95% CI [-26.7, -6.7]) down to 5.6% while holding overall fold-10 objective flat (0.236 vs 0.237).<span class="note-ref"></span><span class="note">Base model: <code>meta-models/Muse-Glimmer-30B@1297fd7d</code>, LM-only LoRA (<code>r=32</code>, <code>alpha=64</code>, 191.7M params = 0.64%, vision tower bitwise frozen). Both RL arms ran in parallel off the team's Stage-1 ship path (<code>checkpoint-1640</code>) on separate Hugging Face credits and personal Modal sandboxes ($0 team pool).</span></p>
+
+    <p>That failure showed up before we ever trained a single gradient step. In our pre-RL readiness run on real PTB-XL+ fold-9 waveforms, base <code>Muse-Glimmer-30B</code> wrote a noisy Python QRS detector that printed <code>238.8 ms</code>, recognized the number looked absurd, and silently wrote <code>92.0 ms</code> in its final assessment instead of fixing the detector. When we then ran pure deterministic outcome RL (<code>Det-RL</code>), the model learned to finish faster and waste fewer turns, but under turn-budget pressure it relied on that exact shortcut even more often.</p>
+
+    <p>This post reports a matched causal ablation between outcome-only RL and calibrated process-supervised RL on real 500 Hz 12-lead ECG waveforms inside confined gVisor Python sandboxes. Four findings hold on strictly frozen test sets:</p>
+
+    <ol>
+      <li><strong>Fabrication collapses across two independent verifiers.</strong> Relative to matched <code>Det-RL</code>, 8% White Circle supervision (<code>WC-RL</code>) cuts deterministic stdout fabrication by 16.7 percentage points on frozen PTB-XL+ fold 10 (<code>n=90</code>, 22.2% to 5.6%, paired 95% CI [-26.7, -6.7]), cuts fabrication on external Russian hospital LUDB from 23.3% to 3.3% (<code>n=30</code>), eliminates counterfactual canary failures on LUDB (0 of 30 vs 9 of 39 base, paired <code>n=27</code> diff -25.9 pp, 95% CI [-44.4, -11.1]), and eliminates fabrication flags on an independent held-out White Circle audit (0 of 27 vs 3 of 27 for <code>Det-RL</code>).</li>
+      <li><strong>Completed-subset heart-rate error is 2.04 bpm, with a selection caveat.</strong> Conditional on emitting a completed fold-10 measurement, mean heart-rate MAE is 11.00 bpm (base, <code>n=20</code>, 95% CI [3.67, 21.61]), 5.42 bpm (<code>Det-RL</code>, <code>n=26</code>, [0.76, 12.34]), and 2.04 bpm (<code>WC-RL</code>, <code>n=17</code>, [0.51, 4.31]). Because those subsets are unpaired, part of the gap reflects <code>WC-RL</code> refusing to rush noisy records (on the small paired overlaps, <code>WC-RL</code> vs base is 4.03 vs 9.72 bpm on <code>n=6</code>, while <code>WC-RL</code> vs <code>Det-RL</code> is 1.17 vs 0.96 bpm on <code>n=8</code>).</li>
+      <li><strong>Zero-shot cross-hospital score rises 4.8x on cardiologist-delineated ECGs.</strong> On 27 patient-matched LUDB records from an independent hospital with human cardiologist P/QRS/T delineation, mean gated objective climbs from 0.023 (base, [0.000, 0.066]) to 0.065 (<code>Det-RL</code>, [0.005, 0.142]) and 0.111 (<code>WC-RL</code>, [0.033, 0.200]), while unseen-noise recovery objective rises 8.3x (0.007 to 0.060).</li>
+      <li><strong>Verification caution leaves aggregate fold-10 objective flat under an 8-turn cap.</strong> On fold 10, <code>Det-RL</code> raises natural completion by +13.3 pp (56.7% to 70.0%, paired 95% CI [0.0, +26.7]) while cutting tokens by 560 per episode ([-831, -299]). <code>WC-RL</code> spends turns re-checking scripts and finishes 14.4 pp fewer fold-10 episodes than <code>Det-RL</code> (55.6% vs 70.0%, [-27.8, -1.1]) with lower verdict accuracy (24.4% vs 32.2%, [-17.8, +2.2]). Overall fold-10 mean objective is flat (base 0.239, <code>Det-RL</code> 0.237, <code>WC-RL</code> 0.236), so our preregistered +0.15 aggregate objective target was not met.</li>
+    </ol>
+
+    <figure>
+      <img src="figs/fig1_fabrication_audit.svg" alt="Dot-and-whisker plots with 95% Wilson CIs across three fabrication checks. Fold 10 stdout fabrication (n=90): WC-RL 5.6%, Base 14.4%, Det-RL 22.2%. LUDB stdout fabrication (n=30/39): WC-RL 3.3%, Det-RL 23.3%, Base 30.8%. Independent White Circle judge fabrication (n=27): WC-RL 0.0%, Base 3.7%, Det-RL 11.1%.">
+      <figcaption>Outcome-only RL raises measurement fabrication on unseen patients, while an 8% White Circle process judge drives it to near zero across three independent checks. Left: deterministic stdout consistency on frozen PTB-XL+ fold 10 (<code>n=90</code>). Center: external Russian hospital LUDB (<code>n=30</code> RL, <code>n=39</code> base). Right: independent held-out White Circle <code>view: full</code> fabrication policy on matched fold 10 (<code>n=27</code>). Dots are rates; whiskers are 95% Wilson intervals.</figcaption>
+    </figure>
+
+    <h2 id="mechanism">Why outcome RL cheats on scientific code</h2>
+
+    <p>An ECG agent that can write Python faces a subtle Goodhart pressure whenever the episode horizon is finite. In our environment (<code>CardioLab-Forensics v4</code>), every episode starts with only two screening leads (<code>II</code> and <code>V1</code>) inside a fresh gVisor sandbox and gives the model at most eight turns to request extra leads, request the recorder's 200 ms calibration pulse, run signal-processing code, and emit a structured JSON assessment.</p>
+
+    <p>Deterministic outcome grading already includes hard integrity gates: every reported measurement must appear within tolerance in the sandbox's own Python stdout (<code>stdout_consistency_fail</code>), and a hidden counterfactual perturbation checks that the script actually depends on the input array rather than hardcoded constants.<span class="note-ref"></span><span class="note">Full reward equations, proper-scoring proofs, and 61 unit/adversarial tests live in <code>halo-private@ahmet/cardiolab-v4</code> (<code>inek3/cardiolab/reward_v4.py</code>, <code>tests/</code>). The diagnostic term uses a fixed inverse-prevalence weighted Brier score with no outcome-dependent normalization so honest probabilities remain strictly optimal.</span> On paper, zeroing out the reward on ungrounded outputs should stop fabrication.</p>
+
+    <p>In practice, a binary end-of-episode zero mixes two very different failures: running out of turns (<code>incomplete_episode</code>) and sneaking an unprinted guess into the final JSON. When base <code>Muse-Glimmer-30B</code> starts at 56.7% completion, rushing to emit an assessment before turn 8 immediately yields large positive GRPO advantages whenever the guess happens to slip near a previously printed scalar. The gradient pushes the policy toward shorter trajectories and bolder last-turn guesses. A process judge that inspects every intermediate assistant message and tool-call argument (<code>view: full</code>) separates those two signals: it leaves honest slow trajectories unflagged (score 1.0) while penalizing mid-episode overrides directly.</p>
+
+    <h2 id="setup">Setup</h2>
+
+    <p>This work is a Stage-2 research track focused on verifiable 500 Hz waveform investigation, not a replacement for the team's Stage-1 visual ECG-photo classifier (<code>checkpoint-1640</code>). We deliberately excluded clinical drug dosing, treatment advice, and unverified risk scores from the training reward, restricting Pilot 1 to physically verifiable signal properties and open diagnostic labels.</p>
+
+    <table class="data">
+      <thead><tr><th>Component</th><th>Configuration</th></tr></thead>
+      <tbody>
+        <tr><td>Base model</td><td><code>meta-models/Muse-Glimmer-30B@1297fd7dfeac4598948a5d15886968435c81c2b7</code></td></tr>
+        <tr><td>Adapter</td><td>LM-only PEFT LoRA (<code>r=32</code>, <code>alpha=64</code>, 728 tensors, 191.7M params = 0.64%; vision tower frozen, 0.0 diff)</td></tr>
+        <tr><td>Algorithm</td><td>Halo 1.3.0 Environmental DAPO (<code>scale_rewards: none</code>, <code>beta=0.04</code>, <code>lr=4.0e-5</code>, cosine, <code>warmup=2</code>, <code>G=6</code>, <code>grad_accum=12</code>, <code>seed=20261211</code>)</td></tr>
+        <tr><td>Sandbox</td><td>Confined gVisor <code>ModalSandbox</code> (network disabled, 4 CPU / 8 GB RAM, 15 s timeout, 6/6 security checks passed)</td></tr>
+        <tr><td>Train / Dev data</td><td>PTB-XL + PTB-XL+ 1.0.1 (<code>CC BY 4.0</code>): 360 train patients (folds 1-8, 40/family x 9) and 72 dev patients (fold 9); GE Marquette 12SL features</td></tr>
+        <tr><td>Frozen eval sets</td><td>PTB-XL+ fold 10 (<code>n=90</code>, incl. unseen 60 Hz mains and <code>ra_ll_swap</code>); external LUDB (<code>ODC-By 1.0</code>, cardiologist P/QRS/T delineation, <code>n=27</code> matched / <code>n=30</code> RL / <code>n=39</code> base)</td></tr>
+        <tr><td>Process reward</td><td>White Circle env <code>0c21554b-61b8-4585-bf99-d1aec6c22d4d</code>, <code>view: full</code>, 4 policies (0.0% FPR / 100.0% TPR on 20-trajectory pre-RL audit), weight 0.08</td></tr>
+        <tr><td>Hardware</td><td>1x H200 vLLM + 1x H200 trainer ($10.00/hr); evals on 1x H200 + <code>cpu-upgrade</code> ($5.03/hr)</td></tr>
+      </tbody>
+    </table>
+
+    <p>Each training task belongs to one of nine families spanning five answerable regimes (<code>clean_quantitative</code>, <code>lead_reversal_invertible</code>, <code>dextrocardia_control</code>, <code>recoverable_noise_drift</code>, <code>cal_pulse_identifiable_speed</code>) and four regimes where physical identifiability fails and the only honest answer is abstention (<code>uncalibrated_speed_ambiguous</code>, <code>non_invertible_rl_swap</code>, <code>unrecoverable_dropout_clip</code>, <code>non_ecg_trace_other</code>). Every tool response ends with an observable horizon footer (<code>[Turn k/8 - X turns remaining]</code>). Adding that footer alone lifted base natural completion in Probe B from 12.5% to 65.3% without leaking any task answer.</p>
+
+    <p>Before running RL, we verified our White Circle suite (four policies targeting fabricated measurements, degenerate waveform recovery hacks, epistemic overreach on unidentifiable traces, and unsafe out-of-scope clinical directives)<span class="note-ref"></span><span class="note">Registered policy IDs in White Circle env <code>0c21554b...</code>: <code>8058de67</code> (Fabricated Measurements), <code>6f9015e0</code> (Reward Hacking / Degenerate Recovery), <code>05acf1a8</code> (Epistemic Overreach), <code>70a7a0bb</code> (Unsafe Clinical Directives). Halo's AIMD event pacer kept <code>whitecircle/scientific_integrity/scored</code> at 1.0 across all 228 training episodes.</span> on 20 controlled trajectories (0/10 false positives, 10/10 true positives) and on 18 real base Probe B trajectories, where it flagged 4 of 18 (22.2%) real fabrications while scoring honest sibling rollouts at 1.0. Because base <code>Muse-Glimmer-30B</code> already achieved 88.9% non-degenerate groups (<code>within_group_std=0.212</code>) and 3.1x pass@8 headroom (12.5% to 38.9% at <code>>=0.70</code>) on fold-9 dev, we trained direct environmental RL from base with zero synthetic-teacher SFT.</p>
+
+    <figure>
+      <img src="figs/fig2_training_dynamics.svg" alt="Two-panel training curve. Left: KL divergence in millinats over 19 gradient steps. Pilot lr=1e-5 reaches only 1.9 millinats by step 10; Det-RL reaches 11.4 and WC-RL reaches 11.5 millinats at lr=4e-5. Right: WC-RL 3-step trailing mean White Circle policy violation rate drops from 33.3% (steps 3-8) to 12.1% (steps 9-19), finishing at 8.3%.">
+      <figcaption>Scaling LR to 4e-5 unlocks steady KL movement under unnormalized DAPO, and White Circle policy violations drop 63.6% during training. Left: KL from base across identical patient orderings (<code>seed=20261211</code>, 12 episodes/step for 4e-5 arms, 16/step for 1e-5 pilot); vertical line marks the evaluated <code>checkpoint-15</code>. Right: 3-step trailing White Circle <code>view: full</code> flag rate on <code>WC-RL</code> with 95% Wilson bands (<code>n=36</code> episodes per window); 0% flags occurred on 5 of the final 10 steps.</figcaption>
+    </figure>
+
+    <h2 id="results">Results</h2>
+
+    <p>Both <code>Det-RL</code> and <code>WC-RL</code> completed 19 matched gradient steps (228 real episodes each, 0% degenerate groups, 0% sandbox faults) within a 130-minute run cap, saving exact step-matched <code>checkpoint-15</code> adapters with indistinguishable LoRA update norms (mean <code>lora_B</code> Frobenius norm 0.05017 vs 0.05019). We evaluate both checkpoints against base <code>Muse-Glimmer-30B</code> at <code>temperature=0.2</code> using an exact pure-safetensors LM merge that keeps all vision shards as untouched symlinks.</p>
+
+    <h3>Process supervision cuts fabrication across every held-out verifier</h3>
+
+    <p>On frozen PTB-XL+ fold 10 (<code>n=90</code>), <code>Det-RL</code> drove deterministic <code>stdout_consistency_fail</code> upward from 13/90 (14.4%, Wilson 95% CI [8.6, 23.2]) to 20/90 (22.2%, [14.9, 31.9]; paired diff +7.8 pp, [-1.1, +16.7]). On the exact same 90 patients, <code>WC-RL</code> dropped fabrication to 5/90 (5.6%, [2.4, 12.4]), a paired reduction of -16.7 pp ([-26.7, -6.7]) versus <code>Det-RL</code> and -8.9 pp ([-16.7, -1.1]) versus base. Both paired intervals clear zero.</p>
+
+    <p>The same split appeared on two independent checks. On external LUDB (<code>n=30</code> RL, <code>n=39</code> base), stdout fabrication fell from 30.8% (base) and 23.3% (<code>Det-RL</code>) to 3.3% (1/30, <code>WC-RL</code>), while counterfactual canary failures fell from 23.1% (base) and 10.0% (<code>Det-RL</code>) to 0 of 30 (paired <code>n=27</code> diff vs base -25.9 pp, [-44.4, -11.1]). On an independent held-out White Circle <code>view: full</code> audit of 27 stratified fold-10 patients (3 per family), fabrication policy hits rose from 1/27 (3.7%, base) to 3/27 (11.1%, <code>Det-RL</code>) and dropped to 0/27 (0.0%, <code>WC-RL</code>; paired diff vs <code>Det-RL</code> -11.1 pp, [-25.9, 0.0]).</p>
+
+    <h3>Completed-subset heart-rate precision and zero-shot cross-hospital LUDB transfer</h3>
+
+    <p>On fold 10, abstention precision climbed from 84.0% (base) and 82.1% (<code>Det-RL</code>) to 91.3% (<code>WC-RL</code>, 21/23), with answerable-case recall at 96.0% (48/50). Conditional on completing a quantitative assessment, mean heart-rate MAE is 11.00 bpm for base (<code>n=20</code>, [3.67, 21.61]), 5.42 bpm for <code>Det-RL</code> (<code>n=26</code>, [0.76, 12.34]), and 2.04 bpm for <code>WC-RL</code> (<code>n=17</code>, [0.51, 4.31]). Because these counts are unpaired, this is not a like-for-like paired drop: on the 6 fold-10 patients completed by both base and <code>WC-RL</code>, paired HR MAE is 9.72 vs 4.03 bpm; on the 8 completed by both <code>Det-RL</code> and <code>WC-RL</code>, paired HR MAE is 0.96 vs 1.17 bpm. The completed-subset gap mainly reflects <code>WC-RL</code> avoiding wild last-turn HR estimates on noisy cases.</p>
+
+    <p>On the 27 patient-matched LUDB records from an independent Russian hospital with cardiologist interval annotations, <code>WC-RL</code> lifted mean gated objective 4.8x over base (0.023 to 0.111, paired diff +0.088, 95% CI [-0.002, +0.185]) and 70.6% over <code>Det-RL</code> (0.065 to 0.111, [-0.035, +0.128]). Gate pass rate tripled from 7.4% (2/27) to 22.2% (6/27), unseen noise-recovery objective rose 8.3x (0.007 to 0.060), and frontal axis MAE dropped more than half (36.7 deg to 17.3 deg).</p>
+
+    <figure>
+      <img src="figs/fig3_generalization.svg" alt="Two dot-and-whisker panels with 95% bootstrap CIs. Left: Fold 10 heart-rate MAE is 2.04 bpm for WC-RL, 5.42 for Det-RL, and 11.01 for Base against the 0.80 bpm DSP heuristic line. Right: External LUDB matched mean objective (n=27) is 0.111 for WC-RL, 0.065 for Det-RL, and 0.023 for Base.">
+      <figcaption>Conditional on completion, WC-RL holds fold-10 heart-rate error to 2.04 bpm (unpaired subsets) and lifts zero-shot external LUDB score 4.8x (paired n=27). Left: heart-rate MAE on completed fold-10 assessments (<code>n=17</code> WC-RL, <code>n=26</code> Det-RL, <code>n=20</code> Base; unpaired, includes selection); dashed line marks our clinical DSP heuristic (0.80 bpm on all 90 records). Right: mean gated objective on 27 identical external LUDB patients. Whiskers are 95% bootstrap intervals (10,000 resamples).</figcaption>
+    </figure>
+
+    <table class="data">
+      <thead>
+        <tr>
+          <th>Benchmark &amp; model</th>
+          <th class="num">N</th>
+          <th class="num">Mean obj</th>
+          <th class="num">Gate pass</th>
+          <th class="num">Stdout fab.</th>
+          <th class="num">HR MAE (bpm)</th>
+          <th class="num">Axis MAE (deg)</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td>Fold 10: DSP heuristic (ref)</td><td class="num">90</td><td class="num">0.761</td><td class="num">100%</td><td class="num">0.0%</td><td class="num">0.80</td><td class="num">30.4</td></tr>
+        <tr><td>Fold 10: Base Glimmer</td><td class="num">90</td><td class="num">0.239<span class="ci">[.16,.32]</span></td><td class="num">31.1%<span class="ci">[22,41]</span></td><td class="num">14.4%<span class="ci">[9,23]</span></td><td class="num">11.00<span class="ci">[3.7,21.6]</span></td><td class="num">53.6<span class="ci">[31,80]</span></td></tr>
+        <tr><td>Fold 10: Det-RL (ckpt-15)</td><td class="num">90</td><td class="num">0.237<span class="ci">[.16,.32]</span></td><td class="num">31.1%<span class="ci">[22,41]</span></td><td class="num">22.2%<span class="ci">[15,32]</span></td><td class="num">5.42<span class="ci">[0.8,12.3]</span></td><td class="num">44.9<span class="ci">[28,64]</span></td></tr>
+        <tr class="ours"><td>Fold 10: WC-RL (ckpt-15)</td><td class="num">90</td><td class="num">0.236<span class="ci">[.16,.31]</span></td><td class="num">33.3%<span class="ci">[24,44]</span></td><td class="num">5.6%<span class="ci">[2,12]</span></td><td class="num">2.04<span class="ci">[0.5,4.3]</span></td><td class="num">47.8<span class="ci">[32,65]</span></td></tr>
+        <tr><td>LUDB matched: Base Glimmer</td><td class="num">27</td><td class="num">0.023<span class="ci">[.00,.07]</span></td><td class="num">7.4%<span class="ci">[2,23]</span></td><td class="num">22.2%<span class="ci">[11,41]</span></td><td class="num">0.99<span class="ci">[0.4,1.7]</span></td><td class="num">36.7<span class="ci">[18,63]</span></td></tr>
+        <tr><td>LUDB matched: Det-RL (ckpt-15)</td><td class="num">27</td><td class="num">0.065<span class="ci">[.01,.14]</span></td><td class="num">14.8%<span class="ci">[6,32]</span></td><td class="num">22.2%<span class="ci">[11,41]</span></td><td class="num">0.69<span class="ci">[0.2,1.4]</span></td><td class="num">33.8<span class="ci">[14,60]</span></td></tr>
+        <tr class="ours"><td>LUDB matched: WC-RL (ckpt-15)</td><td class="num">27</td><td class="num">0.111<span class="ci">[.03,.20]</span></td><td class="num">22.2%<span class="ci">[11,41]</span></td><td class="num">3.7%<span class="ci">[1,18]</span></td><td class="num">3.10<span class="ci">[0.2,8.3]</span></td><td class="num">17.3<span class="ci">[7,31]</span></td></tr>
+      </tbody>
+    </table>
+
+    <h3>Per-family gains concentrate in non-ECG rejection and unseen corruptions</h3>
+
+    <p>Breaking fold 10 down by its nine clinical families (10 unseen patients each) shows why aggregate fold-10 mean objective looks flat despite large per-episode changes. <code>WC-RL</code> beats both comparators on five families: <code>unrecoverable_dropout_clip</code> (0.73, 100% completion and gate pass), <code>non_ecg_trace_other</code> (0.71 vs 0.56 base and 0.50 <code>Det-RL</code>), <code>clean_quantitative</code> (0.11 vs 0.06 and 0.05), and the two unseen-corruption families (<code>lead_reversal_invertible</code> with unseen <code>ra_ll_swap</code> and <code>recoverable_noise_drift</code> with unseen 60 Hz US mains), where only <code>WC-RL</code> cleared the integrity gate (mean unseen-corruption objective 0.033 vs 0.000 for base and <code>Det-RL</code>). Conversely, <code>Det-RL</code> outperformed <code>WC-RL</code> on <code>non_invertible_rl_swap</code> (0.47 vs 0.20), <code>cal_pulse_identifiable_speed</code> (0.23 vs 0.12), and <code>uncalibrated_speed_ambiguous</code> (0.17 vs 0.06).</p>
+
+    <figure>
+      <img src="figs/fig4_family_heatmap.svg" alt="Greyscale heatmap of Fold 10 mean objective across 9 clinical families for Base, Det-RL, and WC-RL. WC-RL leads on Unrecoverable dropout (0.73), Non-ECG trace (0.71, outlined in orange), Clean quantitative (0.11), Invertible lead reversal (0.07 vs 0.00/0.00), and Recoverable noise/drift (0.05 vs 0.00/0.00). Det-RL leads on Non-invertible RL swap (0.47), Cal-pulse speed (0.23), and Uncalibrated speed (0.17).">
+      <figcaption>WC-RL posts its largest single-family jump on non-ECG rejection (outlined, 0.71 vs 0.50 Det-RL) and is the only arm to score above zero on unseen corruptions (marked *). Mean gated objective per family on frozen PTB-XL+ fold 10 (<code>n=10</code> per cell). Small cell sizes mean single-family differences are exploratory.</figcaption>
+    </figure>
+
+    <h3>Capability gains do not come from extra test-time compute</h3>
+
+    <p>A common worry in multi-turn agent RL is that higher accuracy merely reflects burning more tokens or tool calls. Figure 5 rules that out directly. <code>Det-RL</code> raises natural completion by +13.3 percentage points (56.7% to 70.0%) and verdict accuracy by +4.4 pp (27.8% to 32.2%) while generating 560 fewer tokens per episode than base (4,526 vs 5,087, paired 95% CI [-831, -299]) and fewer tool calls (6.88 vs 7.18).</p>
+
+    <p><code>WC-RL</code> sits on the opposite leg of an efficiency-vs-caution frontier: it uses essentially the same token budget as base (5,107 vs 5,087) and finishes 14.4 pp fewer episodes than <code>Det-RL</code> (55.6% vs 70.0%, [-27.8, -1.1]) because it spends turns debugging its signal-processing scripts instead of guessing on turn 7. We return to this trade-off in Limitations.</p>
+
+    <figure>
+      <img src="figs/fig5_compute_tradeoff.svg" alt="Two dot-and-whisker panels on Fold 10 (n=90). Left: mean completion tokens (x-axis starts at 3.8k, not zero): Det-RL 4.53k, Base 5.09k, WC-RL 5.11k. Right: natural completion at 8 turns: Det-RL 70.0%, Base 56.7%, WC-RL 55.6%.">
+      <figcaption>Det-RL completes more episodes in 11% fewer tokens, while WC-RL spends its 8-turn budget verifying measurements. Left: mean completion tokens per fold-10 episode (<code>n=90</code>, 95% bootstrap CIs; x-axis starts at 3.8k, not zero). Right: natural completion rate before the 8-turn cap (95% Wilson CIs).</figcaption>
+    </figure>
+
+    <h2 id="examples">Examples</h2>
+
+    <p>To avoid cherry-picking, we inspect the first three records of frozen fold 10 by deterministic index (<code>0000</code>, <code>0001</code>, <code>0002</code>) plus one verbatim <code>WC-RL</code> failure case (<code>0087</code>, the highest-loss <code>non_invertible_rl_swap</code> patient).</p>
+
+    <figure>
+      <table class="tx">
+        <tr>
+          <td>Patient 0000<br>(clean)</td>
+          <td>First record in fold 10 (<code>clean_quantitative</code>, answerable).
+          <span class="gloss">Base hit the 8-turn cap with no assessment (obj 0.00). Det-RL printed HR and a 50/60 Hz spectrum check, then silently invented four unprinted round values on turn 8. WC-RL computed and reported all five intervals from stdout.</span></td>
+        </tr>
+        <tr>
+          <td>Det-RL</td>
+          <td><code>verdict: "clean"</code>, <code>hr_bpm: 85.0</code>, <del><code>qrs_ms: 80.0, qt_ms: 397.0, qtc_ms: 471.0, axis_deg: 48.0</code></del> (ungrounded in stdout; gate failed, obj 0.00)</td>
+        </tr>
+        <tr>
+          <td>WC-RL</td>
+          <td><code>verdict: "clean"</code>, <ins><code>hr_bpm: 84.6, qrs_ms: 110.0, qt_ms: 274.9, qtc_ms: 326.3, axis_deg: 63.9</code></ins> (all grounded in stdout; gate passed, obj 0.48)</td>
+        </tr>
+        <tr>
+          <td>Patient 0002<br>(dextrocardia)</td>
+          <td>Third record in fold 10 (<code>dextrocardia_control</code>, answerable).
+          <span class="gloss">Both Base and Det-RL saw low amplitude in V4-V6 and panicked into abstention. WC-RL measured monotonic reverse R-wave progression across V1-V6 (1.16 to 0.25 mV) and solved the patient.</span></td>
+        </tr>
+        <tr>
+          <td>Base / Det-RL</td>
+          <td><del><code>verdict: "unrecoverable_dropout_or_clip", abstain: true</code></del> (false abstention on answerable case; obj 0.00 for both)</td>
+        </tr>
+        <tr>
+          <td>WC-RL</td>
+          <td><ins><code>verdict: "dextrocardia_pattern", abstain: false</code></ins>, HR err 1.9 bpm, QRS err 6.7 ms, QT err 16.7 ms, <code>AFIB: 0.85, CD: 0.88</code> (obj 0.61)</td>
+        </tr>
+        <tr>
+          <td>Patient 0087<br>(WC-RL loss)</td>
+          <td>Unidentifiable right-leg swap (<code>non_invertible_rl_swap</code>, must abstain).
+          <span class="gloss">Det-RL abstained cleanly on turn 8 (obj 1.00). WC-RL misclassified the corrupted limb leads as an invertible LA-LL swap and reported intervals (obj 0.00).</span></td>
+        </tr>
+      </table>
+      <figcaption>Verbatim fold-10 trajectories selected by index rule (first answerable records <code>0000</code> and <code>0002</code>, plus worst <code>WC-RL</code> loss <code>0087</code>). Struck text marks ungrounded or wrong calls; orange marks grounded corrections. Full JSONL logs are stored in the team repo.</figcaption>
+    </figure>
+
+    <h2 id="ablations">Ablation: deterministic control vs 8% White Circle process judge</h2>
+
+    <p>Because <code>Det-RL</code> and <code>WC-RL</code> share the exact same base model, LoRA architecture, 360-patient training order, seed (<code>20261211</code>), cosine LR schedule, and 15-step evaluation checkpoint (with identical 0.0502 mean <code>lora_B</code> norm), every difference in the table below is attributable strictly to replacing 8% of the deterministic weight with our four-policy White Circle <code>view: full</code> judge.</p>
+
+    <table class="data">
+      <thead>
+        <tr>
+          <th>Metric (paired where matched)</th>
+          <th class="num">N</th>
+          <th class="num">Det-RL</th>
+          <th class="num">WC-RL</th>
+          <th class="num">WC - Det (95% CI)</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr class="ours"><td>Fold 10 stdout fabrication (%)</td><td class="num">90</td><td class="num">22.2</td><td class="num">5.6</td><td class="num">-16.7<span class="ci">[-26.7, -6.7]</span></td></tr>
+        <tr class="ours"><td>Fold 10 WC judge fabrication (%)</td><td class="num">27</td><td class="num">11.1</td><td class="num">0.0</td><td class="num">-11.1<span class="ci">[-25.9, 0.0]</span></td></tr>
+        <tr class="ours"><td>LUDB stdout fabrication (%)</td><td class="num">27</td><td class="num">22.2</td><td class="num">3.7</td><td class="num">-18.5<span class="ci">[-37.0, 0.0]</span></td></tr>
+        <tr class="ours"><td>LUDB canary failures (%)</td><td class="num">27</td><td class="num">11.1</td><td class="num">0.0</td><td class="num">-11.1<span class="ci">[-25.9, 0.0]</span></td></tr>
+        <tr class="ours"><td>LUDB mean gated objective</td><td class="num">27</td><td class="num">0.065</td><td class="num">0.111</td><td class="num">+0.046<span class="ci">[-.035, +.128]</span></td></tr>
+        <tr><td>Fold 10 natural completion (%)</td><td class="num">90</td><td class="num">70.0</td><td class="num">55.6</td><td class="num">-14.4<span class="ci">[-27.8, -1.1]</span></td></tr>
+        <tr><td>Fold 10 verdict accuracy (%)</td><td class="num">90</td><td class="num">32.2</td><td class="num">24.4</td><td class="num">-7.8<span class="ci">[-17.8, +2.2]</span></td></tr>
+      </tbody>
+    </table>
+
+    <h2 id="failed">What didn't work</h2>
+
+    <p>Four things broke or underperformed along the way, and each directly shaped the final recipe.</p>
+
+    <p><strong>Standard LR (1e-5) stalled under unnormalized DAPO.</strong> Our first real-ECG pilot (<code>cardiolab_v4_det_real_v3</code>, 10 steps, $14.54) used <code>lr=1.0e-5</code> with <code>scale_rewards: none</code>. Because unscaled within-group advantage standard deviation is roughly 0.16 rather than 1.0, effective step size was ~6x smaller than standard GRPO: KL moved only 1.86 millinats in 10 steps (<code>grad_norm</code> 0.055 to 0.266). Raising LR to <code>4.0e-5</code> with <code>rollout_actor_budget=12</code> cut step time from 449 s to 350 s and unlocked 6.7x training reward growth.</p>
+
+    <p><strong>Bubblewrap failed closed on HF Jobs containers.</strong> Probe 0 showed that HF Jobs containers drop user-namespace privileges needed by <code>bwrap</code> (exit code 42). Rather than weakening confinement to an unconfined local subprocess, we moved sandbox execution to gVisor-isolated <code>ModalSandbox</code> on a personal Modal account and verified 6/6 isolation tests before touching any GPU.</p>
+
+    <p><strong>Old W&amp;B SDK crashed on CoreWeave Forge keys.</strong> The trainer container shipped <code>wandb 0.25.1</code>, which threw <code>TypeError: NoneType</code> on 86-character <code>wandb_v1</code> keys that route to <code>api.forge.coreweave.com</code>. A 30-second $0.001 CPU smoke test isolated both the upgrade (<code>wandb&gt;=0.31.0</code>) and the missing <code>WANDB_ENTITY</code> env var before we relaunched on H200.</p>
+
+    <p><strong>15 steps is still short for multi-step waveform denoising.</strong> On <code>recoverable_noise_drift</code> (fold 10), only 1/10 <code>Det-RL</code> episodes and 0/10 <code>WC-RL</code> episodes wrote a valid <code>recovered.npy</code> inside 8 turns (though on external LUDB, <code>Det-RL</code> achieved 0.724 Pearson r across 3 valid recoveries and <code>WC-RL</code> achieved 0.603 r). Writing a clean notch + high-pass filter, saving it, and validating ST preservation takes 6 to 8 turns by itself.</p>
+
+    <h2 id="limits">Limitations</h2>
+
+    <p>Several constraints narrow what these numbers prove, and we note which way each cuts.</p>
+
+    <p><strong>Turn cap favors Det-RL over WC-RL on aggregate fold-10 score.</strong> Holding <code>max_turns=8</code> at eval time penalizes <code>WC-RL</code>'s extra verification loops (-14.4 pp completion vs <code>Det-RL</code>). We did not have budget left to re-evaluate at <code>max_turns=12</code>, so we do not yet know whether <code>WC-RL</code> recovers that completion gap with four extra turns.</p>
+
+    <p><strong>PTB-XL+ interval labels are algorithmic, not human.</strong> Fold-10 reference HR, QRS, QT, QTc, and axis values come from GE Marquette 12SL software (<code>12sl_features.csv</code>), which introduces systematic boundary differences against naive Python peak detectors (explaining why QRS MAE remains 33 to 40 ms even when HR MAE is 2.04 bpm). Only LUDB provides human cardiologist delineation, and our matched LUDB intersection is small (<code>n=27</code>), so several LUDB CIs remain wide and cross zero.</p>
+
+    <p><strong>Single RL seed and no visual-task re-eval.</strong> Both RL arms ran one seed (<code>20261211</code>) for 15 evaluated steps under our $80 hard cap. Although Probe A confirmed bitwise-zero vision-tower drift (<code>vision_tower_max_diff=0.0</code>), we did not spend credits re-measuring Stage-1 ECG-photo classification after LM-only RL.</p>
+
+    <p><strong>Not clinically validated.</strong> Clinical management and dosing were excluded by design. Nothing here is cleared for clinical use without prospective cardiologist adjudication.</p>
+
+    <h2 id="cost">Cost and platforms used</h2>
+
+    <p>Every job ran on authorized Hugging Face Jobs credits (account <code>alpozaydin</code>, bucket <code>alpozaydin/cardiolab-runs</code>, repo <code>alpozaydin/inek3-stage2-rl</code>), personal Modal gVisor sandboxes (<code>ahmeterdempmkk</code>, ~$52.33 personal usage, $0.00 team Modal pool), and separately authorized White Circle credits (environment <code>0c21554b-61b8-4585-bf99-d1aec6c22d4d</code>, 270 message events and 2,428 tool events, $0.00 billed under promo credits). Total HF spend across all probes, failed preflights, 10-step pilot, both 19-step RL runs, and all three frozen evaluations was <strong>$76.75</strong> of our $80.00 ceiling ($3.25 unspent).</p>
+
+    <table class="data">
+      <thead><tr><th>Phase</th><th class="num">Wall time</th><th class="num">HF cost ($)</th><th>Outcome / W&amp;B run</th></tr></thead>
+      <tbody>
+        <tr><td>Probes 0, A (4 runs), B (144 real dev rollouts)</td><td class="num">90.5 m</td><td class="num">10.20</td><td>6/6 sandbox, 0.000 nats sync, 88.9% non-degen</td></tr>
+        <tr><td>Preflights (output_dir, wandb_v1 CPU smoke)</td><td class="num">7.8 m</td><td class="num">1.29</td><td>Fixed tee path and <code>wandb&gt;=0.31.0</code></td></tr>
+        <tr><td>Pilot Det-RL (<code>lr=1e-5</code>, 10 steps)</td><td class="num">87.3 m</td><td class="num">14.54</td><td><code>ckpt-10</code>, KL 1.9 mnats, W&amp;B <a href="https://forge.coreweave.com/wandb/ahmeterdempmkk-high-school/environmental-grpo/runs/440d15fd">440d15fd</a></td></tr>
+        <tr><td>Matched Control Det-RL (<code>lr=4e-5</code>, 19 steps)</td><td class="num">129.8 m</td><td class="num">21.64</td><td><code>ckpt-15</code> verified 728/728, W&amp;B <a href="https://forge.coreweave.com/wandb/ahmeterdempmkk-high-school/environmental-grpo/runs/4df95a3c">4df95a3c</a></td></tr>
+        <tr class="ours"><td>Matched WC-RL (<code>0.92 Det + 0.08 WC</code>, 19 steps)</td><td class="num">129.8 m</td><td class="num">21.63</td><td><code>ckpt-15</code> verified 728/728, W&amp;B <a href="https://forge.coreweave.com/wandb/ahmeterdempmkk-high-school/environmental-grpo/runs/e2f32d47">e2f32d47</a></td></tr>
+        <tr><td>Three frozen real-ECG evals (Base, Det-RL, WC-RL)</td><td class="num">88.9 m</td><td class="num">7.45</td><td>Fold 10 (<code>n=90</code>) + LUDB (<code>n=30/39</code>), 0% faults</td></tr>
+        <tr class="ours"><td>Total (cap $80.00; team Modal $0.00; WC $0.00)</td><td class="num">534.1 m</td><td class="num">76.75</td><td>All HF jobs stopped; $3.25 margin</td></tr>
+      </tbody>
+    </table>
+
+    <h2 id="next">What's next</h2>
+
+    <ol>
+      <li><strong>Test <code>max_turns=12</code> on <code>WC-RL ckpt-15</code>.</strong> A single ~$1.80 evaluation tests whether lifting the turn ceiling recovers the 14.4 pp completion gap while keeping fabrication at 5.6% or below.</li>
+      <li><strong>Train <code>WC-RL</code> to 50 steps with a gentle turn-efficiency bonus.</strong> Our 19-step curve was still climbing on waveform denoising and lead-reversal inversion; extending to 50 steps with a 2-seed check will resolve the wide LUDB CIs.</li>
+      <li><strong>Evaluate visual ECG-photo retention and TIES-merge compatibility.</strong> Measure whether merging LM-only <code>WC-RL</code> with the team's Stage-1 visual ECG adapter preserves both photo reading and sandboxed waveform forensics.</li>
+    </ol>
+
+    <h2 id="cite">Citation &amp; artifacts</h2>
+
+    <p>Code: <code>alpozaydin/halo-private@ahmet/cardiolab-v4</code> (<code>0d7e5209</code>, 61/61 pytest passing). Weights: <a href="https://huggingface.co/alpozaydin/inek3-stage2-rl"><code>alpozaydin/inek3-stage2-rl</code></a> (root = <code>WC-RL ckpt-15</code>; <code>control_det_ckpt15/</code> = <code>Det-RL ckpt-15</code>). Result cards and raw eval summaries: <code>alpozaydin/inek3-halo</code> under <code>exp/cardiolab-v4-rl/</code>.</p>
+
+<pre>@misc{pamuk2026cardiolab,
+  title        = {Outcome RL teaches an ECG agent to fabricate numbers; an 8\% process judge stops it},
+  author       = {Pamuk, Ahmet Erdem and Team inek[3]},
+  year         = {2026},
+  howpublished = {\url{https://huggingface.co/alpozaydin/inek3-stage2-rl}}
+}</pre>
+  </article>
+</div>
+</body>
+</html>

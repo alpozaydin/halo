@@ -1,0 +1,2604 @@
+<?xml version="1.0" encoding="utf-8" standalone="no"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN"
+  "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" width="459.114716pt" height="178.31952pt" viewBox="0 0 459.114716 178.31952" xmlns="http://www.w3.org/2000/svg" version="1.1">
+ <metadata>
+  <rdf:RDF xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:cc="http://creativecommons.org/ns#" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+   <cc:Work>
+    <dc:type rdf:resource="http://purl.org/dc/dcmitype/StillImage"/>
+    <dc:date>2026-12-11T11:26:18.193387</dc:date>
+    <dc:format>image/svg+xml</dc:format>
+    <dc:creator>
+     <cc:Agent>
+      <dc:title>Matplotlib v3.10.1, https://matplotlib.org/</dc:title>
+     </cc:Agent>
+    </dc:creator>
+   </cc:Work>
+  </rdf:RDF>
+ </metadata>
+ <defs>
+  <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
+ </defs>
+ <g id="figure_1">
+  <g id="patch_1">
+   <path d="M 0 178.31952 
+L 459.114716 178.31952 
+L 459.114716 0 
+L 0 0 
+z
+" style="fill: #ffffff"/>
+  </g>
+  <g id="axes_1">
+   <g id="patch_2">
+    <path d="M 36.7525 149.310223 
+L 224.315976 149.310223 
+L 224.315976 14.523281 
+L 36.7525 14.523281 
+z
+" style="fill: #ffffff"/>
+   </g>
+   <g id="matplotlib.axis_1">
+    <g id="xtick_1">
+     <g id="line2d_1">
+      <path d="M 36.7525 149.310223 
+L 36.7525 14.523281 
+" clip-path="url(#p8517eda08a)" style="fill: none; stroke: #ebebeb; stroke-width: 0.7; stroke-linecap: round"/>
+     </g>
+     <g id="line2d_2"/>
+     <g id="text_1">
+      <!-- 0 -->
+      <g style="fill: #6e6e6e" transform="translate(34.3725 160.234989) scale(0.085 -0.085)">
+       <defs>
+        <path id="HankenGrotesk-Regular-30" d="M 1805 -51 
+Q 1434 -51 1174 86 
+Q 915 224 748 461 
+Q 582 698 496 995 
+Q 410 1293 374 1616 
+Q 339 1939 339 2246 
+Q 339 2547 371 2867 
+Q 403 3187 489 3481 
+Q 576 3776 739 4009 
+Q 902 4243 1158 4380 
+Q 1414 4518 1786 4518 
+Q 2144 4518 2397 4387 
+Q 2650 4256 2816 4029 
+Q 2982 3802 3075 3510 
+Q 3168 3219 3206 2892 
+Q 3245 2566 3245 2240 
+Q 3245 1907 3206 1580 
+Q 3168 1254 3075 960 
+Q 2982 666 2819 438 
+Q 2656 211 2406 80 
+Q 2157 -51 1805 -51 
+z
+M 1805 474 
+Q 2138 474 2333 704 
+Q 2528 934 2611 1331 
+Q 2694 1728 2694 2221 
+Q 2694 2739 2608 3139 
+Q 2522 3539 2323 3769 
+Q 2125 4000 1786 4000 
+Q 1517 4000 1344 3859 
+Q 1171 3718 1075 3472 
+Q 979 3226 937 2906 
+Q 896 2586 896 2227 
+Q 896 1882 937 1565 
+Q 979 1248 1078 1005 
+Q 1178 762 1354 618 
+Q 1530 474 1805 474 
+z
+" transform="scale(0.015625)"/>
+       </defs>
+       <use xlink:href="#HankenGrotesk-Regular-30"/>
+      </g>
+     </g>
+    </g>
+    <g id="xtick_2">
+     <g id="line2d_3">
+      <path d="M 72.141835 149.310223 
+L 72.141835 14.523281 
+" clip-path="url(#p8517eda08a)" style="fill: none; stroke: #ebebeb; stroke-width: 0.7; stroke-linecap: round"/>
+     </g>
+     <g id="line2d_4"/>
+     <g id="text_2">
+      <!-- 5 -->
+      <g style="fill: #6e6e6e" transform="translate(69.761835 160.234989) scale(0.085 -0.085)">
+       <defs>
+        <path id="HankenGrotesk-Regular-35" d="M 1779 -51 
+Q 1389 -51 1059 115 
+Q 730 282 515 576 
+Q 301 870 230 1248 
+L 762 1344 
+Q 806 1101 937 899 
+Q 1069 698 1283 582 
+Q 1498 467 1773 467 
+Q 2093 467 2317 617 
+Q 2541 768 2659 1011 
+Q 2778 1254 2778 1530 
+Q 2778 1798 2666 2019 
+Q 2554 2240 2339 2371 
+Q 2125 2502 1811 2502 
+Q 1530 2502 1299 2374 
+Q 1069 2246 902 2003 
+L 371 2150 
+L 787 4461 
+L 3142 4461 
+L 3142 3955 
+L 986 3955 
+L 1274 4186 
+L 960 2458 
+L 806 2490 
+Q 1056 2784 1334 2899 
+Q 1613 3014 1888 3014 
+Q 2317 3014 2646 2812 
+Q 2976 2611 3161 2272 
+Q 3347 1933 3347 1530 
+Q 3347 1210 3232 925 
+Q 3117 640 2905 419 
+Q 2694 198 2406 73 
+Q 2118 -51 1779 -51 
+z
+" transform="scale(0.015625)"/>
+       </defs>
+       <use xlink:href="#HankenGrotesk-Regular-35"/>
+      </g>
+     </g>
+    </g>
+    <g id="xtick_3">
+     <g id="line2d_5">
+      <path d="M 107.53117 149.310223 
+L 107.53117 14.523281 
+" clip-path="url(#p8517eda08a)" style="fill: none; stroke: #ebebeb; stroke-width: 0.7; stroke-linecap: round"/>
+     </g>
+     <g id="line2d_6"/>
+     <g id="text_3">
+      <!-- 10 -->
+      <g style="fill: #6e6e6e" transform="translate(102.77117 160.234989) scale(0.085 -0.085)">
+       <defs>
+        <path id="HankenGrotesk-Regular-31" d="M 1862 0 
+L 1862 3597 
+L 2029 3315 
+L 698 3315 
+L 698 3750 
+L 1472 3750 
+Q 1664 3750 1763 3833 
+Q 1862 3917 1862 4122 
+L 1862 4461 
+L 2406 4461 
+L 2406 0 
+L 1862 0 
+z
+" transform="scale(0.015625)"/>
+       </defs>
+       <use xlink:href="#HankenGrotesk-Regular-31"/>
+       <use xlink:href="#HankenGrotesk-Regular-30" transform="translate(55.999985 0)"/>
+      </g>
+     </g>
+    </g>
+    <g id="xtick_4">
+     <g id="line2d_7">
+      <path d="M 142.920505 149.310223 
+L 142.920505 14.523281 
+" clip-path="url(#p8517eda08a)" style="fill: none; stroke: #ebebeb; stroke-width: 0.7; stroke-linecap: round"/>
+     </g>
+     <g id="line2d_8"/>
+     <g id="text_4">
+      <!-- 15 -->
+      <g style="fill: #6e6e6e" transform="translate(138.160505 160.234989) scale(0.085 -0.085)">
+       <use xlink:href="#HankenGrotesk-Regular-31"/>
+       <use xlink:href="#HankenGrotesk-Regular-35" transform="translate(55.999985 0)"/>
+      </g>
+     </g>
+    </g>
+    <g id="xtick_5">
+     <g id="line2d_9">
+      <path d="M 178.30984 149.310223 
+L 178.30984 14.523281 
+" clip-path="url(#p8517eda08a)" style="fill: none; stroke: #ebebeb; stroke-width: 0.7; stroke-linecap: round"/>
+     </g>
+     <g id="line2d_10"/>
+     <g id="text_5">
+      <!-- 20 -->
+      <g style="fill: #6e6e6e" transform="translate(173.54984 160.234989) scale(0.085 -0.085)">
+       <defs>
+        <path id="HankenGrotesk-Regular-32" d="M 307 0 
+L 307 448 
+Q 531 627 828 844 
+Q 1126 1062 1430 1318 
+Q 1734 1574 1993 1862 
+Q 2253 2150 2413 2470 
+Q 2573 2790 2573 3130 
+Q 2573 3507 2361 3744 
+Q 2150 3981 1741 3981 
+Q 1440 3981 1238 3843 
+Q 1037 3706 937 3466 
+Q 838 3226 832 2918 
+L 301 2957 
+Q 301 3270 397 3548 
+Q 493 3827 678 4041 
+Q 864 4256 1136 4381 
+Q 1408 4506 1760 4506 
+Q 2163 4506 2464 4336 
+Q 2765 4166 2934 3862 
+Q 3104 3558 3104 3149 
+Q 3104 2790 2973 2457 
+Q 2842 2125 2608 1824 
+Q 2374 1523 2073 1254 
+Q 1773 986 1433 749 
+Q 1094 512 742 314 
+L 883 506 
+L 3283 506 
+L 3283 0 
+L 307 0 
+z
+" transform="scale(0.015625)"/>
+       </defs>
+       <use xlink:href="#HankenGrotesk-Regular-32"/>
+       <use xlink:href="#HankenGrotesk-Regular-30" transform="translate(55.999985 0)"/>
+      </g>
+     </g>
+    </g>
+    <g id="xtick_6">
+     <g id="line2d_11">
+      <path d="M 213.699175 149.310223 
+L 213.699175 14.523281 
+" clip-path="url(#p8517eda08a)" style="fill: none; stroke: #ebebeb; stroke-width: 0.7; stroke-linecap: round"/>
+     </g>
+     <g id="line2d_12"/>
+     <g id="text_6">
+      <!-- 25 -->
+      <g style="fill: #6e6e6e" transform="translate(208.939175 160.234989) scale(0.085 -0.085)">
+       <use xlink:href="#HankenGrotesk-Regular-32"/>
+       <use xlink:href="#HankenGrotesk-Regular-35" transform="translate(55.999985 0)"/>
+      </g>
+     </g>
+    </g>
+    <g id="text_7">
+     <!-- MAE (bpm, lower is better) -->
+     <g style="fill: #555555" transform="translate(77.496816 174.242801) scale(0.09 -0.09)">
+      <defs>
+       <path id="HankenGrotesk-Regular-4d" d="M 506 0 
+L 506 4461 
+L 1338 4461 
+L 2739 934 
+L 2637 934 
+L 4038 4461 
+L 4864 4461 
+L 4864 0 
+L 4301 0 
+L 4301 3808 
+L 4346 3802 
+L 2963 378 
+L 2413 378 
+L 1024 3802 
+L 1069 3808 
+L 1069 0 
+L 506 0 
+z
+" transform="scale(0.015625)"/>
+       <path id="HankenGrotesk-Regular-41" d="M 109 0 
+L 1811 4461 
+L 2259 4461 
+L 3962 0 
+L 3347 0 
+L 2042 3654 
+L 730 0 
+L 109 0 
+z
+M 1056 1050 
+L 1229 1555 
+L 2842 1555 
+L 3027 1050 
+L 1056 1050 
+z
+" transform="scale(0.015625)"/>
+       <path id="HankenGrotesk-Regular-45" d="M 506 0 
+L 506 4461 
+L 3443 4461 
+L 3443 3955 
+L 1069 3955 
+L 1069 2528 
+L 3226 2528 
+L 3226 2022 
+L 1069 2022 
+L 1069 506 
+L 3443 506 
+L 3443 0 
+L 506 0 
+z
+" transform="scale(0.015625)"/>
+       <path id="HankenGrotesk-Regular-20" transform="scale(0.015625)"/>
+       <path id="HankenGrotesk-Regular-28" d="M 915 -1306 
+Q 730 -1043 589 -694 
+Q 448 -346 352 41 
+Q 256 429 208 822 
+Q 160 1216 160 1568 
+Q 160 2093 246 2621 
+Q 333 3149 502 3622 
+Q 672 4096 922 4461 
+L 1414 4461 
+Q 1133 4070 950 3584 
+Q 768 3098 681 2582 
+Q 595 2067 595 1574 
+Q 595 1216 646 825 
+Q 698 435 803 48 
+Q 909 -339 1062 -688 
+Q 1216 -1037 1414 -1306 
+L 915 -1306 
+z
+" transform="scale(0.015625)"/>
+       <path id="HankenGrotesk-Regular-62" d="M 2010 -51 
+Q 1709 -51 1469 67 
+Q 1229 186 1065 397 
+Q 902 608 819 883 
+L 998 941 
+L 998 0 
+L 461 0 
+L 461 4461 
+L 998 4461 
+L 998 2214 
+L 845 2304 
+Q 915 2554 1075 2758 
+Q 1235 2963 1472 3084 
+Q 1709 3206 2010 3206 
+Q 2406 3206 2732 3008 
+Q 3059 2810 3251 2445 
+Q 3443 2080 3443 1581 
+Q 3443 1120 3264 749 
+Q 3085 378 2761 163 
+Q 2438 -51 2010 -51 
+z
+M 1920 448 
+Q 2208 448 2429 592 
+Q 2650 736 2774 992 
+Q 2899 1248 2899 1581 
+Q 2899 1914 2774 2170 
+Q 2650 2426 2429 2570 
+Q 2208 2714 1920 2714 
+Q 1632 2714 1414 2570 
+Q 1197 2426 1075 2170 
+Q 954 1914 954 1581 
+Q 954 1248 1075 992 
+Q 1197 736 1414 592 
+Q 1632 448 1920 448 
+z
+" transform="scale(0.015625)"/>
+       <path id="HankenGrotesk-Regular-70" d="M 461 -1306 
+L 461 3155 
+L 998 3155 
+L 998 2214 
+L 826 2336 
+Q 909 2611 1072 2806 
+Q 1235 3002 1472 3104 
+Q 1709 3206 2010 3206 
+Q 2438 3206 2761 2992 
+Q 3085 2778 3264 2410 
+Q 3443 2042 3443 1574 
+Q 3443 1082 3251 714 
+Q 3059 346 2732 147 
+Q 2406 -51 2010 -51 
+Q 1709 -51 1472 57 
+Q 1235 166 1075 358 
+Q 915 550 845 794 
+L 998 941 
+L 998 -1306 
+L 461 -1306 
+z
+M 1920 442 
+Q 2208 442 2429 586 
+Q 2650 730 2774 986 
+Q 2899 1242 2899 1574 
+Q 2899 1907 2774 2163 
+Q 2650 2419 2429 2563 
+Q 2208 2707 1920 2707 
+Q 1632 2707 1414 2563 
+Q 1197 2419 1075 2163 
+Q 954 1907 954 1574 
+Q 954 1242 1075 986 
+Q 1197 730 1414 586 
+Q 1632 442 1920 442 
+z
+" transform="scale(0.015625)"/>
+       <path id="HankenGrotesk-Regular-6d" d="M 461 0 
+L 461 3155 
+L 1005 3155 
+L 1005 2342 
+L 896 2342 
+Q 954 2566 1053 2729 
+Q 1152 2893 1286 2998 
+Q 1421 3104 1577 3155 
+Q 1734 3206 1907 3206 
+Q 2195 3206 2412 3097 
+Q 2630 2989 2771 2768 
+Q 2912 2547 2963 2208 
+L 2656 2189 
+Q 2752 2515 2899 2742 
+Q 3046 2970 3267 3088 
+Q 3488 3206 3795 3206 
+Q 4186 3206 4422 3030 
+Q 4659 2854 4768 2563 
+Q 4877 2272 4877 1920 
+L 4877 0 
+L 4339 0 
+L 4339 1792 
+Q 4339 2086 4272 2297 
+Q 4205 2509 4061 2624 
+Q 3917 2739 3674 2739 
+Q 3443 2739 3280 2624 
+Q 3117 2509 3030 2275 
+Q 2944 2042 2944 1696 
+L 2944 0 
+L 2400 0 
+L 2400 1837 
+Q 2400 2291 2233 2515 
+Q 2067 2739 1747 2739 
+Q 1517 2739 1350 2620 
+Q 1184 2502 1094 2272 
+Q 1005 2042 1005 1696 
+L 1005 0 
+L 461 0 
+z
+" transform="scale(0.015625)"/>
+       <path id="HankenGrotesk-Regular-2c" d="M 154 -986 
+L 749 941 
+L 1350 941 
+L 518 -986 
+L 154 -986 
+z
+" transform="scale(0.015625)"/>
+       <path id="HankenGrotesk-Regular-6c" d="M 1094 -51 
+Q 806 -51 627 128 
+Q 448 307 448 698 
+L 448 4461 
+L 986 4461 
+L 986 800 
+Q 986 614 1062 531 
+Q 1139 448 1267 448 
+Q 1325 448 1395 461 
+Q 1466 474 1542 499 
+L 1542 38 
+Q 1434 -6 1312 -28 
+Q 1190 -51 1094 -51 
+z
+" transform="scale(0.015625)"/>
+       <path id="HankenGrotesk-Regular-6f" d="M 1850 -51 
+Q 1408 -51 1059 157 
+Q 710 365 512 736 
+Q 314 1107 314 1581 
+Q 314 2054 509 2422 
+Q 704 2790 1053 2998 
+Q 1402 3206 1850 3206 
+Q 2298 3206 2640 2998 
+Q 2982 2790 3180 2422 
+Q 3379 2054 3379 1581 
+Q 3379 1107 3180 739 
+Q 2982 371 2636 160 
+Q 2291 -51 1850 -51 
+z
+M 1850 429 
+Q 2150 429 2371 573 
+Q 2592 717 2713 976 
+Q 2835 1235 2835 1581 
+Q 2835 1933 2713 2192 
+Q 2592 2451 2371 2592 
+Q 2150 2733 1850 2733 
+Q 1542 2733 1318 2589 
+Q 1094 2445 972 2189 
+Q 851 1933 851 1581 
+Q 851 1235 972 976 
+Q 1094 717 1318 573 
+Q 1542 429 1850 429 
+z
+" transform="scale(0.015625)"/>
+       <path id="HankenGrotesk-Regular-77" d="M 1114 0 
+L 179 3155 
+L 755 3155 
+L 1395 819 
+L 2150 3155 
+L 2630 3155 
+L 3386 832 
+L 4032 3155 
+L 4608 3155 
+L 3667 0 
+L 3168 0 
+L 2394 2400 
+L 1619 0 
+L 1114 0 
+z
+" transform="scale(0.015625)"/>
+       <path id="HankenGrotesk-Regular-65" d="M 1792 -51 
+Q 1421 -51 1142 73 
+Q 864 198 681 422 
+Q 499 646 406 937 
+Q 314 1229 314 1555 
+Q 314 1882 403 2179 
+Q 493 2477 669 2707 
+Q 845 2938 1113 3072 
+Q 1382 3206 1741 3206 
+Q 2106 3206 2371 3081 
+Q 2637 2957 2806 2739 
+Q 2976 2522 3059 2253 
+Q 3142 1984 3142 1696 
+Q 3142 1670 3139 1577 
+Q 3136 1485 3123 1414 
+L 851 1414 
+Q 870 954 1120 698 
+Q 1370 442 1798 442 
+Q 2074 442 2278 531 
+Q 2483 621 2662 819 
+L 3040 486 
+Q 2867 301 2675 182 
+Q 2483 64 2268 6 
+Q 2054 -51 1792 -51 
+z
+M 2605 1690 
+Q 2618 1741 2621 1792 
+Q 2624 1843 2624 1894 
+Q 2624 2048 2569 2201 
+Q 2515 2355 2409 2480 
+Q 2304 2605 2141 2678 
+Q 1978 2752 1754 2752 
+Q 1478 2752 1280 2624 
+Q 1082 2496 973 2285 
+Q 864 2074 845 1818 
+L 2784 1818 
+L 2605 1690 
+z
+" transform="scale(0.015625)"/>
+       <path id="HankenGrotesk-Regular-72" d="M 461 0 
+L 461 3155 
+L 1005 3155 
+L 1005 2310 
+L 864 2278 
+Q 909 2560 1078 2768 
+Q 1248 2976 1475 3091 
+Q 1702 3206 1920 3206 
+Q 2067 3206 2201 3174 
+Q 2336 3142 2477 3066 
+L 2208 2579 
+Q 2131 2618 2025 2643 
+Q 1920 2669 1824 2669 
+Q 1670 2669 1520 2611 
+Q 1370 2554 1248 2432 
+Q 1126 2310 1062 2106 
+Q 1037 2016 1021 1872 
+Q 1005 1728 1005 1478 
+L 1005 0 
+L 461 0 
+z
+" transform="scale(0.015625)"/>
+       <path id="HankenGrotesk-Regular-69" d="M 454 0 
+L 454 3155 
+L 992 3155 
+L 992 0 
+L 454 0 
+z
+M 402 3725 
+L 402 4461 
+L 1042 4461 
+L 1042 3725 
+L 402 3725 
+z
+" transform="scale(0.015625)"/>
+       <path id="HankenGrotesk-Regular-73" d="M 1504 -51 
+Q 1184 -51 928 45 
+Q 672 141 489 301 
+Q 307 461 198 640 
+L 576 960 
+Q 698 717 938 560 
+Q 1178 403 1510 403 
+Q 1811 403 1990 531 
+Q 2170 659 2170 877 
+Q 2170 1056 2061 1158 
+Q 1952 1261 1773 1325 
+Q 1594 1389 1382 1440 
+Q 1203 1485 1020 1549 
+Q 838 1613 691 1709 
+Q 544 1805 454 1958 
+Q 365 2112 365 2336 
+Q 365 2726 669 2966 
+Q 973 3206 1466 3206 
+Q 1824 3206 2121 3056 
+Q 2419 2906 2586 2605 
+L 2240 2349 
+Q 2112 2573 1904 2672 
+Q 1696 2771 1446 2771 
+Q 1197 2771 1030 2668 
+Q 864 2566 864 2387 
+Q 864 2253 941 2169 
+Q 1018 2086 1168 2028 
+Q 1318 1971 1536 1920 
+Q 1734 1875 1939 1811 
+Q 2144 1747 2317 1644 
+Q 2490 1542 2595 1372 
+Q 2701 1203 2701 934 
+Q 2701 640 2553 416 
+Q 2406 192 2137 70 
+Q 1869 -51 1504 -51 
+z
+" transform="scale(0.015625)"/>
+       <path id="HankenGrotesk-Regular-74" d="M 1510 -51 
+Q 1286 -51 1104 35 
+Q 922 122 819 314 
+Q 717 506 717 806 
+L 717 4000 
+L 1267 4307 
+L 1267 947 
+Q 1267 685 1350 541 
+Q 1434 397 1651 397 
+Q 1715 397 1804 413 
+Q 1894 429 1997 454 
+L 1997 32 
+Q 1875 -13 1750 -32 
+Q 1626 -51 1510 -51 
+z
+M 64 2733 
+L 64 3155 
+L 1997 3155 
+L 1997 2733 
+L 64 2733 
+z
+" transform="scale(0.015625)"/>
+       <path id="HankenGrotesk-Regular-29" d="M 506 -1306 
+L 6 -1306 
+Q 211 -1037 361 -688 
+Q 512 -339 617 48 
+Q 723 435 774 825 
+Q 826 1216 826 1574 
+Q 826 2067 739 2582 
+Q 653 3098 470 3584 
+Q 288 4070 6 4461 
+L 499 4461 
+Q 755 4096 921 3622 
+Q 1088 3149 1174 2621 
+Q 1261 2093 1261 1568 
+Q 1261 1216 1213 822 
+Q 1165 429 1069 41 
+Q 973 -346 832 -694 
+Q 691 -1043 506 -1306 
+z
+" transform="scale(0.015625)"/>
+      </defs>
+      <use xlink:href="#HankenGrotesk-Regular-4d"/>
+      <use xlink:href="#HankenGrotesk-Regular-41" transform="translate(83.899994 0)"/>
+      <use xlink:href="#HankenGrotesk-Regular-45" transform="translate(147.599991 0)"/>
+      <use xlink:href="#HankenGrotesk-Regular-20" transform="translate(206.099976 0)"/>
+      <use xlink:href="#HankenGrotesk-Regular-28" transform="translate(232.09996 0)"/>
+      <use xlink:href="#HankenGrotesk-Regular-62" transform="translate(254.299957 0)"/>
+      <use xlink:href="#HankenGrotesk-Regular-70" transform="translate(312.999954 0)"/>
+      <use xlink:href="#HankenGrotesk-Regular-6d" transform="translate(371.699951 0)"/>
+      <use xlink:href="#HankenGrotesk-Regular-2c" transform="translate(454.499939 0)"/>
+      <use xlink:href="#HankenGrotesk-Regular-20" transform="translate(478.499924 0)"/>
+      <use xlink:href="#HankenGrotesk-Regular-6c" transform="translate(504.499908 0)"/>
+      <use xlink:href="#HankenGrotesk-Regular-6f" transform="translate(530.999893 0)"/>
+      <use xlink:href="#HankenGrotesk-Regular-77" transform="translate(588.69989 0)"/>
+      <use xlink:href="#HankenGrotesk-Regular-65" transform="translate(663.499878 0)"/>
+      <use xlink:href="#HankenGrotesk-Regular-72" transform="translate(717.499863 0)"/>
+      <use xlink:href="#HankenGrotesk-Regular-20" transform="translate(758.19986 0)"/>
+      <use xlink:href="#HankenGrotesk-Regular-69" transform="translate(784.199844 0)"/>
+      <use xlink:href="#HankenGrotesk-Regular-73" transform="translate(806.799835 0)"/>
+      <use xlink:href="#HankenGrotesk-Regular-20" transform="translate(853.79982 0)"/>
+      <use xlink:href="#HankenGrotesk-Regular-62" transform="translate(879.799805 0)"/>
+      <use xlink:href="#HankenGrotesk-Regular-65" transform="translate(938.499802 0)"/>
+      <use xlink:href="#HankenGrotesk-Regular-74" transform="translate(992.499786 0)"/>
+      <use xlink:href="#HankenGrotesk-Regular-74" transform="translate(1027.099777 0)"/>
+      <use xlink:href="#HankenGrotesk-Regular-65" transform="translate(1061.699768 0)"/>
+      <use xlink:href="#HankenGrotesk-Regular-72" transform="translate(1115.699753 0)"/>
+      <use xlink:href="#HankenGrotesk-Regular-29" transform="translate(1156.39975 0)"/>
+     </g>
+    </g>
+   </g>
+   <g id="matplotlib.axis_2">
+    <g id="ytick_1">
+     <g id="line2d_13"/>
+     <g id="text_8">
+      <!-- WC-RL -->
+      <g style="fill: #1a1a1a" transform="translate(2.16 40.29867) scale(0.095 -0.095)">
+       <defs>
+        <path id="HankenGrotesk-SemiBold-57" d="M 1434 0 
+L 109 4461 
+L 877 4461 
+L 1843 1133 
+L 2746 4205 
+L 3475 4205 
+L 4384 1133 
+L 5338 4461 
+L 6112 4461 
+L 4787 0 
+L 4064 0 
+L 3053 3328 
+L 3174 3328 
+L 2157 0 
+L 1434 0 
+z
+" transform="scale(0.015625)"/>
+        <path id="HankenGrotesk-SemiBold-43" d="M 2381 -90 
+Q 1754 -90 1280 198 
+Q 806 486 540 1011 
+Q 275 1536 275 2234 
+Q 275 2931 540 3452 
+Q 806 3974 1280 4262 
+Q 1754 4550 2381 4550 
+Q 3078 4550 3587 4204 
+Q 4096 3859 4320 3245 
+L 3629 2995 
+Q 3475 3398 3155 3622 
+Q 2835 3846 2381 3846 
+Q 1965 3846 1657 3648 
+Q 1350 3450 1180 3091 
+Q 1011 2733 1011 2234 
+Q 1011 1734 1180 1372 
+Q 1350 1011 1657 812 
+Q 1965 614 2381 614 
+Q 2835 614 3155 841 
+Q 3475 1069 3629 1466 
+L 4320 1216 
+Q 4096 614 3587 262 
+Q 3078 -90 2381 -90 
+z
+" transform="scale(0.015625)"/>
+        <path id="HankenGrotesk-SemiBold-2d" d="M 256 1645 
+L 256 2170 
+L 1843 2170 
+L 1843 1645 
+L 256 1645 
+z
+" transform="scale(0.015625)"/>
+        <path id="HankenGrotesk-SemiBold-52" d="M 454 0 
+L 454 4461 
+L 1882 4461 
+Q 2413 4461 2745 4304 
+Q 3078 4147 3235 3859 
+Q 3392 3571 3392 3181 
+Q 3392 2586 3049 2256 
+Q 2707 1926 2074 1875 
+Q 1946 1875 1798 1875 
+Q 1651 1875 1536 1875 
+L 1197 1875 
+L 1197 0 
+L 454 0 
+z
+M 2899 0 
+L 1766 1958 
+L 2528 2048 
+L 3757 0 
+L 2899 0 
+z
+M 1197 2528 
+L 1805 2528 
+Q 2048 2528 2237 2585 
+Q 2426 2643 2538 2784 
+Q 2650 2925 2650 3174 
+Q 2650 3424 2538 3558 
+Q 2426 3693 2234 3747 
+Q 2042 3802 1805 3802 
+L 1197 3802 
+L 1197 2528 
+z
+" transform="scale(0.015625)"/>
+        <path id="HankenGrotesk-SemiBold-4c" d="M 454 0 
+L 454 4461 
+L 1197 4461 
+L 1197 659 
+L 3123 659 
+L 3123 0 
+L 454 0 
+z
+" transform="scale(0.015625)"/>
+       </defs>
+       <use xlink:href="#HankenGrotesk-SemiBold-57"/>
+       <use xlink:href="#HankenGrotesk-SemiBold-43" transform="translate(97.199982 0)"/>
+       <use xlink:href="#HankenGrotesk-SemiBold-2d" transform="translate(167.999969 0)"/>
+       <use xlink:href="#HankenGrotesk-SemiBold-52" transform="translate(200.699966 0)"/>
+       <use xlink:href="#HankenGrotesk-SemiBold-4c" transform="translate(261.399963 0)"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_2">
+     <g id="line2d_14"/>
+     <g id="text_9">
+      <!-- Det-RL -->
+      <g style="fill: #555555" transform="translate(3.366797 85.227651) scale(0.095 -0.095)">
+       <defs>
+        <path id="HankenGrotesk-Regular-44" d="M 506 0 
+L 506 4461 
+L 1741 4461 
+Q 2835 4461 3436 3869 
+Q 4038 3277 4038 2195 
+Q 4038 1133 3443 566 
+Q 2848 0 1734 0 
+L 506 0 
+z
+M 1069 518 
+L 1683 518 
+Q 2253 518 2653 688 
+Q 3053 858 3261 1232 
+Q 3469 1606 3469 2214 
+Q 3469 2822 3261 3203 
+Q 3053 3584 2665 3763 
+Q 2278 3942 1734 3942 
+L 1069 3942 
+L 1069 518 
+z
+" transform="scale(0.015625)"/>
+        <path id="HankenGrotesk-Regular-2d" d="M 256 1741 
+L 256 2144 
+L 1843 2144 
+L 1843 1741 
+L 256 1741 
+z
+" transform="scale(0.015625)"/>
+        <path id="HankenGrotesk-Regular-52" d="M 506 0 
+L 506 4461 
+L 1837 4461 
+Q 2349 4461 2675 4310 
+Q 3002 4160 3162 3878 
+Q 3322 3597 3322 3206 
+Q 3322 2650 3002 2326 
+Q 2682 2003 2074 1946 
+Q 1978 1939 1843 1939 
+Q 1709 1939 1581 1939 
+L 1069 1939 
+L 1069 0 
+L 506 0 
+z
+M 3002 0 
+L 1843 2010 
+L 2419 2080 
+L 3648 0 
+L 3002 0 
+z
+M 1069 2438 
+L 1779 2438 
+Q 2074 2438 2291 2515 
+Q 2509 2592 2633 2758 
+Q 2758 2925 2758 3200 
+Q 2758 3482 2633 3645 
+Q 2509 3808 2288 3881 
+Q 2067 3955 1779 3955 
+L 1069 3955 
+L 1069 2438 
+z
+" transform="scale(0.015625)"/>
+        <path id="HankenGrotesk-Regular-4c" d="M 506 0 
+L 506 4461 
+L 1069 4461 
+L 1069 506 
+L 3066 506 
+L 3066 0 
+L 506 0 
+z
+" transform="scale(0.015625)"/>
+       </defs>
+       <use xlink:href="#HankenGrotesk-Regular-44"/>
+       <use xlink:href="#HankenGrotesk-Regular-65" transform="translate(68.199982 0)"/>
+       <use xlink:href="#HankenGrotesk-Regular-74" transform="translate(122.199966 0)"/>
+       <use xlink:href="#HankenGrotesk-Regular-2d" transform="translate(156.799957 0)"/>
+       <use xlink:href="#HankenGrotesk-Regular-52" transform="translate(189.499954 0)"/>
+       <use xlink:href="#HankenGrotesk-Regular-4c" transform="translate(249.299942 0)"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_3">
+     <g id="line2d_15"/>
+     <g id="text_10">
+      <!-- Base -->
+      <g style="fill: #555555" transform="translate(11.318594 130.156631) scale(0.095 -0.095)">
+       <defs>
+        <path id="HankenGrotesk-Regular-42" d="M 506 0 
+L 506 4461 
+L 1933 4461 
+Q 2566 4461 2928 4166 
+Q 3290 3872 3290 3347 
+Q 3290 3014 3142 2764 
+Q 2995 2515 2726 2387 
+Q 3117 2278 3318 1990 
+Q 3520 1702 3520 1261 
+Q 3520 659 3145 329 
+Q 2771 0 2086 0 
+L 506 0 
+z
+M 1069 518 
+L 2048 518 
+Q 2963 518 2963 1286 
+Q 2963 1651 2755 1852 
+Q 2547 2054 2170 2054 
+L 1069 2054 
+L 1069 518 
+z
+M 1069 2560 
+L 2022 2560 
+Q 2342 2560 2537 2749 
+Q 2733 2938 2733 3264 
+Q 2733 3584 2521 3763 
+Q 2310 3942 1933 3942 
+L 1069 3942 
+L 1069 2560 
+z
+" transform="scale(0.015625)"/>
+        <path id="HankenGrotesk-Regular-61" d="M 2534 0 
+L 2496 634 
+L 2496 1978 
+Q 2496 2342 2294 2540 
+Q 2093 2739 1696 2739 
+Q 1440 2739 1216 2633 
+Q 992 2528 781 2278 
+L 390 2611 
+Q 653 2918 992 3062 
+Q 1331 3206 1734 3206 
+Q 2355 3206 2694 2886 
+Q 3034 2566 3034 1978 
+L 3034 0 
+L 2534 0 
+z
+M 1491 -51 
+Q 1133 -51 867 73 
+Q 602 198 458 422 
+Q 314 646 314 941 
+Q 314 1203 419 1385 
+Q 525 1568 691 1670 
+Q 858 1779 1072 1820 
+Q 1286 1862 1523 1862 
+L 2547 1862 
+L 2547 1453 
+L 1600 1453 
+Q 1459 1453 1305 1427 
+Q 1152 1402 1037 1318 
+Q 954 1254 906 1158 
+Q 858 1062 858 934 
+Q 858 685 1043 537 
+Q 1229 390 1542 390 
+Q 1805 390 2019 512 
+Q 2234 634 2365 848 
+Q 2496 1062 2496 1331 
+L 2720 1101 
+Q 2682 762 2515 499 
+Q 2349 237 2089 93 
+Q 1830 -51 1491 -51 
+z
+" transform="scale(0.015625)"/>
+       </defs>
+       <use xlink:href="#HankenGrotesk-Regular-42"/>
+       <use xlink:href="#HankenGrotesk-Regular-61" transform="translate(60.099991 0)"/>
+       <use xlink:href="#HankenGrotesk-Regular-73" transform="translate(114.099976 0)"/>
+       <use xlink:href="#HankenGrotesk-Regular-65" transform="translate(161.09996 0)"/>
+      </g>
+     </g>
+    </g>
+   </g>
+   <g id="line2d_16">
+    <path d="M 40.333193 36.987772 
+L 67.229088 36.987772 
+" clip-path="url(#p8517eda08a)" style="fill: none; stroke: #e8590c; stroke-width: 1.4"/>
+   </g>
+   <g id="line2d_17">
+    <path d="M 42.1154 81.916752 
+L 124.08347 81.916752 
+" clip-path="url(#p8517eda08a)" style="fill: none; stroke: #a6a6a6; stroke-width: 1.4"/>
+   </g>
+   <g id="line2d_18">
+    <path d="M 62.727564 126.845733 
+L 189.705914 126.845733 
+" clip-path="url(#p8517eda08a)" style="fill: none; stroke: #a6a6a6; stroke-width: 1.4"/>
+   </g>
+   <g id="line2d_19">
+    <path d="M 42.414794 149.310223 
+L 42.414794 14.523281 
+" clip-path="url(#p8517eda08a)" style="fill: none; stroke-dasharray: 2.55,2.55; stroke-dashoffset: 0; stroke: #a6a6a6; stroke-width: 0.85"/>
+   </g>
+   <g id="patch_3">
+    <path d="M 36.7525 149.310223 
+L 224.315976 149.310223 
+" style="fill: none; stroke: #c8c8c8; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="line2d_20">
+    <defs>
+     <path id="me461cf0d19" d="M 0 3 
+C 0.795609 3 1.55874 2.683901 2.12132 2.12132 
+C 2.683901 1.55874 3 0.795609 3 0 
+C 3 -0.795609 2.683901 -1.55874 2.12132 -2.12132 
+C 1.55874 -2.683901 0.795609 -3 0 -3 
+C -0.795609 -3 -1.55874 -2.683901 -2.12132 -2.12132 
+C -2.683901 -1.55874 -3 -0.795609 -3 0 
+C -3 0.795609 -2.683901 1.55874 -2.12132 2.12132 
+C -1.55874 2.683901 -0.795609 3 0 3 
+z
+" style="stroke: #e8590c"/>
+    </defs>
+    <g clip-path="url(#p8517eda08a)">
+     <use xlink:href="#me461cf0d19" x="51.199842" y="36.987772" style="fill: #e8590c; stroke: #e8590c"/>
+    </g>
+   </g>
+   <g id="text_11">
+    <!-- 2.04 -->
+    <g style="fill: #1a1a1a" transform="translate(72.229088 39.082889) scale(0.085 -0.085)">
+     <defs>
+      <path id="HankenGrotesk-SemiBold-32" d="M 275 0 
+L 275 550 
+Q 486 710 768 915 
+Q 1050 1120 1341 1363 
+Q 1632 1606 1881 1884 
+Q 2131 2163 2288 2464 
+Q 2445 2765 2445 3085 
+Q 2445 3405 2272 3613 
+Q 2099 3821 1741 3821 
+Q 1466 3821 1293 3686 
+Q 1120 3552 1037 3331 
+Q 954 3110 947 2854 
+L 250 2912 
+Q 250 3219 349 3504 
+Q 448 3789 640 4016 
+Q 832 4243 1113 4374 
+Q 1395 4506 1760 4506 
+Q 2170 4506 2480 4333 
+Q 2790 4160 2966 3846 
+Q 3142 3533 3142 3110 
+Q 3142 2765 3024 2445 
+Q 2906 2125 2691 1833 
+Q 2477 1542 2189 1283 
+Q 1901 1024 1561 797 
+Q 1222 570 845 384 
+L 1030 659 
+L 3322 659 
+L 3322 0 
+L 275 0 
+z
+" transform="scale(0.015625)"/>
+      <path id="HankenGrotesk-SemiBold-2e" d="M 378 0 
+L 378 806 
+L 1158 806 
+L 1158 0 
+L 378 0 
+z
+" transform="scale(0.015625)"/>
+      <path id="HankenGrotesk-SemiBold-30" d="M 1798 -58 
+Q 1395 -58 1123 86 
+Q 851 230 681 473 
+Q 512 717 422 1017 
+Q 333 1318 304 1638 
+Q 275 1958 275 2253 
+Q 275 2534 304 2848 
+Q 333 3162 419 3459 
+Q 506 3757 672 3997 
+Q 838 4237 1113 4381 
+Q 1389 4525 1786 4525 
+Q 2182 4525 2454 4384 
+Q 2726 4243 2896 4006 
+Q 3066 3770 3155 3475 
+Q 3245 3181 3277 2861 
+Q 3309 2541 3309 2246 
+Q 3309 1939 3277 1616 
+Q 3245 1293 3152 995 
+Q 3059 698 2892 461 
+Q 2726 224 2457 83 
+Q 2189 -58 1798 -58 
+z
+M 1798 627 
+Q 2112 627 2281 841 
+Q 2451 1056 2518 1421 
+Q 2586 1786 2586 2221 
+Q 2586 2688 2518 3053 
+Q 2451 3418 2278 3632 
+Q 2106 3846 1786 3846 
+Q 1542 3846 1388 3718 
+Q 1235 3590 1152 3363 
+Q 1069 3136 1033 2845 
+Q 998 2554 998 2227 
+Q 998 1914 1033 1626 
+Q 1069 1338 1152 1114 
+Q 1235 890 1392 758 
+Q 1549 627 1798 627 
+z
+" transform="scale(0.015625)"/>
+      <path id="HankenGrotesk-SemiBold-34" d="M 2093 0 
+L 2093 1056 
+L 70 1056 
+L 70 1606 
+L 2170 4461 
+L 2803 4461 
+L 2803 1715 
+L 3514 1715 
+L 3514 1056 
+L 2803 1056 
+L 2803 0 
+L 2093 0 
+z
+M 634 1466 
+L 608 1715 
+L 2093 1715 
+L 2093 3738 
+L 2182 3648 
+L 634 1466 
+z
+" transform="scale(0.015625)"/>
+     </defs>
+     <use xlink:href="#HankenGrotesk-SemiBold-32"/>
+     <use xlink:href="#HankenGrotesk-SemiBold-2e" transform="translate(55.999985 0)"/>
+     <use xlink:href="#HankenGrotesk-SemiBold-30" transform="translate(79.999969 0)"/>
+     <use xlink:href="#HankenGrotesk-SemiBold-34" transform="translate(135.999954 0)"/>
+    </g>
+   </g>
+   <g id="line2d_21">
+    <defs>
+     <path id="mffb6387796" d="M 0 2.25 
+C 0.596707 2.25 1.169055 2.012926 1.59099 1.59099 
+C 2.012926 1.169055 2.25 0.596707 2.25 0 
+C 2.25 -0.596707 2.012926 -1.169055 1.59099 -1.59099 
+C 1.169055 -2.012926 0.596707 -2.25 0 -2.25 
+C -0.596707 -2.25 -1.169055 -2.012926 -1.59099 -1.59099 
+C -2.012926 -1.169055 -2.25 -0.596707 -2.25 0 
+C -2.25 0.596707 -2.012926 1.169055 -1.59099 1.59099 
+C -1.169055 2.012926 -0.596707 2.25 0 2.25 
+z
+" style="stroke: #333333"/>
+    </defs>
+    <g clip-path="url(#p8517eda08a)">
+     <use xlink:href="#mffb6387796" x="75.136481" y="81.916752" style="fill: #333333; stroke: #333333"/>
+    </g>
+   </g>
+   <g id="text_12">
+    <!-- 5.42 -->
+    <g style="fill: #555555" transform="translate(129.08347 84.011869) scale(0.085 -0.085)">
+     <defs>
+      <path id="HankenGrotesk-Regular-2e" d="M 448 0 
+L 448 742 
+L 1088 742 
+L 1088 0 
+L 448 0 
+z
+" transform="scale(0.015625)"/>
+      <path id="HankenGrotesk-Regular-34" d="M 2227 0 
+L 2227 1062 
+L 102 1062 
+L 102 1491 
+L 2272 4461 
+L 2771 4461 
+L 2771 1568 
+L 3488 1568 
+L 3488 1062 
+L 2771 1062 
+L 2771 0 
+L 2227 0 
+z
+M 557 1376 
+L 512 1568 
+L 2227 1568 
+L 2227 3853 
+L 2291 3808 
+L 557 1376 
+z
+" transform="scale(0.015625)"/>
+     </defs>
+     <use xlink:href="#HankenGrotesk-Regular-35"/>
+     <use xlink:href="#HankenGrotesk-Regular-2e" transform="translate(55.999985 0)"/>
+     <use xlink:href="#HankenGrotesk-Regular-34" transform="translate(79.999969 0)"/>
+     <use xlink:href="#HankenGrotesk-Regular-32" transform="translate(135.999954 0)"/>
+    </g>
+   </g>
+   <g id="line2d_22">
+    <g clip-path="url(#p8517eda08a)">
+     <use xlink:href="#mffb6387796" x="114.644426" y="126.845733" style="fill: #333333; stroke: #333333"/>
+    </g>
+   </g>
+   <g id="text_13">
+    <!-- 11.01 -->
+    <g style="fill: #555555" transform="translate(194.705914 128.94085) scale(0.085 -0.085)">
+     <use xlink:href="#HankenGrotesk-Regular-31"/>
+     <use xlink:href="#HankenGrotesk-Regular-31" transform="translate(55.999985 0)"/>
+     <use xlink:href="#HankenGrotesk-Regular-2e" transform="translate(111.999969 0)"/>
+     <use xlink:href="#HankenGrotesk-Regular-30" transform="translate(135.999954 0)"/>
+     <use xlink:href="#HankenGrotesk-Regular-31" transform="translate(191.999939 0)"/>
+    </g>
+   </g>
+   <g id="text_14">
+    <!-- DSP 0.80 -->
+    <g style="fill: #6e6e6e" transform="translate(46.414794 145.841324) scale(0.078 -0.078)">
+     <defs>
+      <path id="HankenGrotesk-Regular-53" d="M 1869 -70 
+Q 1197 -70 768 282 
+Q 339 634 243 1216 
+L 794 1350 
+Q 864 902 1161 668 
+Q 1459 435 1888 435 
+Q 2138 435 2336 531 
+Q 2534 627 2649 803 
+Q 2765 979 2765 1203 
+Q 2765 1440 2637 1593 
+Q 2509 1747 2281 1862 
+Q 2054 1978 1754 2093 
+Q 1382 2234 1104 2400 
+Q 826 2566 672 2800 
+Q 518 3034 518 3373 
+Q 518 3712 684 3974 
+Q 851 4237 1152 4387 
+Q 1453 4538 1850 4538 
+Q 2272 4538 2598 4346 
+Q 2925 4154 3123 3776 
+L 2675 3501 
+Q 2528 3763 2317 3900 
+Q 2106 4038 1830 4038 
+Q 1613 4038 1443 3955 
+Q 1274 3872 1178 3725 
+Q 1082 3578 1082 3386 
+Q 1082 3181 1197 3037 
+Q 1312 2893 1529 2784 
+Q 1747 2675 2054 2560 
+Q 2445 2413 2726 2240 
+Q 3008 2067 3165 1827 
+Q 3322 1587 3322 1235 
+Q 3322 858 3136 563 
+Q 2950 269 2624 99 
+Q 2298 -70 1869 -70 
+z
+" transform="scale(0.015625)"/>
+      <path id="HankenGrotesk-Regular-50" d="M 506 0 
+L 506 4461 
+L 1837 4461 
+Q 2560 4461 2941 4141 
+Q 3322 3821 3322 3200 
+Q 3322 2579 2938 2249 
+Q 2554 1920 1837 1920 
+L 1062 1920 
+L 1062 0 
+L 506 0 
+z
+M 1062 2419 
+L 1779 2419 
+Q 2240 2419 2499 2608 
+Q 2758 2797 2758 3194 
+Q 2758 3584 2505 3769 
+Q 2253 3955 1779 3955 
+L 1062 3955 
+L 1062 2419 
+z
+" transform="scale(0.015625)"/>
+      <path id="HankenGrotesk-Regular-38" d="M 1792 -51 
+Q 1395 -51 1040 99 
+Q 685 250 464 547 
+Q 243 845 243 1286 
+Q 243 1683 444 1984 
+Q 646 2285 1018 2426 
+Q 774 2547 627 2780 
+Q 480 3014 480 3328 
+Q 480 3706 672 3968 
+Q 864 4230 1165 4371 
+Q 1466 4512 1798 4512 
+Q 2157 4512 2454 4365 
+Q 2752 4218 2928 3949 
+Q 3104 3680 3104 3309 
+Q 3104 2995 2960 2771 
+Q 2816 2547 2566 2426 
+Q 2938 2285 3139 1984 
+Q 3341 1683 3341 1286 
+Q 3341 845 3120 547 
+Q 2899 250 2547 99 
+Q 2195 -51 1792 -51 
+z
+M 1792 461 
+Q 2067 461 2294 560 
+Q 2522 659 2659 854 
+Q 2797 1050 2797 1338 
+Q 2797 1606 2669 1801 
+Q 2541 1997 2313 2102 
+Q 2086 2208 1792 2208 
+Q 1498 2208 1270 2102 
+Q 1043 1997 912 1801 
+Q 781 1606 781 1338 
+Q 781 1050 921 854 
+Q 1062 659 1292 560 
+Q 1523 461 1792 461 
+z
+M 1805 2579 
+Q 2138 2579 2352 2771 
+Q 2566 2963 2566 3270 
+Q 2566 3597 2358 3798 
+Q 2150 4000 1798 4000 
+Q 1587 4000 1411 3917 
+Q 1235 3834 1129 3677 
+Q 1024 3520 1024 3296 
+Q 1024 2970 1241 2774 
+Q 1459 2579 1805 2579 
+z
+" transform="scale(0.015625)"/>
+     </defs>
+     <use xlink:href="#HankenGrotesk-Regular-44"/>
+     <use xlink:href="#HankenGrotesk-Regular-53" transform="translate(68.199982 0)"/>
+     <use xlink:href="#HankenGrotesk-Regular-50" transform="translate(124.599976 0)"/>
+     <use xlink:href="#HankenGrotesk-Regular-20" transform="translate(179.999969 0)"/>
+     <use xlink:href="#HankenGrotesk-Regular-30" transform="translate(205.999954 0)"/>
+     <use xlink:href="#HankenGrotesk-Regular-2e" transform="translate(261.999939 0)"/>
+     <use xlink:href="#HankenGrotesk-Regular-38" transform="translate(285.999924 0)"/>
+     <use xlink:href="#HankenGrotesk-Regular-30" transform="translate(341.999908 0)"/>
+    </g>
+   </g>
+   <g id="text_15">
+    <!-- Fold 10 heart-rate MAE (bpm) -->
+    <g style="fill: #1a1a1a" transform="translate(36.7525 8.523281) scale(0.09 -0.09)">
+     <defs>
+      <path id="HankenGrotesk-SemiBold-46" d="M 454 0 
+L 454 4461 
+L 3418 4461 
+L 3418 3802 
+L 1197 3802 
+L 1197 2618 
+L 3123 2618 
+L 3123 1952 
+L 1197 1952 
+L 1197 0 
+L 454 0 
+z
+" transform="scale(0.015625)"/>
+      <path id="HankenGrotesk-SemiBold-6f" d="M 1837 -58 
+Q 1389 -58 1030 153 
+Q 672 365 470 736 
+Q 269 1107 269 1581 
+Q 269 2054 470 2425 
+Q 672 2797 1027 3005 
+Q 1382 3213 1837 3213 
+Q 2298 3213 2646 3005 
+Q 2995 2797 3200 2425 
+Q 3405 2054 3405 1581 
+Q 3405 1107 3203 736 
+Q 3002 365 2646 153 
+Q 2291 -58 1837 -58 
+z
+M 1843 570 
+Q 2106 570 2298 691 
+Q 2490 813 2592 1043 
+Q 2694 1274 2694 1581 
+Q 2694 1894 2592 2121 
+Q 2490 2349 2298 2470 
+Q 2106 2592 1843 2592 
+Q 1568 2592 1376 2467 
+Q 1184 2342 1081 2118 
+Q 979 1894 979 1581 
+Q 979 1274 1081 1043 
+Q 1184 813 1376 691 
+Q 1568 570 1843 570 
+z
+" transform="scale(0.015625)"/>
+      <path id="HankenGrotesk-SemiBold-6c" d="M 1114 -58 
+Q 806 -58 601 131 
+Q 397 320 397 736 
+L 397 4461 
+L 1107 4461 
+L 1107 877 
+Q 1107 730 1174 662 
+Q 1242 595 1350 595 
+Q 1408 595 1469 608 
+Q 1530 621 1594 640 
+L 1594 38 
+Q 1472 -13 1344 -35 
+Q 1216 -58 1114 -58 
+z
+" transform="scale(0.015625)"/>
+      <path id="HankenGrotesk-SemiBold-64" d="M 1645 -58 
+Q 1222 -58 912 156 
+Q 602 371 435 742 
+Q 269 1114 269 1581 
+Q 269 2093 451 2457 
+Q 634 2822 947 3017 
+Q 1261 3213 1645 3213 
+Q 1914 3213 2141 3104 
+Q 2368 2995 2525 2787 
+Q 2682 2579 2746 2278 
+L 2579 2272 
+L 2579 4461 
+L 3290 4461 
+L 3290 0 
+L 2579 0 
+L 2579 877 
+L 2771 922 
+Q 2688 576 2518 361 
+Q 2349 147 2125 44 
+Q 1901 -58 1645 -58 
+z
+M 1818 595 
+Q 2067 595 2252 716 
+Q 2438 838 2540 1062 
+Q 2643 1286 2643 1581 
+Q 2643 1875 2540 2096 
+Q 2438 2317 2252 2441 
+Q 2067 2566 1818 2566 
+Q 1568 2566 1379 2444 
+Q 1190 2323 1084 2099 
+Q 979 1875 979 1581 
+Q 979 1286 1084 1062 
+Q 1190 838 1379 716 
+Q 1568 595 1818 595 
+z
+" transform="scale(0.015625)"/>
+      <path id="HankenGrotesk-SemiBold-20" transform="scale(0.015625)"/>
+      <path id="HankenGrotesk-SemiBold-31" d="M 1779 0 
+L 1779 3552 
+L 1990 3194 
+L 627 3194 
+L 627 3763 
+L 1344 3763 
+Q 1562 3763 1670 3852 
+Q 1779 3942 1779 4173 
+L 1779 4461 
+L 2490 4461 
+L 2490 0 
+L 1779 0 
+z
+" transform="scale(0.015625)"/>
+      <path id="HankenGrotesk-SemiBold-68" d="M 416 0 
+L 416 4461 
+L 1126 4461 
+L 1126 2458 
+L 998 2426 
+Q 1082 2701 1245 2873 
+Q 1408 3046 1619 3129 
+Q 1830 3213 2067 3213 
+Q 2598 3213 2896 2909 
+Q 3194 2605 3194 2042 
+L 3194 0 
+L 2483 0 
+L 2483 1779 
+Q 2483 2202 2329 2400 
+Q 2176 2598 1856 2598 
+Q 1498 2598 1312 2342 
+Q 1126 2086 1126 1536 
+L 1126 0 
+L 416 0 
+z
+" transform="scale(0.015625)"/>
+      <path id="HankenGrotesk-SemiBold-65" d="M 1798 -58 
+Q 1402 -58 1110 70 
+Q 819 198 633 428 
+Q 448 659 358 950 
+Q 269 1242 269 1555 
+Q 269 1869 355 2166 
+Q 442 2464 621 2701 
+Q 800 2938 1081 3075 
+Q 1363 3213 1747 3213 
+Q 2112 3213 2384 3088 
+Q 2656 2963 2835 2742 
+Q 3014 2522 3100 2240 
+Q 3187 1958 3187 1638 
+Q 3187 1594 3184 1510 
+Q 3181 1427 3168 1344 
+L 979 1344 
+Q 1005 966 1235 768 
+Q 1466 570 1824 570 
+Q 2086 570 2304 653 
+Q 2522 736 2701 915 
+L 3091 442 
+Q 2893 262 2694 153 
+Q 2496 45 2281 -6 
+Q 2067 -58 1798 -58 
+z
+M 2490 1702 
+Q 2502 1754 2505 1805 
+Q 2509 1856 2509 1907 
+Q 2509 2048 2461 2176 
+Q 2413 2304 2317 2403 
+Q 2221 2502 2080 2563 
+Q 1939 2624 1760 2624 
+Q 1510 2624 1340 2515 
+Q 1171 2406 1078 2236 
+Q 986 2067 966 1869 
+L 2720 1869 
+L 2490 1702 
+z
+" transform="scale(0.015625)"/>
+      <path id="HankenGrotesk-SemiBold-61" d="M 2451 0 
+L 2400 531 
+L 2400 1990 
+Q 2400 2298 2214 2454 
+Q 2029 2611 1696 2611 
+Q 1440 2611 1193 2512 
+Q 947 2413 742 2208 
+L 346 2675 
+Q 653 2963 998 3088 
+Q 1344 3213 1754 3213 
+Q 2394 3213 2749 2889 
+Q 3104 2566 3104 1990 
+L 3104 0 
+L 2451 0 
+z
+M 1472 -58 
+Q 1120 -58 848 70 
+Q 576 198 425 428 
+Q 275 659 275 966 
+Q 275 1229 387 1421 
+Q 499 1613 678 1722 
+Q 832 1818 1037 1859 
+Q 1242 1901 1466 1901 
+L 2458 1901 
+L 2458 1370 
+L 1568 1370 
+Q 1453 1370 1337 1347 
+Q 1222 1325 1133 1267 
+Q 1069 1216 1027 1139 
+Q 986 1062 986 960 
+Q 986 755 1142 636 
+Q 1299 518 1562 518 
+Q 1792 518 1981 620 
+Q 2170 723 2285 902 
+Q 2400 1082 2400 1306 
+L 2618 954 
+Q 2541 621 2374 393 
+Q 2208 166 1977 54 
+Q 1747 -58 1472 -58 
+z
+" transform="scale(0.015625)"/>
+      <path id="HankenGrotesk-SemiBold-72" d="M 416 0 
+L 416 3155 
+L 1133 3155 
+L 1133 2304 
+L 998 2285 
+Q 1030 2560 1184 2768 
+Q 1338 2976 1558 3094 
+Q 1779 3213 1997 3213 
+Q 2150 3213 2291 3174 
+Q 2432 3136 2586 3046 
+L 2240 2406 
+Q 2170 2451 2058 2480 
+Q 1946 2509 1843 2509 
+Q 1709 2509 1577 2457 
+Q 1446 2406 1344 2300 
+Q 1242 2195 1190 2029 
+Q 1158 1939 1142 1795 
+Q 1126 1651 1126 1395 
+L 1126 0 
+L 416 0 
+z
+" transform="scale(0.015625)"/>
+      <path id="HankenGrotesk-SemiBold-74" d="M 1562 -58 
+Q 1325 -58 1117 35 
+Q 909 128 787 336 
+Q 666 544 666 883 
+L 666 3923 
+L 1382 4320 
+L 1382 1082 
+Q 1382 813 1462 669 
+Q 1542 525 1754 525 
+Q 1818 525 1904 541 
+Q 1990 557 2086 582 
+L 2086 32 
+Q 1958 -13 1827 -35 
+Q 1696 -58 1562 -58 
+z
+M 64 2605 
+L 64 3155 
+L 2086 3155 
+L 2086 2605 
+L 64 2605 
+z
+" transform="scale(0.015625)"/>
+      <path id="HankenGrotesk-SemiBold-4d" d="M 454 0 
+L 454 4461 
+L 1542 4461 
+L 2790 1126 
+L 2656 1126 
+L 3910 4461 
+L 4992 4461 
+L 4992 0 
+L 4250 0 
+L 4250 3597 
+L 4314 3584 
+L 3085 390 
+L 2362 390 
+L 1126 3584 
+L 1197 3597 
+L 1197 0 
+L 454 0 
+z
+" transform="scale(0.015625)"/>
+      <path id="HankenGrotesk-SemiBold-41" d="M 70 0 
+L 1837 4461 
+L 2400 4461 
+L 4160 0 
+L 3354 0 
+L 2118 3379 
+L 883 0 
+L 70 0 
+z
+M 1171 934 
+L 1402 1594 
+L 2829 1594 
+L 3072 934 
+L 1171 934 
+z
+" transform="scale(0.015625)"/>
+      <path id="HankenGrotesk-SemiBold-45" d="M 454 0 
+L 454 4461 
+L 3418 4461 
+L 3418 3802 
+L 1197 3802 
+L 1197 2618 
+L 3245 2618 
+L 3245 1952 
+L 1197 1952 
+L 1197 659 
+L 3418 659 
+L 3418 0 
+L 454 0 
+z
+" transform="scale(0.015625)"/>
+      <path id="HankenGrotesk-SemiBold-28" d="M 966 -1306 
+Q 781 -1043 633 -700 
+Q 486 -358 390 22 
+Q 294 403 246 800 
+Q 198 1197 198 1568 
+Q 198 2106 284 2634 
+Q 371 3162 544 3632 
+Q 717 4102 973 4461 
+L 1613 4461 
+Q 1325 4077 1136 3597 
+Q 947 3117 854 2601 
+Q 762 2086 762 1574 
+Q 762 1203 816 809 
+Q 870 416 979 35 
+Q 1088 -346 1248 -688 
+Q 1408 -1030 1613 -1306 
+L 966 -1306 
+z
+" transform="scale(0.015625)"/>
+      <path id="HankenGrotesk-SemiBold-62" d="M 2061 -58 
+Q 1805 -58 1577 44 
+Q 1350 147 1184 361 
+Q 1018 576 934 922 
+L 1120 877 
+L 1120 0 
+L 416 0 
+L 416 4461 
+L 1120 4461 
+L 1120 2272 
+L 960 2272 
+Q 1024 2573 1181 2781 
+Q 1338 2989 1565 3101 
+Q 1792 3213 2061 3213 
+Q 2445 3213 2755 3017 
+Q 3066 2822 3251 2457 
+Q 3437 2093 3437 1581 
+Q 3437 1114 3267 742 
+Q 3098 371 2790 156 
+Q 2483 -58 2061 -58 
+z
+M 1888 595 
+Q 2138 595 2326 716 
+Q 2515 838 2617 1062 
+Q 2720 1286 2720 1581 
+Q 2720 1875 2617 2099 
+Q 2515 2323 2326 2444 
+Q 2138 2566 1888 2566 
+Q 1638 2566 1449 2441 
+Q 1261 2317 1158 2096 
+Q 1056 1875 1056 1581 
+Q 1056 1286 1158 1062 
+Q 1261 838 1449 716 
+Q 1638 595 1888 595 
+z
+" transform="scale(0.015625)"/>
+      <path id="HankenGrotesk-SemiBold-70" d="M 416 -1306 
+L 416 3155 
+L 1120 3155 
+L 1120 2278 
+L 941 2272 
+Q 1024 2618 1187 2822 
+Q 1350 3027 1577 3120 
+Q 1805 3213 2061 3213 
+Q 2483 3213 2790 2998 
+Q 3098 2784 3267 2413 
+Q 3437 2042 3437 1574 
+Q 3437 1069 3251 701 
+Q 3066 333 2755 137 
+Q 2445 -58 2061 -58 
+Q 1792 -58 1565 44 
+Q 1338 147 1181 352 
+Q 1024 557 960 851 
+L 1120 883 
+L 1120 -1306 
+L 416 -1306 
+z
+M 1888 589 
+Q 2138 589 2326 710 
+Q 2515 832 2617 1056 
+Q 2720 1280 2720 1574 
+Q 2720 1869 2617 2093 
+Q 2515 2317 2326 2438 
+Q 2138 2560 1888 2560 
+Q 1638 2560 1449 2438 
+Q 1261 2317 1158 2093 
+Q 1056 1869 1056 1574 
+Q 1056 1280 1158 1059 
+Q 1261 838 1449 713 
+Q 1638 589 1888 589 
+z
+" transform="scale(0.015625)"/>
+      <path id="HankenGrotesk-SemiBold-6d" d="M 416 0 
+L 416 3155 
+L 1126 3155 
+L 1126 2336 
+L 973 2246 
+Q 1030 2522 1136 2707 
+Q 1242 2893 1382 3005 
+Q 1523 3117 1686 3165 
+Q 1850 3213 2016 3213 
+Q 2272 3213 2496 3113 
+Q 2720 3014 2877 2793 
+Q 3034 2573 3091 2195 
+L 2675 2080 
+Q 2771 2490 2944 2736 
+Q 3117 2982 3350 3097 
+Q 3584 3213 3859 3213 
+Q 4262 3213 4508 3037 
+Q 4755 2861 4870 2576 
+Q 4986 2291 4986 1965 
+L 4986 0 
+L 4275 0 
+L 4275 1792 
+Q 4275 2054 4214 2233 
+Q 4154 2413 4026 2505 
+Q 3898 2598 3699 2598 
+Q 3488 2598 3347 2492 
+Q 3206 2387 3132 2169 
+Q 3059 1952 3059 1632 
+L 3059 0 
+L 2349 0 
+L 2349 1824 
+Q 2349 2214 2201 2406 
+Q 2054 2598 1786 2598 
+Q 1574 2598 1427 2489 
+Q 1280 2381 1203 2166 
+Q 1126 1952 1126 1632 
+L 1126 0 
+L 416 0 
+z
+" transform="scale(0.015625)"/>
+      <path id="HankenGrotesk-SemiBold-29" d="M 685 -1306 
+L 45 -1306 
+Q 256 -1030 413 -688 
+Q 570 -346 678 35 
+Q 787 416 841 809 
+Q 896 1203 896 1574 
+Q 896 2086 803 2601 
+Q 710 3117 521 3597 
+Q 333 4077 45 4461 
+L 685 4461 
+Q 947 4102 1116 3632 
+Q 1286 3162 1372 2634 
+Q 1459 2106 1459 1568 
+Q 1459 1197 1411 800 
+Q 1363 403 1264 22 
+Q 1165 -358 1021 -700 
+Q 877 -1043 685 -1306 
+z
+" transform="scale(0.015625)"/>
+     </defs>
+     <use xlink:href="#HankenGrotesk-SemiBold-46"/>
+     <use xlink:href="#HankenGrotesk-SemiBold-6f" transform="translate(55.999985 0)"/>
+     <use xlink:href="#HankenGrotesk-SemiBold-6c" transform="translate(113.399979 0)"/>
+     <use xlink:href="#HankenGrotesk-SemiBold-64" transform="translate(140.699966 0)"/>
+     <use xlink:href="#HankenGrotesk-SemiBold-20" transform="translate(198.59996 0)"/>
+     <use xlink:href="#HankenGrotesk-SemiBold-31" transform="translate(224.599945 0)"/>
+     <use xlink:href="#HankenGrotesk-SemiBold-30" transform="translate(280.59993 0)"/>
+     <use xlink:href="#HankenGrotesk-SemiBold-20" transform="translate(336.599915 0)"/>
+     <use xlink:href="#HankenGrotesk-SemiBold-68" transform="translate(362.599899 0)"/>
+     <use xlink:href="#HankenGrotesk-SemiBold-65" transform="translate(418.499893 0)"/>
+     <use xlink:href="#HankenGrotesk-SemiBold-61" transform="translate(472.599884 0)"/>
+     <use xlink:href="#HankenGrotesk-SemiBold-72" transform="translate(526.999878 0)"/>
+     <use xlink:href="#HankenGrotesk-SemiBold-74" transform="translate(568.999863 0)"/>
+     <use xlink:href="#HankenGrotesk-SemiBold-2d" transform="translate(604.999847 0)"/>
+     <use xlink:href="#HankenGrotesk-SemiBold-72" transform="translate(637.699844 0)"/>
+     <use xlink:href="#HankenGrotesk-SemiBold-61" transform="translate(679.699829 0)"/>
+     <use xlink:href="#HankenGrotesk-SemiBold-74" transform="translate(734.099823 0)"/>
+     <use xlink:href="#HankenGrotesk-SemiBold-65" transform="translate(770.099808 0)"/>
+     <use xlink:href="#HankenGrotesk-SemiBold-20" transform="translate(824.199799 0)"/>
+     <use xlink:href="#HankenGrotesk-SemiBold-4d" transform="translate(850.199783 0)"/>
+     <use xlink:href="#HankenGrotesk-SemiBold-41" transform="translate(935.299774 0)"/>
+     <use xlink:href="#HankenGrotesk-SemiBold-45" transform="translate(1001.399765 0)"/>
+     <use xlink:href="#HankenGrotesk-SemiBold-20" transform="translate(1059.39975 0)"/>
+     <use xlink:href="#HankenGrotesk-SemiBold-28" transform="translate(1085.399734 0)"/>
+     <use xlink:href="#HankenGrotesk-SemiBold-62" transform="translate(1111.299728 0)"/>
+     <use xlink:href="#HankenGrotesk-SemiBold-70" transform="translate(1169.199722 0)"/>
+     <use xlink:href="#HankenGrotesk-SemiBold-6d" transform="translate(1227.099716 0)"/>
+     <use xlink:href="#HankenGrotesk-SemiBold-29" transform="translate(1310.899704 0)"/>
+    </g>
+   </g>
+  </g>
+  <g id="axes_2">
+   <g id="patch_4">
+    <path d="M 264.908956 149.310223 
+L 452.472431 149.310223 
+L 452.472431 14.523281 
+L 264.908956 14.523281 
+z
+" style="fill: #ffffff"/>
+   </g>
+   <g id="matplotlib.axis_3">
+    <g id="xtick_7">
+     <g id="line2d_23">
+      <path d="M 264.908956 149.310223 
+L 264.908956 14.523281 
+" clip-path="url(#pab116c9eb1)" style="fill: none; stroke: #ebebeb; stroke-width: 0.7; stroke-linecap: round"/>
+     </g>
+     <g id="line2d_24"/>
+     <g id="text_16">
+      <!-- 0.00 -->
+      <g style="fill: #6e6e6e" transform="translate(256.748956 160.234989) scale(0.085 -0.085)">
+       <use xlink:href="#HankenGrotesk-Regular-30"/>
+       <use xlink:href="#HankenGrotesk-Regular-2e" transform="translate(55.999985 0)"/>
+       <use xlink:href="#HankenGrotesk-Regular-30" transform="translate(79.999969 0)"/>
+       <use xlink:href="#HankenGrotesk-Regular-30" transform="translate(135.999954 0)"/>
+      </g>
+     </g>
+    </g>
+    <g id="xtick_8">
+     <g id="line2d_25">
+      <path d="M 301.686108 149.310223 
+L 301.686108 14.523281 
+" clip-path="url(#pab116c9eb1)" style="fill: none; stroke: #ebebeb; stroke-width: 0.7; stroke-linecap: round"/>
+     </g>
+     <g id="line2d_26"/>
+     <g id="text_17">
+      <!-- 0.05 -->
+      <g style="fill: #6e6e6e" transform="translate(293.526108 160.234989) scale(0.085 -0.085)">
+       <use xlink:href="#HankenGrotesk-Regular-30"/>
+       <use xlink:href="#HankenGrotesk-Regular-2e" transform="translate(55.999985 0)"/>
+       <use xlink:href="#HankenGrotesk-Regular-30" transform="translate(79.999969 0)"/>
+       <use xlink:href="#HankenGrotesk-Regular-35" transform="translate(135.999954 0)"/>
+      </g>
+     </g>
+    </g>
+    <g id="xtick_9">
+     <g id="line2d_27">
+      <path d="M 338.46326 149.310223 
+L 338.46326 14.523281 
+" clip-path="url(#pab116c9eb1)" style="fill: none; stroke: #ebebeb; stroke-width: 0.7; stroke-linecap: round"/>
+     </g>
+     <g id="line2d_28"/>
+     <g id="text_18">
+      <!-- 0.10 -->
+      <g style="fill: #6e6e6e" transform="translate(330.30326 160.234989) scale(0.085 -0.085)">
+       <use xlink:href="#HankenGrotesk-Regular-30"/>
+       <use xlink:href="#HankenGrotesk-Regular-2e" transform="translate(55.999985 0)"/>
+       <use xlink:href="#HankenGrotesk-Regular-31" transform="translate(79.999969 0)"/>
+       <use xlink:href="#HankenGrotesk-Regular-30" transform="translate(135.999954 0)"/>
+      </g>
+     </g>
+    </g>
+    <g id="xtick_10">
+     <g id="line2d_29">
+      <path d="M 375.240412 149.310223 
+L 375.240412 14.523281 
+" clip-path="url(#pab116c9eb1)" style="fill: none; stroke: #ebebeb; stroke-width: 0.7; stroke-linecap: round"/>
+     </g>
+     <g id="line2d_30"/>
+     <g id="text_19">
+      <!-- 0.15 -->
+      <g style="fill: #6e6e6e" transform="translate(367.080412 160.234989) scale(0.085 -0.085)">
+       <use xlink:href="#HankenGrotesk-Regular-30"/>
+       <use xlink:href="#HankenGrotesk-Regular-2e" transform="translate(55.999985 0)"/>
+       <use xlink:href="#HankenGrotesk-Regular-31" transform="translate(79.999969 0)"/>
+       <use xlink:href="#HankenGrotesk-Regular-35" transform="translate(135.999954 0)"/>
+      </g>
+     </g>
+    </g>
+    <g id="xtick_11">
+     <g id="line2d_31">
+      <path d="M 412.017564 149.310223 
+L 412.017564 14.523281 
+" clip-path="url(#pab116c9eb1)" style="fill: none; stroke: #ebebeb; stroke-width: 0.7; stroke-linecap: round"/>
+     </g>
+     <g id="line2d_32"/>
+     <g id="text_20">
+      <!-- 0.20 -->
+      <g style="fill: #6e6e6e" transform="translate(403.857564 160.234989) scale(0.085 -0.085)">
+       <use xlink:href="#HankenGrotesk-Regular-30"/>
+       <use xlink:href="#HankenGrotesk-Regular-2e" transform="translate(55.999985 0)"/>
+       <use xlink:href="#HankenGrotesk-Regular-32" transform="translate(79.999969 0)"/>
+       <use xlink:href="#HankenGrotesk-Regular-30" transform="translate(135.999954 0)"/>
+      </g>
+     </g>
+    </g>
+    <g id="xtick_12">
+     <g id="line2d_33">
+      <path d="M 448.794716 149.310223 
+L 448.794716 14.523281 
+" clip-path="url(#pab116c9eb1)" style="fill: none; stroke: #ebebeb; stroke-width: 0.7; stroke-linecap: round"/>
+     </g>
+     <g id="line2d_34"/>
+     <g id="text_21">
+      <!-- 0.25 -->
+      <g style="fill: #6e6e6e" transform="translate(440.634716 160.234989) scale(0.085 -0.085)">
+       <use xlink:href="#HankenGrotesk-Regular-30"/>
+       <use xlink:href="#HankenGrotesk-Regular-2e" transform="translate(55.999985 0)"/>
+       <use xlink:href="#HankenGrotesk-Regular-32" transform="translate(79.999969 0)"/>
+       <use xlink:href="#HankenGrotesk-Regular-35" transform="translate(135.999954 0)"/>
+      </g>
+     </g>
+    </g>
+    <g id="text_22">
+     <!-- Mean gated objective (higher is better) -->
+     <g style="fill: #555555" transform="translate(281.916475 174.242801) scale(0.09 -0.09)">
+      <defs>
+       <path id="HankenGrotesk-Regular-6e" d="M 461 0 
+L 461 3155 
+L 1005 3155 
+L 1005 2483 
+L 877 2438 
+Q 966 2682 1120 2851 
+Q 1274 3021 1491 3113 
+Q 1709 3206 1971 3206 
+Q 2490 3206 2784 2902 
+Q 3078 2598 3078 2003 
+L 3078 0 
+L 2534 0 
+L 2534 1805 
+Q 2534 2285 2358 2512 
+Q 2182 2739 1824 2739 
+Q 1562 2739 1379 2617 
+Q 1197 2496 1101 2237 
+Q 1005 1978 1005 1574 
+L 1005 0 
+L 461 0 
+z
+" transform="scale(0.015625)"/>
+       <path id="HankenGrotesk-Regular-67" d="M 1734 -1363 
+Q 1056 -1363 659 -1113 
+Q 262 -864 262 -422 
+Q 262 -390 265 -339 
+Q 269 -288 282 -243 
+L 1069 326 
+L 1254 198 
+L 806 -358 
+Q 800 -384 800 -403 
+Q 800 -422 800 -442 
+Q 800 -698 1069 -822 
+Q 1338 -947 1734 -947 
+Q 2086 -947 2316 -848 
+Q 2547 -749 2547 -525 
+Q 2547 -397 2473 -317 
+Q 2400 -237 2262 -192 
+Q 2125 -147 1939 -115 
+Q 1754 -83 1523 -51 
+Q 1235 -6 963 77 
+Q 691 160 515 320 
+Q 339 480 339 742 
+Q 339 966 496 1152 
+Q 653 1338 909 1459 
+L 1254 1235 
+Q 1037 1184 947 1078 
+Q 858 973 858 826 
+Q 858 704 944 627 
+Q 1030 550 1193 508 
+Q 1357 467 1587 435 
+Q 1894 390 2163 339 
+Q 2432 288 2640 195 
+Q 2848 102 2963 -54 
+Q 3078 -211 3078 -461 
+Q 3078 -896 2720 -1129 
+Q 2362 -1363 1734 -1363 
+z
+M 1658 986 
+Q 1293 986 1011 1126 
+Q 730 1267 573 1516 
+Q 416 1766 416 2086 
+Q 416 2419 579 2672 
+Q 742 2925 1020 3065 
+Q 1299 3206 1638 3206 
+Q 1971 3206 2246 3065 
+Q 2522 2925 2688 2669 
+Q 2854 2413 2854 2067 
+Q 2854 1741 2700 1497 
+Q 2547 1254 2278 1120 
+Q 2010 986 1658 986 
+z
+M 1645 1427 
+Q 1965 1427 2141 1622 
+Q 2317 1818 2317 2099 
+Q 2317 2400 2131 2585 
+Q 1946 2771 1645 2771 
+Q 1338 2771 1146 2582 
+Q 954 2394 954 2106 
+Q 954 1818 1139 1622 
+Q 1325 1427 1645 1427 
+z
+M 2650 2566 
+L 2259 2829 
+L 2925 3379 
+L 3200 3040 
+L 2650 2566 
+z
+" transform="scale(0.015625)"/>
+       <path id="HankenGrotesk-Regular-64" d="M 1747 -51 
+Q 1318 -51 995 163 
+Q 672 378 493 749 
+Q 314 1120 314 1581 
+Q 314 2080 506 2445 
+Q 698 2810 1024 3008 
+Q 1350 3206 1747 3206 
+Q 2048 3206 2285 3088 
+Q 2522 2970 2685 2768 
+Q 2848 2566 2912 2317 
+L 2758 2214 
+L 2758 4461 
+L 3296 4461 
+L 3296 0 
+L 2758 0 
+L 2758 941 
+L 2938 883 
+Q 2854 608 2688 397 
+Q 2522 186 2285 67 
+Q 2048 -51 1747 -51 
+z
+M 1837 448 
+Q 2125 448 2342 592 
+Q 2560 736 2681 992 
+Q 2803 1248 2803 1581 
+Q 2803 1914 2681 2170 
+Q 2560 2426 2342 2570 
+Q 2125 2714 1837 2714 
+Q 1549 2714 1328 2570 
+Q 1107 2426 982 2170 
+Q 858 1914 858 1581 
+Q 858 1248 982 992 
+Q 1107 736 1328 592 
+Q 1549 448 1837 448 
+z
+" transform="scale(0.015625)"/>
+       <path id="HankenGrotesk-Regular-6a" d="M 333 -1357 
+Q 224 -1357 96 -1334 
+Q -32 -1312 -160 -1274 
+L -160 -800 
+Q -58 -832 19 -845 
+Q 96 -858 141 -858 
+Q 294 -858 374 -771 
+Q 454 -685 454 -467 
+L 454 3155 
+L 992 3155 
+L 992 -608 
+Q 992 -998 813 -1177 
+Q 634 -1357 333 -1357 
+z
+M 410 3725 
+L 410 4461 
+L 1050 4461 
+L 1050 3725 
+L 410 3725 
+z
+" transform="scale(0.015625)"/>
+       <path id="HankenGrotesk-Regular-63" d="M 1773 -51 
+Q 1421 -51 1149 77 
+Q 877 205 691 432 
+Q 506 659 410 953 
+Q 314 1248 314 1581 
+Q 314 1907 410 2201 
+Q 506 2496 691 2723 
+Q 877 2950 1149 3078 
+Q 1421 3206 1773 3206 
+Q 2221 3206 2557 2988 
+Q 2893 2771 3053 2323 
+L 2573 2138 
+Q 2483 2406 2284 2572 
+Q 2086 2739 1773 2739 
+Q 1459 2739 1254 2572 
+Q 1050 2406 950 2144 
+Q 851 1882 851 1581 
+Q 851 1280 950 1014 
+Q 1050 749 1254 585 
+Q 1459 422 1773 422 
+Q 2086 422 2284 585 
+Q 2483 749 2573 1024 
+L 3053 838 
+Q 2893 390 2557 169 
+Q 2221 -51 1773 -51 
+z
+" transform="scale(0.015625)"/>
+       <path id="HankenGrotesk-Regular-76" d="M 1440 0 
+L 147 3155 
+L 742 3155 
+L 1664 698 
+L 2592 3155 
+L 3181 3155 
+L 1894 0 
+L 1440 0 
+z
+" transform="scale(0.015625)"/>
+       <path id="HankenGrotesk-Regular-68" d="M 461 0 
+L 461 4461 
+L 1005 4461 
+L 1005 2483 
+L 870 2432 
+Q 960 2675 1120 2848 
+Q 1280 3021 1497 3113 
+Q 1715 3206 1971 3206 
+Q 2490 3206 2784 2902 
+Q 3078 2598 3078 2003 
+L 3078 0 
+L 2534 0 
+L 2534 1805 
+Q 2534 2285 2358 2512 
+Q 2182 2739 1824 2739 
+Q 1434 2739 1219 2460 
+Q 1005 2182 1005 1574 
+L 1005 0 
+L 461 0 
+z
+" transform="scale(0.015625)"/>
+      </defs>
+      <use xlink:href="#HankenGrotesk-Regular-4d"/>
+      <use xlink:href="#HankenGrotesk-Regular-65" transform="translate(83.899994 0)"/>
+      <use xlink:href="#HankenGrotesk-Regular-61" transform="translate(137.899979 0)"/>
+      <use xlink:href="#HankenGrotesk-Regular-6e" transform="translate(191.899963 0)"/>
+      <use xlink:href="#HankenGrotesk-Regular-20" transform="translate(246.59996 0)"/>
+      <use xlink:href="#HankenGrotesk-Regular-67" transform="translate(272.599945 0)"/>
+      <use xlink:href="#HankenGrotesk-Regular-61" transform="translate(323.999939 0)"/>
+      <use xlink:href="#HankenGrotesk-Regular-74" transform="translate(377.999924 0)"/>
+      <use xlink:href="#HankenGrotesk-Regular-65" transform="translate(412.599915 0)"/>
+      <use xlink:href="#HankenGrotesk-Regular-64" transform="translate(466.599899 0)"/>
+      <use xlink:href="#HankenGrotesk-Regular-20" transform="translate(525.299896 0)"/>
+      <use xlink:href="#HankenGrotesk-Regular-6f" transform="translate(551.299881 0)"/>
+      <use xlink:href="#HankenGrotesk-Regular-62" transform="translate(608.999878 0)"/>
+      <use xlink:href="#HankenGrotesk-Regular-6a" transform="translate(667.699875 0)"/>
+      <use xlink:href="#HankenGrotesk-Regular-65" transform="translate(690.299866 0)"/>
+      <use xlink:href="#HankenGrotesk-Regular-63" transform="translate(744.29985 0)"/>
+      <use xlink:href="#HankenGrotesk-Regular-74" transform="translate(796.099838 0)"/>
+      <use xlink:href="#HankenGrotesk-Regular-69" transform="translate(830.699829 0)"/>
+      <use xlink:href="#HankenGrotesk-Regular-76" transform="translate(853.29982 0)"/>
+      <use xlink:href="#HankenGrotesk-Regular-65" transform="translate(905.399811 0)"/>
+      <use xlink:href="#HankenGrotesk-Regular-20" transform="translate(959.399796 0)"/>
+      <use xlink:href="#HankenGrotesk-Regular-28" transform="translate(985.39978 0)"/>
+      <use xlink:href="#HankenGrotesk-Regular-68" transform="translate(1007.599777 0)"/>
+      <use xlink:href="#HankenGrotesk-Regular-69" transform="translate(1062.299774 0)"/>
+      <use xlink:href="#HankenGrotesk-Regular-67" transform="translate(1084.899765 0)"/>
+      <use xlink:href="#HankenGrotesk-Regular-68" transform="translate(1136.299759 0)"/>
+      <use xlink:href="#HankenGrotesk-Regular-65" transform="translate(1190.999756 0)"/>
+      <use xlink:href="#HankenGrotesk-Regular-72" transform="translate(1244.999741 0)"/>
+      <use xlink:href="#HankenGrotesk-Regular-20" transform="translate(1285.699738 0)"/>
+      <use xlink:href="#HankenGrotesk-Regular-69" transform="translate(1311.699722 0)"/>
+      <use xlink:href="#HankenGrotesk-Regular-73" transform="translate(1334.299713 0)"/>
+      <use xlink:href="#HankenGrotesk-Regular-20" transform="translate(1381.299698 0)"/>
+      <use xlink:href="#HankenGrotesk-Regular-62" transform="translate(1407.299683 0)"/>
+      <use xlink:href="#HankenGrotesk-Regular-65" transform="translate(1465.99968 0)"/>
+      <use xlink:href="#HankenGrotesk-Regular-74" transform="translate(1519.999664 0)"/>
+      <use xlink:href="#HankenGrotesk-Regular-74" transform="translate(1554.599655 0)"/>
+      <use xlink:href="#HankenGrotesk-Regular-65" transform="translate(1589.199646 0)"/>
+      <use xlink:href="#HankenGrotesk-Regular-72" transform="translate(1643.199631 0)"/>
+      <use xlink:href="#HankenGrotesk-Regular-29" transform="translate(1683.899628 0)"/>
+     </g>
+    </g>
+   </g>
+   <g id="matplotlib.axis_4">
+    <g id="ytick_4">
+     <g id="line2d_35"/>
+     <g id="text_23">
+      <!-- WC-RL -->
+      <g style="fill: #1a1a1a" transform="translate(230.316456 40.29867) scale(0.095 -0.095)">
+       <use xlink:href="#HankenGrotesk-SemiBold-57"/>
+       <use xlink:href="#HankenGrotesk-SemiBold-43" transform="translate(97.199982 0)"/>
+       <use xlink:href="#HankenGrotesk-SemiBold-2d" transform="translate(167.999969 0)"/>
+       <use xlink:href="#HankenGrotesk-SemiBold-52" transform="translate(200.699966 0)"/>
+       <use xlink:href="#HankenGrotesk-SemiBold-4c" transform="translate(261.399963 0)"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_5">
+     <g id="line2d_36"/>
+     <g id="text_24">
+      <!-- Det-RL -->
+      <g style="fill: #555555" transform="translate(231.523252 85.227651) scale(0.095 -0.095)">
+       <use xlink:href="#HankenGrotesk-Regular-44"/>
+       <use xlink:href="#HankenGrotesk-Regular-65" transform="translate(68.199982 0)"/>
+       <use xlink:href="#HankenGrotesk-Regular-74" transform="translate(122.199966 0)"/>
+       <use xlink:href="#HankenGrotesk-Regular-2d" transform="translate(156.799957 0)"/>
+       <use xlink:href="#HankenGrotesk-Regular-52" transform="translate(189.499954 0)"/>
+       <use xlink:href="#HankenGrotesk-Regular-4c" transform="translate(249.299942 0)"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_6">
+     <g id="line2d_37"/>
+     <g id="text_25">
+      <!-- Base -->
+      <g style="fill: #555555" transform="translate(239.475049 130.156631) scale(0.095 -0.095)">
+       <use xlink:href="#HankenGrotesk-Regular-42"/>
+       <use xlink:href="#HankenGrotesk-Regular-61" transform="translate(60.099991 0)"/>
+       <use xlink:href="#HankenGrotesk-Regular-73" transform="translate(114.099976 0)"/>
+       <use xlink:href="#HankenGrotesk-Regular-65" transform="translate(161.09996 0)"/>
+      </g>
+     </g>
+    </g>
+   </g>
+   <g id="line2d_38">
+    <path d="M 288.961213 36.987772 
+L 411.796901 36.987772 
+" clip-path="url(#pab116c9eb1)" style="fill: none; stroke: #e8590c; stroke-width: 1.4"/>
+   </g>
+   <g id="line2d_39">
+    <path d="M 268.880888 81.916752 
+L 369.57673 81.916752 
+" clip-path="url(#pab116c9eb1)" style="fill: none; stroke: #a6a6a6; stroke-width: 1.4"/>
+   </g>
+   <g id="line2d_40">
+    <path d="M 264.908956 126.845733 
+L 313.749013 126.845733 
+" clip-path="url(#pab116c9eb1)" style="fill: none; stroke: #a6a6a6; stroke-width: 1.4"/>
+   </g>
+   <g id="patch_5">
+    <path d="M 264.908956 149.310223 
+L 452.472431 149.310223 
+" style="fill: none; stroke: #c8c8c8; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="line2d_41">
+    <g clip-path="url(#pab116c9eb1)">
+     <use xlink:href="#me461cf0d19" x="346.84845" y="36.987772" style="fill: #e8590c; stroke: #e8590c"/>
+    </g>
+   </g>
+   <g id="text_26">
+    <!-- 0.111 -->
+    <g style="fill: #1a1a1a" transform="translate(416.796901 39.082889) scale(0.085 -0.085)">
+     <use xlink:href="#HankenGrotesk-SemiBold-30"/>
+     <use xlink:href="#HankenGrotesk-SemiBold-2e" transform="translate(55.999985 0)"/>
+     <use xlink:href="#HankenGrotesk-SemiBold-31" transform="translate(79.999969 0)"/>
+     <use xlink:href="#HankenGrotesk-SemiBold-31" transform="translate(135.999954 0)"/>
+     <use xlink:href="#HankenGrotesk-SemiBold-31" transform="translate(191.999939 0)"/>
+    </g>
+   </g>
+   <g id="line2d_42">
+    <g clip-path="url(#pab116c9eb1)">
+     <use xlink:href="#mffb6387796" x="312.939916" y="81.916752" style="fill: #333333; stroke: #333333"/>
+    </g>
+   </g>
+   <g id="text_27">
+    <!-- 0.065 -->
+    <g style="fill: #555555" transform="translate(374.57673 84.011869) scale(0.085 -0.085)">
+     <defs>
+      <path id="HankenGrotesk-Regular-36" d="M 2310 4461 
+L 1171 2637 
+L 1107 2720 
+Q 1254 2816 1414 2867 
+Q 1574 2918 1734 2918 
+Q 2150 2918 2486 2720 
+Q 2822 2522 3017 2189 
+Q 3213 1856 3213 1446 
+Q 3213 1018 3001 678 
+Q 2790 339 2441 144 
+Q 2093 -51 1664 -51 
+Q 1242 -51 886 144 
+Q 531 339 320 678 
+Q 109 1018 109 1440 
+Q 109 1658 176 1866 
+Q 243 2074 352 2253 
+L 1690 4461 
+L 2310 4461 
+z
+M 1664 2438 
+Q 1395 2438 1168 2310 
+Q 941 2182 803 1958 
+Q 666 1734 666 1446 
+Q 666 1165 800 941 
+Q 934 717 1161 589 
+Q 1389 461 1664 461 
+Q 1939 461 2166 589 
+Q 2394 717 2528 941 
+Q 2662 1165 2662 1453 
+Q 2662 1734 2528 1958 
+Q 2394 2182 2170 2310 
+Q 1946 2438 1664 2438 
+z
+" transform="scale(0.015625)"/>
+     </defs>
+     <use xlink:href="#HankenGrotesk-Regular-30"/>
+     <use xlink:href="#HankenGrotesk-Regular-2e" transform="translate(55.999985 0)"/>
+     <use xlink:href="#HankenGrotesk-Regular-30" transform="translate(79.999969 0)"/>
+     <use xlink:href="#HankenGrotesk-Regular-36" transform="translate(135.999954 0)"/>
+     <use xlink:href="#HankenGrotesk-Regular-35" transform="translate(191.999939 0)"/>
+    </g>
+   </g>
+   <g id="line2d_43">
+    <g clip-path="url(#pab116c9eb1)">
+     <use xlink:href="#mffb6387796" x="281.973554" y="126.845733" style="fill: #333333; stroke: #333333"/>
+    </g>
+   </g>
+   <g id="text_28">
+    <!-- 0.023 -->
+    <g style="fill: #555555" transform="translate(318.749013 128.94085) scale(0.085 -0.085)">
+     <defs>
+      <path id="HankenGrotesk-Regular-33" d="M 1760 -51 
+Q 1280 -51 921 125 
+Q 563 301 364 617 
+Q 166 934 166 1357 
+L 704 1389 
+Q 704 966 998 720 
+Q 1293 474 1779 474 
+Q 2099 474 2329 576 
+Q 2560 678 2685 870 
+Q 2810 1062 2810 1318 
+Q 2810 1555 2707 1712 
+Q 2605 1869 2429 1961 
+Q 2253 2054 2016 2092 
+Q 1779 2131 1510 2131 
+L 1510 2560 
+Q 1709 2560 1897 2595 
+Q 2086 2630 2236 2713 
+Q 2387 2797 2473 2937 
+Q 2560 3078 2560 3290 
+Q 2560 3501 2457 3661 
+Q 2355 3821 2176 3907 
+Q 1997 3994 1754 3994 
+Q 1357 3994 1133 3776 
+Q 909 3558 902 3219 
+L 371 3251 
+Q 371 3622 550 3907 
+Q 730 4192 1046 4352 
+Q 1363 4512 1773 4512 
+Q 2163 4512 2460 4361 
+Q 2758 4211 2931 3948 
+Q 3104 3686 3104 3341 
+Q 3104 3149 3046 2998 
+Q 2989 2848 2883 2733 
+Q 2778 2618 2640 2538 
+Q 2502 2458 2349 2406 
+Q 2541 2362 2720 2278 
+Q 2899 2195 3040 2060 
+Q 3181 1926 3264 1740 
+Q 3347 1555 3347 1312 
+Q 3347 909 3145 601 
+Q 2944 294 2589 121 
+Q 2234 -51 1760 -51 
+z
+" transform="scale(0.015625)"/>
+     </defs>
+     <use xlink:href="#HankenGrotesk-Regular-30"/>
+     <use xlink:href="#HankenGrotesk-Regular-2e" transform="translate(55.999985 0)"/>
+     <use xlink:href="#HankenGrotesk-Regular-30" transform="translate(79.999969 0)"/>
+     <use xlink:href="#HankenGrotesk-Regular-32" transform="translate(135.999954 0)"/>
+     <use xlink:href="#HankenGrotesk-Regular-33" transform="translate(191.999939 0)"/>
+    </g>
+   </g>
+   <g id="text_29">
+    <!-- External LUDB objective (n=27) -->
+    <g style="fill: #1a1a1a" transform="translate(264.908956 8.523281) scale(0.09 -0.09)">
+     <defs>
+      <path id="HankenGrotesk-SemiBold-78" d="M 141 0 
+L 1235 1587 
+L 141 3155 
+L 992 3155 
+L 1709 2061 
+L 2438 3155 
+L 3277 3155 
+L 2176 1587 
+L 3277 0 
+L 2426 0 
+L 1709 1114 
+L 979 0 
+L 141 0 
+z
+" transform="scale(0.015625)"/>
+      <path id="HankenGrotesk-SemiBold-6e" d="M 416 0 
+L 416 3155 
+L 1126 3155 
+L 1126 2458 
+L 998 2426 
+Q 1082 2701 1242 2873 
+Q 1402 3046 1616 3129 
+Q 1830 3213 2067 3213 
+Q 2598 3213 2896 2909 
+Q 3194 2605 3194 2042 
+L 3194 0 
+L 2483 0 
+L 2483 1779 
+Q 2483 2202 2329 2400 
+Q 2176 2598 1856 2598 
+Q 1619 2598 1456 2486 
+Q 1293 2374 1209 2137 
+Q 1126 1901 1126 1536 
+L 1126 0 
+L 416 0 
+z
+" transform="scale(0.015625)"/>
+      <path id="HankenGrotesk-SemiBold-55" d="M 2099 -90 
+Q 1274 -90 842 339 
+Q 410 768 410 1613 
+L 410 4461 
+L 1152 4461 
+L 1152 1696 
+Q 1152 1331 1238 1084 
+Q 1325 838 1533 713 
+Q 1741 589 2099 589 
+Q 2458 589 2666 717 
+Q 2874 845 2963 1088 
+Q 3053 1331 3053 1696 
+L 3053 4461 
+L 3789 4461 
+L 3789 1645 
+Q 3789 781 3360 345 
+Q 2931 -90 2099 -90 
+z
+" transform="scale(0.015625)"/>
+      <path id="HankenGrotesk-SemiBold-44" d="M 454 0 
+L 454 4461 
+L 1734 4461 
+Q 2835 4461 3443 3869 
+Q 4051 3277 4051 2195 
+Q 4051 1133 3452 566 
+Q 2854 0 1728 0 
+L 454 0 
+z
+M 1197 678 
+L 1658 678 
+Q 2176 678 2547 822 
+Q 2918 966 3110 1305 
+Q 3302 1645 3302 2221 
+Q 3302 2797 3113 3139 
+Q 2925 3482 2569 3632 
+Q 2214 3782 1722 3782 
+L 1197 3782 
+L 1197 678 
+z
+" transform="scale(0.015625)"/>
+      <path id="HankenGrotesk-SemiBold-42" d="M 454 0 
+L 454 4461 
+L 1978 4461 
+Q 2630 4461 3004 4163 
+Q 3379 3866 3379 3341 
+Q 3379 3021 3244 2781 
+Q 3110 2541 2867 2400 
+Q 3238 2278 3424 1996 
+Q 3610 1715 3610 1293 
+Q 3610 685 3229 342 
+Q 2848 0 2163 0 
+L 454 0 
+z
+M 1197 678 
+L 2106 678 
+Q 2874 678 2874 1325 
+Q 2874 1632 2691 1801 
+Q 2509 1971 2182 1971 
+L 1197 1971 
+L 1197 678 
+z
+M 1197 2637 
+L 2029 2637 
+Q 2310 2637 2476 2793 
+Q 2643 2950 2643 3226 
+Q 2643 3488 2467 3635 
+Q 2291 3782 1978 3782 
+L 1197 3782 
+L 1197 2637 
+z
+" transform="scale(0.015625)"/>
+      <path id="HankenGrotesk-SemiBold-6a" d="M 384 -1363 
+Q 262 -1363 118 -1337 
+Q -26 -1312 -160 -1274 
+L -160 -659 
+Q -70 -678 3 -691 
+Q 77 -704 122 -704 
+Q 262 -704 336 -637 
+Q 410 -570 410 -371 
+L 410 3155 
+L 1120 3155 
+L 1120 -563 
+Q 1120 -979 915 -1171 
+Q 710 -1363 384 -1363 
+z
+M 381 3674 
+L 381 4461 
+L 1155 4461 
+L 1155 3674 
+L 381 3674 
+z
+" transform="scale(0.015625)"/>
+      <path id="HankenGrotesk-SemiBold-63" d="M 1779 -58 
+Q 1408 -58 1123 73 
+Q 838 205 649 438 
+Q 461 672 365 966 
+Q 269 1261 269 1581 
+Q 269 1901 365 2195 
+Q 461 2490 649 2720 
+Q 838 2950 1123 3081 
+Q 1408 3213 1779 3213 
+Q 2246 3213 2595 2989 
+Q 2944 2765 3110 2298 
+L 2483 2054 
+Q 2406 2298 2233 2448 
+Q 2061 2598 1779 2598 
+Q 1498 2598 1322 2451 
+Q 1146 2304 1062 2073 
+Q 979 1843 979 1581 
+Q 979 1318 1062 1084 
+Q 1146 851 1322 707 
+Q 1498 563 1779 563 
+Q 2061 563 2233 710 
+Q 2406 858 2483 1101 
+L 3110 858 
+Q 2944 397 2595 169 
+Q 2246 -58 1779 -58 
+z
+" transform="scale(0.015625)"/>
+      <path id="HankenGrotesk-SemiBold-69" d="M 410 0 
+L 410 3155 
+L 1120 3155 
+L 1120 0 
+L 410 0 
+z
+M 381 3674 
+L 381 4461 
+L 1155 4461 
+L 1155 3674 
+L 381 3674 
+z
+" transform="scale(0.015625)"/>
+      <path id="HankenGrotesk-SemiBold-76" d="M 1402 0 
+L 115 3155 
+L 896 3155 
+L 1696 922 
+L 2509 3155 
+L 3277 3155 
+L 1990 0 
+L 1402 0 
+z
+" transform="scale(0.015625)"/>
+      <path id="HankenGrotesk-SemiBold-3d" d="M 486 2003 
+L 486 2566 
+L 3104 2566 
+L 3104 2003 
+L 486 2003 
+z
+M 486 595 
+L 486 1152 
+L 3104 1152 
+L 3104 595 
+L 486 595 
+z
+" transform="scale(0.015625)"/>
+      <path id="HankenGrotesk-SemiBold-37" d="M 589 0 
+L 2688 4070 
+L 2886 3802 
+L 179 3802 
+L 179 4461 
+L 3392 4461 
+L 3392 3936 
+L 1382 0 
+L 589 0 
+z
+" transform="scale(0.015625)"/>
+     </defs>
+     <use xlink:href="#HankenGrotesk-SemiBold-45"/>
+     <use xlink:href="#HankenGrotesk-SemiBold-78" transform="translate(57.999985 0)"/>
+     <use xlink:href="#HankenGrotesk-SemiBold-74" transform="translate(111.399979 0)"/>
+     <use xlink:href="#HankenGrotesk-SemiBold-65" transform="translate(147.399963 0)"/>
+     <use xlink:href="#HankenGrotesk-SemiBold-72" transform="translate(201.499954 0)"/>
+     <use xlink:href="#HankenGrotesk-SemiBold-6e" transform="translate(243.499939 0)"/>
+     <use xlink:href="#HankenGrotesk-SemiBold-61" transform="translate(299.399933 0)"/>
+     <use xlink:href="#HankenGrotesk-SemiBold-6c" transform="translate(353.799927 0)"/>
+     <use xlink:href="#HankenGrotesk-SemiBold-20" transform="translate(381.099915 0)"/>
+     <use xlink:href="#HankenGrotesk-SemiBold-4c" transform="translate(407.099899 0)"/>
+     <use xlink:href="#HankenGrotesk-SemiBold-55" transform="translate(457.19989 0)"/>
+     <use xlink:href="#HankenGrotesk-SemiBold-44" transform="translate(522.899887 0)"/>
+     <use xlink:href="#HankenGrotesk-SemiBold-42" transform="translate(590.499878 0)"/>
+     <use xlink:href="#HankenGrotesk-SemiBold-20" transform="translate(651.299866 0)"/>
+     <use xlink:href="#HankenGrotesk-SemiBold-6f" transform="translate(677.29985 0)"/>
+     <use xlink:href="#HankenGrotesk-SemiBold-62" transform="translate(734.699844 0)"/>
+     <use xlink:href="#HankenGrotesk-SemiBold-6a" transform="translate(792.599838 0)"/>
+     <use xlink:href="#HankenGrotesk-SemiBold-65" transform="translate(816.499832 0)"/>
+     <use xlink:href="#HankenGrotesk-SemiBold-63" transform="translate(870.599823 0)"/>
+     <use xlink:href="#HankenGrotesk-SemiBold-74" transform="translate(922.699814 0)"/>
+     <use xlink:href="#HankenGrotesk-SemiBold-69" transform="translate(958.699799 0)"/>
+     <use xlink:href="#HankenGrotesk-SemiBold-76" transform="translate(982.599792 0)"/>
+     <use xlink:href="#HankenGrotesk-SemiBold-65" transform="translate(1035.599777 0)"/>
+     <use xlink:href="#HankenGrotesk-SemiBold-20" transform="translate(1089.699768 0)"/>
+     <use xlink:href="#HankenGrotesk-SemiBold-28" transform="translate(1115.699753 0)"/>
+     <use xlink:href="#HankenGrotesk-SemiBold-6e" transform="translate(1141.599747 0)"/>
+     <use xlink:href="#HankenGrotesk-SemiBold-3d" transform="translate(1197.499741 0)"/>
+     <use xlink:href="#HankenGrotesk-SemiBold-32" transform="translate(1253.499725 0)"/>
+     <use xlink:href="#HankenGrotesk-SemiBold-37" transform="translate(1309.49971 0)"/>
+     <use xlink:href="#HankenGrotesk-SemiBold-29" transform="translate(1365.499695 0)"/>
+    </g>
+   </g>
+  </g>
+ </g>
+ <defs>
+  <clipPath id="p8517eda08a">
+   <rect x="36.7525" y="14.523281" width="187.563476" height="134.786942"/>
+  </clipPath>
+  <clipPath id="pab116c9eb1">
+   <rect x="264.908956" y="14.523281" width="187.563476" height="134.786942"/>
+  </clipPath>
+ </defs>
+</svg>
