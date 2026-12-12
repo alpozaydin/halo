@@ -72,7 +72,7 @@
 
 <p class="byline">Team inek[3]: Alp Özaydın, Ege Mert Balçık, Hüseyin Umut Işık, Ahmet Erdem Pamuk · Team lead: @alpozaydin · Halo competition, track ft-meta</p>
 
-<p class="links"><a href="index.html">Try the demo</a> <a href="report.html">Full technical report</a> <a href="https://huggingface.co/inek3/inek3-ecg-glimmer-lora">Adapter</a> <a href="https://huggingface.co/datasets/inek3/inek3-ecg-sft-v2">Training data</a> <a href="https://huggingface.co/datasets/inek3/inek3-ecg-eval">Eval data</a> <a href="https://github.com/alpozaydin/halo/tree/work">Code</a></p>
+<p class="links"><a href="https://alpozaydin--ecg-reader.us-east.modal.run">Try the live demo</a> <a href="index.html">Recorded examples</a> <a href="report.html">Full technical report</a> <a href="https://huggingface.co/inek3/inek3-ecg-glimmer-lora">Adapter</a> <a href="https://huggingface.co/datasets/inek3/inek3-ecg-sft-v2">Training data</a> <a href="https://huggingface.co/datasets/inek3/inek3-ecg-eval">Eval data</a> <a href="https://github.com/alpozaydin/halo/tree/work">Code</a></p>
 
 <p>A researcher may have only a picture of an ECG. We wanted to see how closely a model could reproduce the archive's measurements and labels from the trace alone.</p>
 <p>We drew 1,000 ECGs from patients outside our training set, leaving just the traces, lead names and scale on each page. Base Muse Glimmer 30B scored near chance. After one supervised fine-tuning run in Halo, our LoRA adapter matched GPT-6.2 Astra on diagnosis groups for these clean images, at about $0.001 per ECG against $0.04.</p>
@@ -190,7 +190,9 @@
 <p>Neither adapter improved on the base task score of 0.239. We saw no clear difference between training on task score alone (0.237) and adding the judge (0.236).</p>
 <h2 id="conclusions-and-next-steps">Conclusions and next steps</h2>
 <p>One LoRA run matched GPT-6.2 Astra on diagnosis groups for clean images from this archive. Even a change as simple as shrinking the page raised the heart-rate reading on every ECG we tried.</p>
-<p>We've released the <a href="https://huggingface.co/inek3/inek3-ecg-glimmer-lora">adapter</a>, <a href="https://huggingface.co/datasets/inek3/inek3-ecg-sft-v2">training data</a>, <a href="https://huggingface.co/datasets/inek3/inek3-ecg-eval">evaluation data</a>, <a href="https://github.com/alpozaydin/halo/tree/work">code</a> and <a href="index.html">demo</a>. We'd like to try four things next.</p>
+<p>We've released the <a href="https://huggingface.co/inek3/inek3-ecg-glimmer-lora">adapter</a>, <a href="https://huggingface.co/datasets/inek3/inek3-ecg-sft-v2">training data</a>, <a href="https://huggingface.co/datasets/inek3/inek3-ecg-eval">evaluation data</a>, <a href="https://github.com/alpozaydin/halo/tree/work">code</a> and <a href="index.html">recorded examples</a>.</p>
+<p>In the <a href="https://alpozaydin--ecg-reader.us-east.modal.run">live demo</a>, you can upload an ECG image or take a photo and see how both models answer the same request we used in our evaluation. The GPU sleeps when idle, so the first read can take about 2.5 minutes.</p>
+<p>We'd like to try four things next.</p>
 <ol>
 <li>Vary page size during training and repeat the test on real phone photos.</li>
 <li>Train and test on ECGs from a second hospital.</li>
@@ -224,7 +226,7 @@ whitehalo launch sft inek3/ecg/configs/full-la-meas-hub-lora.yaml -n 1 --env HAL
 </tr>
 <tr>
 <td>Modal</td>
-<td>Rendering on CPU containers, then replay, training and evaluation on B200s, with one shared volume. Sandboxes for the side study's Python</td>
+<td>Rendering on CPU containers, then replay, training and evaluation on B200s, with one shared volume. Sandboxes for the side study's Python. Live demo on one B200</td>
 <td>The submitted run took 535.7 minutes on one B200 ($66.87)</td>
 </tr>
 <tr>
