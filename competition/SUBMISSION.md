@@ -25,7 +25,7 @@ We trained a rank-64 LoRA on Muse Glimmer 30B with Halo's SFT so that it reads a
 - Metric: the selection score S, the mean of superclass macro balanced accuracy (PTB-XL labels) and rhythm macro balanced accuracy (rate-consistent 12SL labels), read from the answer text; 0 to 1, chance 0.5.
 - Conditions: PTB-XL fold 10, the frozen half of `inek3/ecg/splits/fold10-v1.json` (1,000 records), clean 2016x1568 renders; forced answer route, reasoning effort low, temperature 0, `max_tokens` 1536; eval seeds 0, 1 and 2, one run of the eval command per seed; base Glimmer and the adapter served by one vLLM server on one B200; ours minus base by paired patient bootstrap. Training seed 42.
 
-On the 1,000 frozen fold-10 records, S is 0.549 for base Glimmer and 0.865 with the adapter, the mean of seeds 0, 1 and 2. Ours minus base is +31.7 points [+30.0, +33.5] by paired patient bootstrap (seed 0). Over seeds 0 to 2 the gain is +31.5 to +31.7.
+On the 1,000 frozen fold-10 records, S is 0.549 for base Glimmer and 0.865 with the adapter, the mean of seeds 0, 1 and 2. Ours minus base is +31.7 points [+30.0, +33.5] by paired patient bootstrap (seed 0). On seeds 1 and 2 the gain is +31.6 and +31.7.
 
 ## How to reproduce
 
