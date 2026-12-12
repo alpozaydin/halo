@@ -1,0 +1,104 @@
+"""Build the short blog post as a page of the demo Space: blog.html, with its figures in writeup/.
+
+The source is the team repo's writeup/blog.md and its figures (inek3-halo, folder writeup/). Run from the demo folder:
+
+    uv run --no-project --with markdown python tools/build_blog_page.py <inek3-halo>/writeup
+
+Placeholders of the form [[TBD ...]] stop the build. The full report stays in writeup.html (build_writeup_page.py).
+"""
+import argparse
+import html
+import re
+import shutil
+from pathlib import Path
+
+import markdown
+
+ap = argparse.ArgumentParser()
+ap.add_argument("src", type=Path, help="folder that holds blog.md and fig*.png")
+args = ap.parse_args()
+
+here = Path(__file__).resolve().parent.parent
+text = (args.src / "blog.md").read_text()
+tbd = re.findall(r"\[\[TBD[^\]]*\]\]", text)
+if tbd:
+    raise SystemExit(f"{len(tbd)} placeholders left, for example {tbd[0]}.")
+
+figs = sorted(set(re.findall(r"writeup/(fig\d-[a-z0-9-]+\.png)", text)))
+out_dir = here / "writeup"
+out_dir.mkdir(exist_ok=True)
+for f in figs:
+    shutil.copyfile(args.src / f, out_dir / f)
+
+# Light theme only. Each rule is (selector, declarations), joined into CSS below.
+INK, MUTED, LINE, ACCENT, PAPER = "#1d2130", "#5b6070", "#dfe1e6", "#b3261e", "#fdfcfb"
+RULES = [
+    (":root", ["color-scheme: light"]),
+    ("body", ["margin: 0", f"background: {PAPER}", f"color: {INK}",
+              "font: 18px/1.65 Charter, 'Iowan Old Style', Georgia, serif"]),
+    (".banner", ["background: #fbeff0", "border-bottom: 1px solid #f0d6da", "padding: 0.5rem 16px",
+                 "font: 14px/1.4 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"]),
+    ("main", ["max-width: 44rem", "margin: 0 auto", "padding: 2rem 16px 5rem"]),
+    ("h1", ["font-size: 2.4rem", "line-height: 1.15", "margin: 0.5rem 0 0.8rem", "letter-spacing: -0.01em"]),
+    ("h2", ["font-size: 1.5rem", "line-height: 1.25", "margin: 2.8rem 0 0.7rem"]),
+    ("h1, h2, .stats, .links, .byline, figcaption, table, .tldr, .aside",
+     ["font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"]),
+    (".dek", ["font-size: 1.2rem", f"color: {MUTED}", "margin: 0 0 1rem"]),
+    (".byline", ["font-size: 14px", f"color: {MUTED}", "margin: 0 0 0.8rem"]),
+    (".links", ["display: flex", "flex-wrap: wrap", "gap: 0.4rem", "margin: 0 0 1.6rem", "font-size: 14px"]),
+    (".links a", ["text-decoration: none", f"border: 1px solid {LINE}", "border-radius: 999px",
+                  "padding: 0.2rem 0.75rem", "background: #fff"]),
+    (".stats", ["display: grid", "grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr))", "gap: 0.6rem",
+                "margin: 0 0 1.6rem"]),
+    (".stats div", ["background: #fff", f"border: 1px solid {LINE}", "border-radius: 8px", "padding: 0.7rem 0.8rem"]),
+    (".stats b", ["display: block", "font-size: 1.15rem", f"color: {ACCENT}", "line-height: 1.25"]),
+    (".stats span", ["display: block", "font-size: 13px", f"color: {MUTED}", "line-height: 1.35", "margin-top: 0.2rem"]),
+    (".tldr", ["background: #f4f6fa", "border-left: 4px solid #1f4fa8", "padding: 0.4rem 1.1rem",
+               "border-radius: 4px", "font-size: 16px", "margin: 0 0 1.8rem"]),
+    (".aside", ["background: #fff", f"border: 1px solid {LINE}", "border-radius: 8px", "padding: 0.4rem 1.1rem",
+                "font-size: 16px", "margin: 1.4rem 0"]),
+    ("a", ["color: #1f4fa8"]),
+    ("figure", ["margin: 1.8rem 0", "width: min(64rem, calc(100vw - 32px))", "position: relative", "left: 50%",
+                "transform: translateX(-50%)"]),
+    ("figcaption", ["max-width: 44rem", "margin-left: auto", "margin-right: auto"]),
+    ("figure img", ["width: 100%", "height: auto", f"border: 1px solid {LINE}", "background: #fff",
+                    "border-radius: 4px"]),
+    ("figcaption", ["font-size: 14.5px", f"color: {MUTED}", "line-height: 1.45", "margin-top: 0.5rem"]),
+    ("figcaption b", [f"color: {INK}"]),
+    ("table", ["border-collapse: collapse", "width: 100%", "font-size: 15px", "margin: 1rem 0", "display: block",
+               "overflow-x: auto"]),
+    ("th, td", [f"border-bottom: 1px solid {LINE}", "padding: 0.4rem 0.5rem", "text-align: left", "vertical-align: top"]),
+    ("th", ["background: #f3f4f7"]),
+    ("code", ["font-size: 0.85em", "background: #f1f2f5", "padding: 0.05rem 0.25rem", "border-radius: 3px"]),
+    ("pre", ["background: #f1f2f5", "padding: 0.8rem 1rem", "overflow-x: auto", "border-radius: 4px",
+             "font-size: 13px", "line-height: 1.45"]),
+    ("pre code", ["background: none", "padding: 0"]),
+    ("footer", ["margin-top: 3rem", "font-size: 14px", f"color: {MUTED}"]),
+]
+SEP = chr(59) + " "
+css = "\n".join(f"    {sel} {{ {SEP.join(decls)} }}" for sel, decls in RULES)
+
+body = markdown.markdown(text, extensions=["tables", "fenced_code", "sane_lists", "md_in_html"])
+title = re.search(r"^# (.+)$", text, re.M).group(1)
+page = f"""<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{html.escape(title)}</title>
+  <meta name="description" content="Team inek[3]: Muse Glimmer 30B fine-tuned with Halo to read 12-lead ECG images. Not a medical device.">
+  <style>
+{css}
+  </style>
+</head>
+<body>
+  <div class="banner"><strong>Research work. Not a medical device.</strong> Never use it to make a decision about anyone's care.</div>
+  <main>
+{body}
+    <footer><a href="index.html">Demo</a> · <a href="writeup.html">Full technical report</a></footer>
+  </main>
+</body>
+</html>
+"""
+(here / "blog.html").write_text(page)
+print(f"blog.html: {len(text.split())} words, {len(figs)} figures")

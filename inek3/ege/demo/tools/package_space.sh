@@ -21,6 +21,8 @@ if [ ! -f "$HERE/writeup.html" ] || [ ! -d "$HERE/writeup" ]; then
   exit 1
 fi
 cp "$HERE/writeup.html" "$OUT/"
+# The short blog post (built by tools/build_blog_page.py), when it exists.
+if [ -f "$HERE/blog.html" ]; then cp "$HERE/blog.html" "$OUT/"; fi
 cp -R "$HERE/writeup" "$OUT/"
 if [ -f "$HERE/contract/stored_outputs.json" ]; then
   cp "$HERE/contract/stored_outputs.json" "$OUT/contract/"
