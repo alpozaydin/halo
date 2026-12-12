@@ -35,10 +35,23 @@ INK, MUTED, LINE, ACCENT, PAPER = "#1d2130", "#5b6070", "#dfe1e6", "#b3261e", "#
 RULES = [
     (":root", ["color-scheme: light"]),
     ("body", ["margin: 0", f"background: {PAPER}", f"color: {INK}",
-              "font: 18px/1.65 Charter, 'Iowan Old Style', Georgia, serif"]),
+              "font: 18px/1.65 Charter, 'Iowan Old Style', Georgia, serif", "overflow-x: clip"]),
     (".banner", ["background: #fbeff0", "border-bottom: 1px solid #f0d6da", "padding: 0.5rem 16px",
                  "font: 14px/1.4 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"]),
-    ("main", ["max-width: 44rem", "margin: 0 auto", "padding: 2rem 16px 5rem"]),
+    ("html", ["scroll-behavior: smooth"]),
+    (".page", ["display: grid", "grid-template-columns: 12.5rem minmax(0, 44rem)", "gap: 3.5rem", "max-width: 62rem",
+               "margin: 0 auto", "padding: 2rem 16px 5rem", "box-sizing: border-box"]),
+    ("nav.toc", ["position: sticky", "top: 1.5rem", "align-self: start", "max-height: calc(100vh - 3rem)",
+                 "overflow-y: auto", "font: 14px/1.4 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
+                 "padding-top: 0.9rem"]),
+    ("nav.toc p", ["margin: 0 0 0.6rem", "font-size: 12px", "letter-spacing: 0.06em", "text-transform: uppercase",
+                   f"color: {MUTED}"]),
+    ("nav.toc ol", ["list-style: none", "margin: 0", "padding: 0"]),
+    ("nav.toc a", ["display: block", "padding: 0.3rem 0 0.3rem 0.75rem", "border-left: 2px solid " + LINE,
+                   f"color: {MUTED}", "text-decoration: none"]),
+    ("nav.toc a:hover", [f"color: {INK}"]),
+    ("nav.toc a.on", [f"color: {INK}", "font-weight: 600", f"border-left-color: {ACCENT}"]),
+    ("h1[id], h2[id]", ["scroll-margin-top: 1.2rem"]),
     ("h1", ["font-size: 2.4rem", "line-height: 1.15", "margin: 0.5rem 0 0.8rem", "letter-spacing: -0.01em"]),
     ("h2", ["font-size: 1.5rem", "line-height: 1.25", "margin: 2.8rem 0 0.7rem"]),
     ("h1, h2, .stats, .links, .byline, figcaption, table, .tldr, .aside",
@@ -58,9 +71,8 @@ RULES = [
     (".aside", ["background: #fff", f"border: 1px solid {LINE}", "border-radius: 8px", "padding: 0.4rem 1.1rem",
                 "font-size: 16px", "margin: 1.4rem 0"]),
     ("a", ["color: #1f4fa8"]),
-    ("figure", ["margin: 1.8rem 0", "width: min(64rem, calc(100vw - 32px))", "position: relative", "left: 50%",
-                "transform: translateX(-50%)"]),
-    ("figcaption", ["max-width: 44rem", "margin-left: auto", "margin-right: auto"]),
+    ("figure", ["margin: 1.8rem 0", "width: calc(100% + min(14rem, max(0px, (100vw - 62rem) / 2 - 24px)))"]),
+    ("figcaption", ["max-width: 44rem"]),
     ("figure img", ["width: 100%", "height: auto", f"border: 1px solid {LINE}", "background: #fff",
                     "border-radius: 4px"]),
     ("figcaption", ["font-size: 14.5px", f"color: {MUTED}", "line-height: 1.45", "margin-top: 0.5rem"]),
@@ -75,11 +87,49 @@ RULES = [
     ("pre code", ["background: none", "padding: 0"]),
     ("footer", ["margin-top: 3rem", "font-size: 14px", f"color: {MUTED}"]),
 ]
+# Below 960px the contents list moves above the text and figures keep to the text width.
+NARROW = [
+    (".page", ["display: block"]),
+    ("nav.toc", ["position: static", "max-height: none", "margin: 0 0 1.5rem", f"border: 1px solid {LINE}",
+                 "border-radius: 8px", "padding: 0.8rem 1rem", "background: #fff"]),
+    ("figure", ["width: 100%"]),
+]
 SEP = chr(59) + " "
 css = "\n".join(f"    {sel} {{ {SEP.join(decls)} }}" for sel, decls in RULES)
+css += "\n    @media (max-width: 960px) {\n" + "\n".join(
+    f"      {sel} {{ {SEP.join(decls)} }}" for sel, decls in NARROW) + "\n    }"
 
-body = markdown.markdown(text, extensions=["tables", "fenced_code", "sane_lists", "md_in_html"])
+md = markdown.Markdown(extensions=["tables", "fenced_code", "sane_lists", "md_in_html", "toc"],
+                       extension_configs={"toc": {"toc_depth": "1-2"}})
+body = md.convert(text)
 title = re.search(r"^# (.+)$", text, re.M).group(1)
+
+
+def toc_items(tokens):
+    for tok in tokens:
+        name = "Overview" if tok["level"] == 1 else tok["name"]
+        yield f'<li><a href="#{tok["id"]}">{name}</a></li>'
+        yield from toc_items(tok["children"])
+
+
+toc = "\n".join(toc_items(md.toc_tokens))
+# Marks the section being read. Written without statement separators on purpose (JS inserts them).
+SCRIPT = """
+    const links = Array.from(document.querySelectorAll('nav.toc a'))
+    const byId = new Map(links.map(a => [a.getAttribute('href').slice(1), a]))
+    const heads = Array.from(document.querySelectorAll('main h1[id], main h2[id]'))
+    function mark() {
+      let current = heads[0]
+      for (const h of heads) {
+        if (h.getBoundingClientRect().top < 140) current = h
+      }
+      links.forEach(a => a.classList.remove('on'))
+      const link = current && byId.get(current.id)
+      if (link) link.classList.add('on')
+    }
+    document.addEventListener('scroll', mark, {passive: true})
+    mark()
+"""
 page = f"""<!doctype html>
 <html lang="en">
 <head>
@@ -93,10 +143,16 @@ page = f"""<!doctype html>
 </head>
 <body>
   <div class="banner"><strong>Research work. Not a medical device.</strong> Never use it to make a decision about anyone's care.</div>
+  <div class="page">
+  <nav class="toc" aria-label="Contents"><p>Contents</p><ol>
+{toc}
+  </ol></nav>
   <main>
 {body}
     <footer><a href="index.html">Demo</a> · <a href="report.html">Full technical report</a></footer>
   </main>
+  </div>
+  <script>{SCRIPT}  </script>
 </body>
 </html>
 """
