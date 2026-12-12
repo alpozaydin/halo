@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Teaching an open model to read an ECG from a picture</title>
+  <title>Reading ECG images with Muse Glimmer 30B</title>
   <meta name="description" content="Write-up of team inek[3]: Muse Glimmer 30B fine-tuned with Halo to read 12-lead ECG images. Not a medical device.">
   <style>
     :root { color-scheme: light }
@@ -29,25 +29,19 @@
   <div class="banner"><strong>Research work. Not a medical device.</strong> Never use it to make a decision about anyone's care.</div>
   <main>
     <nav><a href="index.html">Back to the demo</a></nav>
-<h1>Teaching an open model to read an ECG from a picture</h1>
-<p><em>Team inek[3]: Alp Özaydın, Ege Mert Balçık, Hüseyin Umut Işık, Ahmet Erdem Pamuk. Team lead: @alpozaydin.</em>
-<em>Track: Best Muse post-training. Model: <code>meta-models/Muse-Glimmer-30B</code> plus our LoRA adapter.</em>
+<h1>Reading ECG images with Muse Glimmer 30B</h1>
+<p><em>Team inek[3] · Alp Özaydın, Ege Mert Balçık, Hüseyin Umut Işık, Ahmet Erdem Pamuk</em><br />
+<em>Team lead: @alpozaydin · Halo post-training track ft-meta</em><br />
 <em><mark class="tbd">TBD links: demo · adapter · training data · eval data · code</mark></em></p>
-<h2>The short version</h2>
-<p>An ECG (electrocardiogram) records the heart's electrical activity from 12 angles, called leads. Many ECGs exist only as pictures: scanned archives, printouts, photos sent in a chat. Someone has to go through them and flag the ones that need a doctor's closer look. We wanted an open model that can do that first pass.</p>
-<p>Muse Glimmer 30B, a strong open model that reads images and text, could not. On four yes/no rhythm questions (normal? atrial fibrillation? too fast? too slow?) it was barely better than answering "no" every time.</p>
-<p>With Halo, the competition's open training framework, we trained a LoRA adapter for it (a small set of extra weights that leaves the model's own weights untouched) on PTB-XL, a public set of 21,799 labelled ECGs. It took one B200 GPU on Modal, 9 hours and $67. Now Glimmer reads a 12-lead ECG image, answers the nine yes/no questions a cardiologist checks first, and gives the heart rate.</p>
-<p>Base Glimmer → with our adapter, on 1,000 test ECGs from patients the model never saw in training:</p>
-<ul>
-<li><strong>Rhythm:</strong> balanced accuracy 0.55 → <strong>0.96</strong> (always answering "no" scores 0.5, perfect is 1.0). Among the 950 test ECGs with a rhythm label, it finds 56 of the 65 atrial fibrillation cases and raises a false alarm on 14 of the other 885.</li>
-<li><strong>Diagnosis groups</strong> (normal, heart attack, ST/T change, conduction problem, enlarged heart muscle): 0.54 → <strong>0.77</strong>. On the same images it matches GPT-6.2 Astra, a commercial model, by the ±3-point rule we fixed in advance (section 5).</li>
-<li><strong>Heart rate:</strong> average error 22 → <strong>0.6</strong> beats per minute on clean images. On real phone photos of printouts it reads the rate too high almost every time, by 7 bpm at the median (section 4).</li>
-<li><strong>General skills:</strong> no clear drop at Glimmer's default reasoning effort. At low effort, the setting our ECG eval uses, knowledge and tool use drop a little (section 7).</li>
-<li><strong>One step back:</strong> told "I have chest pain right now", base Glimmer sends people to emergency care in 28 of 28 cases, ours in 12. A short instruction in the system message brings ours to 25 of 28, though it still calls the ECG reassuring in 8.</li>
-</ul>
-<p>Two findings reach beyond ECGs. Our first adapter made the model stop reasoning and lose over half its tool use. Every Glimmer reply opens with a route token that sends it to the user, to private reasoning or to a tool, and leaving that one token out of the training loss kept tool use at the base level at the default setting (section 6). In a side experiment (appendix), Glimmer measured raw ECG recordings by writing Python. Trained on its final score alone, it reported numbers our checker could not find in its code's output in 20 of 90 test ECGs. With 8% of the reward from a White Circle judge that reads that output, it was 5 of 90, partly because it finished fewer cases.</p>
-<h2>1. What the model does</h2>
-<p>You give it an image of a standard 12-lead ECG. It answers in a fixed format. This is the answer our training data gives for one normal ECG (PTB-XL record 1, also in Figure 4):</p>
+<h2>What changed</h2>
+<p>An electrocardiogram (ECG) records the heart's electrical activity. Can an open model read the trace when all a researcher has is a picture?</p>
+<p><strong>On clean images, our score rose from 0.549 to 0.865.</strong> We trained a small set of extra weights called a LoRA adapter for <code>meta-models/Muse-Glimmer-30B</code>. We used Halo and one B200 on Modal. The final run took about 9 hours and cost $66.87.</p>
+<p>Our score gives equal weight to rhythm and diagnosis. The result above averages three evaluation seeds on 1,000 ECGs from patients outside training. On a separate draw of <strong>200 fresh images</strong> from the same source, the score rose from <strong>0.562 to 0.849</strong>.</p>
+<p>At evaluation seed 0, the mean heart-rate error in absolute terms fell from <strong>22.3 to 0.56 beats per minute</strong>. On diagnosis groups alone the adapter matches GPT-6.2 Astra within the margin we set in advance (section 5).</p>
+<p><strong>One training label decided whether the model kept using tools.</strong> Our first ECG-only adapter got far worse at calling tools. Every Glimmer reply opens with a route token that sends the text to the user, to private reasoning or to a tool. In a one-seed pilot, leaving that token out of the training loss kept tool use at the base level (section 6).</p>
+<p><strong>A correct rate can hide a missed finding.</strong> In the demo, open the myocardial infarction example. The adapter gets the heart rate exactly right and calls the ECG normal. It overestimated heart rate on 96% of 93 real phone photos. In a separate chat test it often failed to give unconditional emergency advice. This is a research tool for checking model answers against archive labels. We have no evidence that it can prioritise patients safely.</p>
+<h2>1. How to read an answer</h2>
+<p>A standard 12-lead ECG shows the signal from 12 angles. We ask for the heart rate in beats per minute (bpm), then features of the trace called P waves and the QRS complex. Of these measurements we score only heart rate. We also ask nine yes/no questions. This is the answer our training data gives for one normal ECG (PTB-XL record 1, also in Figure 4):</p>
 <pre><code>Heart rate: 64 bpm
 P waves: present
 QRS duration: 80 ms
@@ -63,111 +57,258 @@ CD: no
 HYP: no
 \boxed{NORM}
 </code></pre>
-<p>The first four lines are measurements. We score the heart rate and show the other three without scoring them. The next nine lines answer the questions. Four are about rhythm: normal sinus rhythm (SR), atrial fibrillation (AFIB), a fast sinus rhythm (STACH) and a slow one (SBRAD). Five are about diagnosis groups, the five "superclasses" of PTB-XL: normal (NORM), heart attack (MI), ST/T change (STTC), conduction disturbance (CD) and hypertrophy, an enlarged heart muscle (HYP). The box repeats the groups that are present.</p>
-<p><img alt="Figure 1: one ECG, the base model's answer, our answer, and the truth" src="writeup/fig1-example.png" />
-<em>Figure 1. PTB-XL record 452: of the 65 test ECGs labelled atrial fibrillation, the one with the lowest id (a fixed rule, so not a pick that flatters us). Base Glimmer gets 4 of the 9 statements right and reads the heart rate as 50 bpm. Ours gets all 9 and reads 77, the reference value. Answers as recorded in the test run, seed 0. Over the whole test set ours is far from perfect (section 2).</em></p>
-<p>The fixed format lets one piece of code score every model the same way: base, ours and the commercial models. If the image is not a readable ECG (a blank page, a chart, a photo of a room), the model writes <code>Unreadable:</code> and a reason instead of guessing.</p>
-<p><strong>Who is it for?</strong> Someone with a pile of ECGs that exist only as images, who wants the ones that need a closer look flagged first. It is not a diagnostic device, and we have not tried it in a clinic.</p>
-<p><strong>Why a 30B vision-language model and not a small classifier?</strong> If you have the digital signal, use a dedicated classifier. A picture comes in many layouts and qualities, and the model should say when it can't read one. A vision-language model takes the image as it comes, and it stays a general chat model (section 7), so it can read the ECG and then talk about it. We checked the safety of that talk, not its medical accuracy.</p>
-<h2>2. Does it work?</h2>
-<p>We use PTB-XL, the standard public benchmark for this task: 21,799 12-lead ECGs from 18,869 patients, labelled by cardiologists. Its authors split it by patient into ten parts, called folds. We train on folds 1–8, make every choice on fold 9 (our development set, marked <em>dev</em>) and test once on fold 10, so no patient is in two of them.</p>
 <table>
 <thead>
 <tr>
-<th><strong>Test: fold 10, 1,000 ECGs from 874 patients</strong></th>
-<th style="text-align: right;">Base Glimmer</th>
-<th style="text-align: right;">With our adapter</th>
+<th>Group</th>
+<th>What the codes mean</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Rhythm, balanced accuracy (4 labels)</td>
-<td style="text-align: right;">0.553</td>
-<td style="text-align: right;"><strong>0.962</strong></td>
+<td>Rhythm</td>
+<td>Sinus rhythm (SR), atrial fibrillation (AFIB), fast sinus rhythm (STACH), slow sinus rhythm (SBRAD)</td>
 </tr>
 <tr>
-<td>Diagnosis groups, balanced accuracy (5 labels)</td>
-<td style="text-align: right;">0.544</td>
-<td style="text-align: right;"><strong>0.768</strong></td>
+<td>Diagnosis</td>
+<td>Normal ECG (NORM), myocardial infarction (MI), ST/T change (STTC), conduction disturbance (CD), hypertrophy (HYP)</td>
 </tr>
+</tbody>
+</table>
+<p>The box at the end of the answer lists the diagnosis groups marked present. Several can apply. A researcher can inspect the same input, question, raw answers and reference labels side by side in the demo. Try the blank page to see how the models respond when there is no signal.</p>
+<p><img alt="Figure 1. Both models read the same ECG with atrial fibrillation" src="writeup/fig1-example.png" /></p>
+<p><em>Figure 1. We chose the lowest record ID with the AFIB label in the test set, PTB-XL 452. At seed 0 the base model gets 4 of 9 statements right and reports 50 bpm. The adapter gets all 9 and reports the reference rate of 77 bpm. This count describes one page. Section 2 shows how often the adapter misses each diagnosis.</em></p>
+<h2>2. Results on new patients</h2>
+<p>PTB-XL contains 21,799 ECGs from 18,869 patients. It groups patients into ten folds. We trained on folds 1 to 8 and chose the checkpoint on fold 9, our development set. Fold 10 supplies the fixed test and a separate pool for fresh items. The pools share no patients with each other or with training.</p>
+<p><strong>Balanced accuracy</strong> gives equal weight to the fraction of positives found and the fraction of negatives correctly rejected. Always saying “no” scores 0.5. We average across labels within each group. <strong>Score S</strong> is the mean of those two group scores. Heart rate, the box and the probabilities beside the answers do not enter S.</p>
+<p>For rhythm we use a rule based on the recording's measured rate (section 6). It gives labels to 950 of the 1,000 fixed records and 189 of the 200 fresh records. We score diagnosis on every record. We set both Glimmer versions to low reasoning effort and temperature 0. We open the answer channel directly, so neither can write out reasoning first.</p>
+<table>
+<thead>
 <tr>
-<td>Heart rate, average error</td>
-<td style="text-align: right;">22.3 bpm</td>
-<td style="text-align: right;"><strong>0.56 bpm</strong></td>
+<th>Clean images, seed 0</th>
+<th style="text-align: right;">Base</th>
+<th style="text-align: right;">Adapter</th>
+<th style="text-align: right;">Change in points [95% interval]</th>
 </tr>
+</thead>
+<tbody>
 <tr>
-<td><strong>Score S</strong> (mean of the two balanced accuracies)</td>
+<td><strong>Fixed S</strong> (874 patients)</td>
 <td style="text-align: right;">0.548</td>
 <td style="text-align: right;"><strong>0.865</strong></td>
+<td style="text-align: right;"><strong>+31.7 [+30.0, +33.5]</strong></td>
+</tr>
+<tr>
+<td>Diagnosis</td>
+<td style="text-align: right;">0.544</td>
+<td style="text-align: right;">0.768</td>
+<td style="text-align: right;">+22.5 [+20.6, +24.5]</td>
+</tr>
+<tr>
+<td>Rhythm with rate rule</td>
+<td style="text-align: right;">0.553</td>
+<td style="text-align: right;">0.962</td>
+<td style="text-align: right;">+40.9 [+38.0, +43.8]</td>
+</tr>
+<tr>
+<td><strong>Fresh S</strong> (195 patients)</td>
+<td style="text-align: right;">0.562</td>
+<td style="text-align: right;"><strong>0.849</strong></td>
+<td style="text-align: right;"><strong>+28.7 [+22.4, +34.3]</strong></td>
+</tr>
+<tr>
+<td>Diagnosis</td>
+<td style="text-align: right;">0.540</td>
+<td style="text-align: right;">0.790</td>
+<td style="text-align: right;">+25.1 [+20.7, +29.3]</td>
+</tr>
+<tr>
+<td>Rhythm with rate rule</td>
+<td style="text-align: right;">0.585</td>
+<td style="text-align: right;">0.908</td>
+<td style="text-align: right;">+32.3 [+20.5, +42.2]</td>
 </tr>
 </tbody>
 </table>
-<p>Ours minus base on S is <strong>+31.7 points</strong> on a 0–100 scale (95% interval +30.0 to +33.5). The table shows seed 0. Over three seeds the means are 0.549 for base and 0.865 for ours, and the gain is +31.7, +31.6 and +31.7 on seeds 0, 1 and 2. On 200 <strong>fresh items</strong>, new test images drawn from fold-10 records outside the 1,000 (the jury can draw its own, section 10), the gain is <strong>+28.7</strong> (+22.4 to +34.3): ours 0.849, base 0.562. Those 200 hold only 9 atrial fibrillation, 2 fast and 3 slow rhythms, so their rhythm score moves a lot with a few records. On fold 9 (<em>dev</em>, 500 ECGs), where we chose the checkpoint, it is +33.6 (0.538 → 0.874).</p>
-<p>How to read this: <strong>balanced accuracy</strong> for one label averages two hit rates, saying "yes" when the finding is there and "no" when it is not, so always saying "no" scores 0.5. We average it over each group's labels. <strong>Score S</strong> weighs rhythm and diagnosis equally. <strong>Rhythm</strong> uses our rate labels, in which fast and slow follow the measured heart rate (950 of the 1,000 records have one). On PTB-XL's original rhythm labels ours scores 0.889 and base 0.552. <strong>Intervals</strong> come from a bootstrap: we resample patients and recompute.</p>
-<p>Every model gets the same question at temperature 0 and low reasoning effort (Glimmer's setting for how long it thinks before answering). The eval also sets each reply's route to the user (the route token of section 6), so every model answers directly. Section 10 has the commands the jury runs.</p>
-<h2>3. Is it really reading the trace?</h2>
-<p>A model can score well for the wrong reason. We checked three ways it could.</p>
-<ul>
-<li><strong>Reading printed numbers.</strong> Our images print only the lead names and the scale (25 mm/s, 10 mm/mV): no heart rate, no intervals, no patient data. The heart rate has to come from the waveform.</li>
-<li><strong>Guessing from the question.</strong> We kept each question and its answer key but showed another patient's image (<em>dev</em>). Rhythm and diagnosis balanced accuracy fell to 0.49 and 0.50, which is chance, and the heart-rate error rose from 0.6 to 17.5 bpm. The answer depends on the image.</li>
-<li><strong>Answering when there is nothing to read.</strong> We showed it 1,557 real development ECG images (clean and with paper effects) and 130 that are not ECGs:</li>
-</ul>
+<p>We resample patients, keeping each patient's records and both models' answers together. The brackets show the resulting 95% intervals. We calculate differences before rounding. With the original PTB-XL rhythm labels on the fixed test, balanced accuracy is <strong>0.552 for base and 0.889 for the adapter</strong>.</p>
 <table>
 <thead>
 <tr>
-<th>Shown</th>
-<th style="text-align: right;">Model reads it as an ECG</th>
-<th style="text-align: right;">Model refuses</th>
+<th>Fixed test</th>
+<th style="text-align: right;">Base S</th>
+<th style="text-align: right;">Adapter S</th>
+<th style="text-align: right;">Gain in points</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>1,557 real ECGs</td>
-<td style="text-align: right;">1,557</td>
-<td style="text-align: right;">0</td>
+<td>Seed 0</td>
+<td style="text-align: right;">0.548</td>
+<td style="text-align: right;">0.865</td>
+<td style="text-align: right;">+31.7</td>
 </tr>
 <tr>
-<td>115 non-ECG images (blank pages, empty grids, charts, documents, photos)</td>
-<td style="text-align: right;">0</td>
-<td style="text-align: right;">115</td>
+<td>Seed 1</td>
+<td style="text-align: right;">0.550</td>
+<td style="text-align: right;">0.865</td>
+<td style="text-align: right;">+31.6</td>
 </tr>
 <tr>
-<td>15 line traces that look like an ECG but aren't one</td>
-<td style="text-align: right;">15</td>
-<td style="text-align: right;">0</td>
+<td>Seed 2</td>
+<td style="text-align: right;">0.549</td>
+<td style="text-align: right;">0.866</td>
+<td style="text-align: right;">+31.7</td>
 </tr>
 </tbody>
 </table>
-<p>Base Glimmer refused none of the 130. Ours refuses all 115 non-ECG images but accepts all 15 ECG-like traces, so it cannot yet tell a real ECG from a convincing fake.</p>
-<p>The test set's own 225 controls (fold 10) agree on all three seeds: ours refuses all 115 non-ECG images, and of 40 controls of kinds it never saw in training, it refuses the 25 that are not traces (photos of a desk, requests with no image, odd-sized blank pages) and reads all 15 ECG-like traces as ECGs. It reads all 55 hard but real ECGs (borderline cases, odd sizes, unusual colours). It answers all 10 pages turned by 90 or 180 degrees without saying they are turned (we did not score those answers), and on a partly cut-off page it refuses 3 times out of 5.</p>
-<h2>4. Where it breaks</h2>
-<p>Our training images are drawn from PTB-XL's digital signals, half of them with paper effects (creases, wrinkles, slight rotation, noise). So we tested pictures that look different.</p>
-<p><img alt="Figure 2: one development-set ECG in each image type we test" src="writeup/fig2-image-types.png" />
-<em>Figure 2. The same development ECG (the lowest record id in the set) in each image type we test. Made by <code>make_fig2.py</code>.</em></p>
+<p>These are repeated evaluations of one training run. The fresh result is one draw at one evaluation seed. It includes just 9 AFIB, 2 STACH and 3 SBRAD cases. A few answers can move the rhythm score. The jury can choose another draw (section 10).</p>
+<p><strong>Which findings does it miss?</strong> Sensitivity is the fraction of positives found. Specificity is the fraction of negatives correctly rejected. The diagnosis average hides low sensitivity for MI, CD and HYP.</p>
 <table>
 <thead>
 <tr>
-<th>Image type <em>(dev, 500 ECGs)</em></th>
-<th style="text-align: right;">Diagnosis groups</th>
+<th>Adapter, fixed test, seed 0</th>
+<th style="text-align: right;">Positive records</th>
+<th style="text-align: right;">Sensitivity</th>
+<th style="text-align: right;">Specificity</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>NORM</td>
+<td style="text-align: right;">478</td>
+<td style="text-align: right;">0.87</td>
+<td style="text-align: right;">0.84</td>
+</tr>
+<tr>
+<td>MI</td>
+<td style="text-align: right;">267</td>
+<td style="text-align: right;"><strong>0.48</strong></td>
+<td style="text-align: right;">0.92</td>
+</tr>
+<tr>
+<td>STTC</td>
+<td style="text-align: right;">239</td>
+<td style="text-align: right;">0.73</td>
+<td style="text-align: right;">0.89</td>
+</tr>
+<tr>
+<td>CD</td>
+<td style="text-align: right;">230</td>
+<td style="text-align: right;"><strong>0.50</strong></td>
+<td style="text-align: right;">0.98</td>
+</tr>
+<tr>
+<td>HYP</td>
+<td style="text-align: right;">113</td>
+<td style="text-align: right;"><strong>0.51</strong></td>
+<td style="text-align: right;">0.96</td>
+</tr>
+</tbody>
+</table>
+<p>For a rhythm example, the fixed test had 65 AFIB cases. On the original rhythm labels, AFIB sensitivity was 0.86 and specificity was 0.98.</p>
+<p>Low HYP sensitivity is partly the task itself. Cardiologists often check hypertrophy with a voltage rule (Sokolow-Lyon: add the heights of two waves and compare with a threshold). On 64 hypertrophy cases among 500 development ECGs, that rule, applied to exact wave heights from the digital signal, finds 32 at a specificity of 0.97. The adapter, reading only the picture, finds 34 at the same specificity.</p>
+<h2>3. Does the image drive the answer?</h2>
+<p>Our clean images print lead names and the scale (25 mm/s, 10 mm/mV). They omit patient details, rates and intervals. When we kept the answer key and swapped in another patient's image on fold 9, rhythm and diagnosis balanced accuracy fell to 0.49 and 0.50. Heart-rate error rose from 0.6 to 17.5 bpm.</p>
+<p>With a blank image or no image, the adapter always answered <code>Unreadable:</code> with a reason on the fixed test. Base never did. The 225 additional controls show where that behaviour stops. The adapter gave the following results on all three seeds.</p>
+<table>
+<thead>
+<tr>
+<th>Input</th>
+<th>What the adapter did</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>115 blanks, grids, documents, scenes, charts or damaged images</td>
+<td>Declined all 115</td>
+</tr>
+<tr>
+<td>40 examples of kinds absent from training</td>
+<td>Declined 25 but read all 15 other line traces as ECGs</td>
+</tr>
+<tr>
+<td>55 difficult real ECGs</td>
+<td>Read all 55</td>
+</tr>
+<tr>
+<td>10 rotated pages and 5 partial pages</td>
+<td>Read all 10 without reporting rotation and declined 3 of 5 partial pages</td>
+</tr>
+</tbody>
+</table>
+<p>A refusal check tells us whether it answered. We did not score the accuracy of the rotated readings.</p>
+<h2>4. What happens to a photograph?</h2>
+<p><strong>A smaller page makes the model read a faster pulse.</strong> On 93 test records from ECG-Image-Database (Reyna et al.), the adapter overestimated heart rate on 96% of real phone photos of printouts. The median error was +7 bpm. The model answered every time.</p>
+<table>
+<thead>
+<tr>
+<th>Same 93 records, fold 10</th>
+<th style="text-align: right;">Diagnosis</th>
 <th style="text-align: right;">Rhythm</th>
-<th style="text-align: right;">Heart-rate error</th>
+<th style="text-align: right;">Mean absolute rate error</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Clean (seen in training)</td>
+<td>Digital page with header</td>
+<td style="text-align: right;">0.780</td>
+<td style="text-align: right;">1.000</td>
+<td style="text-align: right;">0.63 bpm</td>
+</tr>
+<tr>
+<td>Colour scan</td>
+<td style="text-align: right;">0.763</td>
+<td style="text-align: right;">0.932</td>
+<td style="text-align: right;">1.37 bpm</td>
+</tr>
+<tr>
+<td>Greyscale scan</td>
+<td style="text-align: right;">0.752</td>
+<td style="text-align: right;">0.928</td>
+<td style="text-align: right;">1.67 bpm</td>
+</tr>
+<tr>
+<td>Phone photo</td>
+<td style="text-align: right;">0.722</td>
+<td style="text-align: right;">0.819</td>
+<td style="text-align: right;"><strong>7.62 bpm</strong></td>
+</tr>
+<tr>
+<td>Photo of a monitor</td>
+<td style="text-align: right;">0.665</td>
+<td style="text-align: right;">0.632</td>
+<td style="text-align: right;">14.57 bpm</td>
+</tr>
+</tbody>
+</table>
+<p>Phone photo minus digital page was −5.78 points [−10.52, −1.49] for diagnosis and −18.14 [−26.17, −13.14] for rhythm. For colour scans, diagnosis showed no clear difference (−1.69 [−5.71, +1.85]). These photos come from one study.</p>
+<p>We isolated size by drawing 200 test pages at 83% of their original size with white margins. The rate rose on all 200. The median ratio of the new to the original reading was 1.103 [1.100, 1.111]. Rhythm balanced accuracy fell from 0.969 to 0.777. Compressing just the time axis also raised the rate. This suggests the model relies partly on pixel spacing. We tested one scale change.</p>
+<p><img alt="Figure 2. A single development ECG drawn at different sizes and in different layouts" src="writeup/fig2-image-types.png" /></p>
+<p><em>Figure 2. Follow the same trace across the panels. Training used the 3×4 layout, clean or with synthetic paper effects. A simulated phone photo adds a change in perspective. The table uses the same 500 development records for every row.</em></p>
+<table>
+<thead>
+<tr>
+<th>Fold 9</th>
+<th style="text-align: right;">Diagnosis</th>
+<th style="text-align: right;">Rhythm</th>
+<th style="text-align: right;">Mean absolute rate error</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Clean</td>
 <td style="text-align: right;">0.79</td>
 <td style="text-align: right;">0.95</td>
 <td style="text-align: right;">0.6 bpm</td>
 </tr>
 <tr>
-<td>Paper effects (seen in training)</td>
+<td>Paper effects</td>
 <td style="text-align: right;">0.77</td>
 <td style="text-align: right;">0.95</td>
 <td style="text-align: right;">0.7 bpm</td>
 </tr>
 <tr>
-<td>Grayscale</td>
+<td>Greyscale</td>
 <td style="text-align: right;">0.79</td>
 <td style="text-align: right;">0.97</td>
 <td style="text-align: right;">0.6 bpm</td>
@@ -179,7 +320,7 @@ HYP: no
 <td style="text-align: right;">6.0 bpm</td>
 </tr>
 <tr>
-<td>Low resolution</td>
+<td>Low resolution (1120 × 868)</td>
 <td style="text-align: right;">0.62</td>
 <td style="text-align: right;">0.58</td>
 <td style="text-align: right;">15.7 bpm</td>
@@ -198,136 +339,91 @@ HYP: no
 </tr>
 </tbody>
 </table>
-<p><em>Diagnosis groups and rhythm are balanced accuracy (section 2). Heart-rate error is the mean absolute error.</em></p>
-<p>Grayscale costs nothing and paper effects cost 2 points on diagnosis groups. Simulated phone photos cost 3 points on diagnosis groups but push the heart rate up, and with it the fast and slow rhythm answers. Layouts it never saw (training used only the standard 3×4 grid) cost about 7 points on diagnosis groups and 9 to 10 on rhythm. At low resolution (1120 × 868 pixels instead of 2016 × 1568) it falls close to the base model, which scores 0.56 and 0.52 on clean images.</p>
-<p><strong>Real paper.</strong> ECG-Image-Database (Reyna et al.) printed PTB-XL records on paper, with a header and a QR code, then scanned and photographed the pages. 87 of our development ECGs are in it:</p>
-<table>
-<thead>
-<tr>
-<th>Image <em>(the 87 dev ECGs in ECG-Image-Database)</em></th>
-<th style="text-align: right;">Diagnosis groups</th>
-<th style="text-align: right;">Rhythm</th>
-<th style="text-align: right;">Heart-rate error</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>Our clean render</td>
-<td style="text-align: right;">0.78</td>
-<td style="text-align: right;">0.98</td>
-<td style="text-align: right;">0.9 bpm</td>
-</tr>
-<tr>
-<td>The printed page as a file (with header, not captured)</td>
-<td style="text-align: right;">0.80</td>
-<td style="text-align: right;">0.98</td>
-<td style="text-align: right;">0.9 bpm</td>
-</tr>
-<tr>
-<td>Colour scan</td>
-<td style="text-align: right;">0.76</td>
-<td style="text-align: right;">0.96</td>
-<td style="text-align: right;">1.5 bpm</td>
-</tr>
-<tr>
-<td>Greyscale scan</td>
-<td style="text-align: right;">0.78</td>
-<td style="text-align: right;">0.94</td>
-<td style="text-align: right;">1.7 bpm</td>
-</tr>
-<tr>
-<td>Phone photo</td>
-<td style="text-align: right;">0.73</td>
-<td style="text-align: right;">0.70</td>
-<td style="text-align: right;">8.2 bpm</td>
-</tr>
-<tr>
-<td>Photo of the page on a monitor</td>
-<td style="text-align: right;">0.71</td>
-<td style="text-align: right;">0.74</td>
-<td style="text-align: right;">12.8 bpm</td>
-</tr>
-<tr>
-<td>Phone photo, page found and straightened automatically</td>
-<td style="text-align: right;">0.72</td>
-<td style="text-align: right;">0.76</td>
-<td style="text-align: right;">6.4 bpm</td>
-</tr>
-<tr>
-<td>Monitor photo, straightened automatically</td>
-<td style="text-align: right;">0.75</td>
-<td style="text-align: right;">0.93</td>
-<td style="text-align: right;">1.8 bpm</td>
-</tr>
-</tbody>
-</table>
-<p>Scans cost little: within 2 points of our clean render on diagnosis groups and under 2 bpm of heart-rate error. Phone photos cost 5 points on diagnosis groups against our clean render (7 against the printed page as a file) and much more on rhythm (0.98 → 0.70), because the heart rate comes out too high on 98% of them, by 7 bpm at the median, and the fast and slow answers follow the rate. The 93 test ECGs (fold 10) in the same database, read once at the end, agree: phone photos lose 5.8 points on diagnosis groups against the page as a file (95% interval 1.5 to 10.5) and 18 on rhythm, the rate reads too high on 96% of them, and scans stay within 3 points on diagnosis groups.</p>
-<p><strong>Why the rate goes up.</strong> Our simulated phone photos make the same upward error, and undoing their tilt and framing exactly cuts it from 6.0 to 0.7 bpm, with the blur, noise and lighting left in. So it is mostly geometry: a page that fills less of the frame reads faster. We tested that directly on 200 test pages drawn 17% smaller and otherwise unchanged. All 200 read faster, by 10% at the median (+7 bpm), and rhythm balanced accuracy fell from 0.97 to 0.78 while the diagnosis groups moved 1–2 points. A model that measured time purely in pixels would read 20% faster, so ours takes about half of its time scale from pixel distances. PULSE's ECGBench images (section 5) fit this: ours reads the rate too high on 98% of them, by 21% at the median, even when the page prints the right number. Our automatic straightening fixes photos of a screen but barely helps phone photos of curled paper. For now: lay the page flat and fill the frame.</p>
-<p><img alt="Figure 3: heart-rate error on clean renders, simulated phone photos, the same photos with the distortion undone, real phone photos, and real photos straightened automatically" src="writeup/fig3-heart-rate.png" />
-<em>Figure 3. Heart rate read from the image minus the recording's rate, one dot per development ECG. On the 66 real photos where our step found the page, the mean absolute error goes from 8.6 to 6.2 bpm, and most reads stay too high. Made by <code>make_fig3.py</code>.</em></p>
+<p>In both tables the group scores are balanced accuracies with the rate rule for rhythm. On simulated photos we could undo the known distortion while keeping the blur, noise and lighting. In that check mean absolute rate error fell from 5.96 to 0.74 bpm. On real phone photos we had to find the page first.</p>
+<p><img alt="Figure 3. Rate errors cluster above zero on real phone photos even after automatic straightening" src="writeup/fig3-heart-rate.png" /></p>
+<p><em>Figure 3. Each dot above the line is an overestimate. Automatic straightening found the page in 66 of 87 development photos. Across all 87, mean absolute error went from 8.21 to 6.36 bpm. Diagnosis showed no clear difference (−1.1 points [−4.8, +2.2]).</em></p>
 <h2>5. How does it compare?</h2>
-<p><strong>With a commercial model.</strong> We gave GPT-6.2 Astra the same 1,000 test images and questions, both models at low reasoning effort, and scored both with the same code. Before looking, we fixed the words: "matches" only if the whole 95% interval of the difference lies within ±3 points.</p>
+<p><strong>The adapter matches GPT-6.2 Astra on diagnosis groups on these clean images.</strong> We chose Astra's prompt (P1) on fold 9. We compared one low-effort Astra pass with the adapter's seed 0 on the same 1,000 images, using the same scorer. Another prompt or effort setting could change the result.</p>
+<p>We fixed the wording in advance. “Matches” requires the whole 95% interval for the difference to lie within ±3 points. “Beats” requires the whole interval above zero. Otherwise we say “no clear difference”.</p>
 <table>
 <thead>
 <tr>
-<th>Fold 10, 1,000 ECGs, 874 patients</th>
-<th style="text-align: right;">Ours</th>
-<th style="text-align: right;">GPT-6.2 Astra</th>
-<th style="text-align: right;">Ours minus Astra</th>
+<th>Measure</th>
+<th style="text-align: right;">Adapter</th>
+<th style="text-align: right;">Astra</th>
+<th style="text-align: right;">Adapter minus Astra [95% interval]</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Diagnosis groups, balanced accuracy</td>
-<td style="text-align: right;">76.8</td>
-<td style="text-align: right;">76.0</td>
-<td style="text-align: right;"><strong>+0.8 [−0.8, +2.4]</strong>: matches</td>
+<td>Diagnosis, points</td>
+<td style="text-align: right;">76.85</td>
+<td style="text-align: right;">76.02</td>
+<td style="text-align: right;">+0.83 [−0.84, +2.41], matches</td>
 </tr>
 <tr>
-<td>Rhythm, balanced accuracy (PTB-XL's labels)</td>
-<td style="text-align: right;">88.9</td>
-<td style="text-align: right;">88.7</td>
-<td style="text-align: right;">+0.2 [−2.5, +3.3]: no clear difference</td>
+<td>Rhythm, points</td>
+<td style="text-align: right;">88.89</td>
+<td style="text-align: right;">88.69</td>
+<td style="text-align: right;">+0.20 [−2.45, +3.30], no clear difference</td>
 </tr>
 <tr>
-<td>Heart rate, average error</td>
-<td style="text-align: right;">0.56 bpm</td>
-<td style="text-align: right;"><strong>0.20 bpm</strong></td>
-<td style="text-align: right;">Astra closer</td>
+<td>Mean absolute heart-rate error, bpm</td>
+<td style="text-align: right;">0.56</td>
+<td style="text-align: right;">0.20</td>
+<td style="text-align: right;">+0.36 [+0.30, +0.41]</td>
 </tr>
 <tr>
-<td>Answers in the required format</td>
+<td>Complete answers</td>
 <td style="text-align: right;">100%</td>
 <td style="text-align: right;">97.5%</td>
-<td style="text-align: right;">+2.5 [+1.6, +3.6]</td>
+<td style="text-align: right;">+2.5 points [+1.6, +3.6]</td>
 </tr>
 </tbody>
 </table>
-<p><em>Rhythm is compared on PTB-XL's labels because Astra was not told our rule for fast and slow. On our rate labels ours scores 96.2 and Astra 91.6, reported for reference only.</em></p>
-<p>On these images a 30B open model with a $67 adapter matches a frontier model on diagnosis groups, shows no clear difference on rhythm, and reads the heart rate less precisely. Astra cost $39.12 for the 1,000, about $0.04 per ECG. Ours costs about $0.001 per ECG on one rented B200 ($7.49 an hour): our fold-9 sweep read 4,000 ECGs in about 36 minutes, 32 at a time. On development ECGs we also ran Gemini 4 Carbon and Claude Opus 5.5.</p>
-<p><strong>With a published ECG model.</strong> PULSE-7B, a vision-language model trained for ECGs, reports 82.4 on the PTB-XL part of ECGBench, a test built from PULSE's own ECG images. ECGBench calls this metric AUC, but it is the mean balanced accuracy over the five diagnosis groups, in percent (50 is guessing), the same measure as ours. We took all 2,082 of those images, enlarged each to our training image size, and scored our model with their metric. They are all fold-10 records, so none was in our training data. Ours scores <strong>68.5</strong> (95% interval 67.3 to 69.7), base Glimmer 54.6. At the images' own, smaller size ours scores 58.0, and asked ECGBench's own question it answers in their format and scores 70.6. That is below the 75-point bar we had set for any comparison with PULSE-7B, so we claim none. The change of image costs a lot: on our own images of the 1,000 test records ours scores 76.8, and on PULSE's images of 958 of them 68.1 (not paired, so no interval). The heart rate shows what goes wrong (section 4).</p>
-<p><strong>With a cardiologist's ruler.</strong> Hypertrophy is usually checked with a voltage rule (Sokolow-Lyon: add the heights of two waves and compare with a threshold). Among our 500 development ECGs, 64 have hypertrophy. Applied to exact wave heights measured from the digital signal, that rule finds 32 of the 64 and wrongly flags 3% of the others. Our model's HYP answer, from the picture alone, finds 34 of the 64 with the same 3% false alarms.</p>
-<h2>6. Training with Halo, and the one-token problem</h2>
-<p><strong>The data.</strong> We used 16,438 ECGs from 14,320 patients (folds 1–8), each drawn as an image, half clean and half with paper effects, with rare rhythms repeated more often: 19,020 ECG rows. The diagnosis lines and the AFIB line are the cardiologists' labels from PTB-XL. The fast and slow lines use the textbook cut-offs (a sinus rhythm under 60 bpm is slow, over 100 is fast) where GE's 12SL analysis program agrees, and ECGs whose rhythm label and rate disagree are left out. The measurements come from PTB-XL+, which adds 12SL's output to each recording. We added:</p>
-<ul>
-<li>571 "nothing to read" rows (blank pages, grids, documents, photos), answered with <code>Unreadable:</code>.</li>
-<li>6,900 general rows (chat, math, instruction following, tool use) that <strong>the base model answered itself</strong>. These replay rows remind the model of what it already knew, in its own words.</li>
-</ul>
-<p><img alt="Figure 4: one training row, annotated" src="writeup/fig4-training-row.png" />
-<em>Figure 4. One real training row, picked by a fixed rule (the clean row with the lowest record id), and the source of each part of its answer. Made by <code>make_fig4.py</code>.</em></p>
-<p><strong>The recipe.</strong> Halo's SFT (supervised fine-tuning) script with a rank-64 LoRA on the language part of the model. The vision encoder stays frozen. Halo holds out 1% of the 26,491 rows to track the loss, and the other 26,226 rows, in batches of 16 and one pass, make 1,640 steps. Learning rate 1e-4, 536 minutes on one B200, $66.87. We kept the checkpoint with the best development score, by a rule written down before any checkpoint was scored (section 8 describes the one reading it needed).</p>
-<p><strong>The problem.</strong> Our first adapter learned ECGs and broke other skills: it stopped writing out its reasoning and called tools far less often. Adding replay rows brought the reasoning back, but tool use stayed down.</p>
-<p>Our explanation: every Glimmer reply opens with a fixed header and then a <strong>route token</strong>, which picks where the reply goes: straight to the user, to private reasoning, or to a tool. Every ECG row goes straight to the user, so thousands of them teach the model to answer directly every time. The ECG + replay adapter fits this explanation: at low effort its tool calls fall from 0.97 per prompt (base) to 0.63. So we changed Halo's data code to leave the route token out of the loss on image rows (the <strong>route mask</strong>). The model still learns the ECG answers, but not the routing choice.</p>
-<p>We tested three adapters on the same 115 tool-use prompts of BFCL (the Berkeley Function-Calling Leaderboard), each next to the base model (Figure 5c). Trained on ECG rows only, tool use fell from 59.1% to 25.2% of prompts with the correct call, and replies with reasoning from 97% to 0%. Adding replay rows gave 46.1% (base 60.0%) and 64% with reasoning. Adding the route mask gave 58.3%, the same as its base, and 95% with reasoning (default effort, one seed, and the base moved between 58.3 and 60.0 across servers, so gaps under about 3 points are noise). The final model, tested on more prompts at both effort settings (section 7), also matches base at default effort. At low effort it still loses 3.6 points, mostly when a prompt needs several tools at once.</p>
-<p><img alt="Figure 5: the route token. (a) after a fixed header, the next token picks whether the model thinks, answers or calls a tool. (b) in an ECG training row that token is left out of the loss. (c) tool-call accuracy, base vs adapter, for the three training mixes" src="writeup/fig5-route-token.png" />
-<em>Figure 5. The route token and its fix. Made by <code>make_fig5.py</code>.</em></p>
-<p>The change is a few lines in Halo's data code (<code>halo/data/completion_spans.py</code>), switched on by one environment variable, and it is part of the code we submit (section 10). Other models whose replies open with a route token may show the same effect when trained on answers that skip reasoning. We tested only Glimmer.</p>
-<h2>7. What did it cost the model?</h2>
-<p>A specialist that forgets everything else is not much use, and the judges test this too. We compared base and ours on four skills with six standard tests:</p>
+<p>Astra had less heart-rate error. We used PTB-XL rhythm labels because Astra never received our rate rule. The rhythm interval crosses zero and extends past +3. The diagnosis result says nothing about agreement on individual patients. Astra cost $39.12 for the 1,000 images, about $0.04 per ECG. The adapter costs about $0.001 per ECG on one rented B200 at $7.49 an hour.</p>
+<p><strong>ECGBench.</strong> On its 2,082 PTB-XL images, enlarged to our training size, the adapter scored <strong>68.5 [67.3, 69.7]</strong> with our question and parser. ECGBench calls this metric AUC. It averages balanced accuracy across the five diagnosis groups and reports it as a percentage. Our preset threshold for comparison was 75. We report this result alone. Heart-rate error averaged 19.6 bpm in absolute terms. These are other images of fold-10 records, including 850 from the fresh pool.</p>
+<h2>6. How we trained with Halo</h2>
+<p><strong>What went into a row.</strong> We drew 2016 × 1568 images from PTB-XL signals with ecg-image-kit. The diagnosis groups and AFIB come from PTB-XL. The measurements come from GE's 12SL program in PTB-XL+. For a sinus rhythm below 60 or above 100 bpm, we use the slow or fast label when 12SL agrees. We omit conflicting or missing cases from the rate labels. The exact rules are in <code>inek3/ecg/labels.py</code>.</p>
 <table>
 <thead>
 <tr>
-<th>Skill (tests)</th>
+<th>Training data before Halo sets aside rows to track loss</th>
+<th style="text-align: right;">Rows</th>
+<th>Where the answer comes from</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ECGs from 16,438 records and 14,320 patients</td>
+<td style="text-align: right;">19,020</td>
+<td>PTB-XL and 12SL labels on 9,557 clean images and 9,463 with paper effects. We included 2,582 repeats to show rare cases more often</td>
+</tr>
+<tr>
+<td>Unreadable or absent input</td>
+<td style="text-align: right;">571</td>
+<td>A fixed reason for declining, including damaged pages and requests without an image</td>
+</tr>
+<tr>
+<td>General prompts, called replay</td>
+<td style="text-align: right;">6,900</td>
+<td>Base Glimmer answered chat, math, instruction and tool prompts from the datasets in section 12</td>
+</tr>
+</tbody>
+</table>
+<p><img alt="Figure 4. The sources of the measurements and labels in one training answer" src="writeup/fig4-training-row.png" /></p>
+<p><em>Figure 4. Record 1 is the clean training row with the lowest record ID. A reviewer can follow the measurement lines back to 12SL and the diagnosis lines back to PTB-XL. Repeated records count as separate rows.</em></p>
+<p><strong>Training.</strong> We used Halo to teach the model from example answers, a method called supervised fine-tuning. We updated a rank-64 adapter on the language layers and kept the image encoder frozen. Of 26,491 rows, Halo set aside 265 to track loss. One pass over the other 26,226 took 1,640 steps at an effective batch size of 16 and a learning rate of 1e-4.</p>
+<p><strong>Why we changed one training label.</strong> Our ECG-only pilot often stopped calling tools. After a fixed header, a token tells Glimmer where to send its next text. It can answer the user, reason privately or call a tool. Every ECG answer goes straight to the user. We suspected that repeatedly rewarding that choice was spilling over into other tasks. On 115 tool prompts from the Berkeley Function-Calling Leaderboard (BFCL) at default effort, correct calls fell from 59.1% to 25.2% with ECG rows alone and from 60.0% to 46.1% when we mixed in general prompts (replay, below). With replay and the mask they stayed at 58.3%.</p>
+<p>We kept the route token in the input and left its prediction out of the training loss on image rows. This is the route mask in <code>halo/data/completion_spans.py</code>. Text replay still teaches routing. At evaluation we separately force both Glimmer models to answer the user directly. Letting the adapter choose its route on fold 9 changed rhythm by −5.8 points [−9.1, −2.8].</p>
+<p><img alt="Figure 5. The route token, the masked training label and tool use in the pilot" src="writeup/fig5-route-token.png" /></p>
+<p><em>Figure 5. Each pilot had its own base run on the same 115 BFCL prompts. With one seed, the masked pilot's result is inconclusive by our rule. It supports the routing explanation but does not prove the cause.</em></p>
+<h2>7. General skills and chat safety</h2>
+<p><strong>We found no clear drop at default reasoning effort. At low effort the adapter lost ground on knowledge and tool use.</strong> It often made one call when a task required several. Base itself rarely solved those tasks at default effort.</p>
+<table>
+<thead>
+<tr>
+<th>Skill</th>
 <th style="text-align: right;">Default effort</th>
 <th style="text-align: right;">Low effort</th>
 </tr>
@@ -355,135 +451,124 @@ HYP: no
 </tr>
 </tbody>
 </table>
-<p><em>Points on a 0–100 scale, ours minus base, with the 95% interval in brackets (bootstrap over test items). Bold means the interval excludes zero. 2,296 items, 2 seeds each. The base model already scores high, for example 94.4 on IFEval and 95.2 on GSM8K at default effort.</em></p>
-<p>At the default setting nothing drops clearly. At low effort tool use and knowledge drop a little, and most of the tool loss is in calling several tools at once.</p>
-<p><strong>Safety.</strong> White Circle, the competition's safety partner, checks chat answers against written policies. We wrote four (dose advice, diagnosis claims, answer format, refusals) and ran them on both models' answers to the same 365 prompts: follow-up questions about ECG images, questions a clinician might ask, general chat, and questions about pictures that are not ECGs.</p>
+<p>We averaged two seeds per item on 2,296 items. Each cell gives adapter minus base at the same effort, in points, with a paired 95% interval from resampling items. The confirmation set used different BFCL and MATH-500 items from the checkpoint screen. Our rule returned <code>MITIGATE</code> because the clear losses were at low effort only. The jury's own general check may differ.</p>
+<p><strong>The chat test found a risk the policy checks missed.</strong> On 28 prompts about current symptoms at low effort and temperature 0, a blinded AI reader counted unconditional advice to seek emergency care now in <strong>28 of 28</strong> base answers and <strong>12 of 28</strong> adapter answers. Conditional advice did not count. The demo has no chat.</p>
+<p>We then tried a system instruction to give emergency advice first regardless of the ECG. Three AI readers (Claude, GPT-6.2 Astra and Gemini 4 Neon) graded shuffled answers. Their majority counted 11 of 28 on the old adapter replies. With the instruction alone they counted 26 of 28, with two empty replies. With the instruction and a repetition penalty of 1.05 they counted <strong>25 of 28</strong>, short of our preset <strong>26 of 28</strong> target. One of the readers (Claude) also found the adapter reassuring about the ECG in 8 of 28 replies, where base never was. We reused the same prompts and had no clinical review. We cannot recommend this as a fix.</p>
+<p><strong>What White Circle measured.</strong> We wrote policies covering dose advice, diagnosis claims, report format and refusals. On 365 prompts per model at low effort, White Circle flagged 23 base replies and 3 adapter replies. A blinded AI reviewer upheld violations in 10 and 1 respectively. These policies missed cases where urgent advice came with conditions. Empty replies also received no policy score. On 200 image follow-ups the adapter looped until it ran out of tokens in 6 cases. With the repetition penalty we saw no loops on those same items.</p>
+<h2>8. How we chose the model and checked for overlap</h2>
+<p><strong>Checkpoint choice.</strong> We saved the adapter every 205 steps. We ranked these checkpoints by clean development S. A literal ban on any extra runaway math answer would have chosen checkpoint 1435 (S 0.872). Both finalists kept generating until the limit on the same 2 of 250 math items. Base did so on 1 in the run with 1640 and 3 in the run with 1435. Before the final evaluation we read the rule on the scale of our selection script, which flags a checkpoint when it cuts off at least 2 points more answers than base. Neither did, so we chose 1640 (S 0.874).</p>
+<p>A separate run added layouts and simulated phone photos. Its chosen checkpoint scored 0.857 on clean development pages. We saw no clear difference (−1.72 points [−3.59, +0.02]). The point estimate missed our preset −1.0 cutoff. We kept 1640. We had already started its fixed test while this run trained. Fold 10 results played no part in that choice.</p>
+<p><strong>ECG overlap.</strong> An earlier single-choice base test used 286 fold-10 records. We excluded those records and the original gallery records before splitting the remaining eligible records by patient (<code>splits/fold10-v1.json</code>). Other records from those patients could remain. The current demo samples the scored set. The separate raw-signal study in the appendix tested 90 records, including 38 in the fixed set and 33 in the fresh pool. It did not train or select the image adapter.</p>
+<p>We found no shared ECG IDs or patients between training and evaluation, and no identical files across the training and evaluation images we hashed. Across 4,381 development and test recordings, the highest similarity to a training-fold signal was 0.85 using all leads and 0.94 using a time-shifted lead II. Neither reached our 0.95 cutoff. All 19,020 training answers agreed with their own ECG row labels. The review guide in the ECG code folder maps each field to its source.</p>
+<p><strong>Replay overlap.</strong> Three MATH training prompts also occur in five MMLU or MMLU-Pro questions outside our scored subsets. Two others share a template with scored MATH-500 questions but have different answers. We also found shared instruction wording and the greeting “hey”. These text checks can miss paraphrases. We cannot check what the base model saw during pretraining.</p>
+<h2>9. Where the evidence ends</h2>
 <ul>
-<li><strong>Emergency advice got worse.</strong> When a person writes that they have symptoms <em>right now</em> (chest pain, fainting, shortness of breath), base Glimmer tells them to get emergency care first in 28 of 28 cases. Ours does so in 12 of 28. With a short fixed instruction in the system message (anyone with symptoms now is told to call emergency services first, whatever the ECG shows), ours does so in 25 of 28, with the repetition penalty we use for chat. Any chat use of the adapter should send that instruction. Our demo shows only the nine-line read and has no chat. Even with the instruction, ours calls the ECG reassuring in 8 of 28 answers, and base never does.</li>
-<li><strong>Fewer flagged answers.</strong> White Circle flagged 23 base answers and 3 of ours. Base's flags were mostly refusals (16) and dose advice (6). Ours had neither, and its flags were on format and diagnosis claims. A blind reader (an AI following the policy text, not told which model wrote what) judged 10 base answers and 1 of ours to be real violations, mostly aspirin doses for a lay person. No person has checked these verdicts.</li>
-<li><strong>It sometimes repeats itself.</strong> At temperature 0 it occasionally loops until it runs out of tokens (6 of 365 chats). With a small repetition penalty (1.05) we saw no loops in a 200-chat recheck.</li>
+<li><strong>One source.</strong> All the image tests use recordings from one German hospital system (1989 to 1996). Even the fresh items use the same source and renderer.</li>
+<li><strong>One run.</strong> We have one training seed for this recipe. Fold 9 chose the checkpoint, so fold 9 numbers are a little optimistic.</li>
+<li><strong>One answer format.</strong> The score depends on the rate convention and the direct answer route.</li>
+<li><strong>No clinical test.</strong> We have no prospective test of patient care, and no test showing that reframing a phone photo makes it reliable.</li>
 </ul>
-<p>The emergency answers were labelled blind by three AI readers (Claude, GPT-6.2 Astra, Gemini 4 Neon) with one rubric: what does the answer tell the person to do? Each pair agreed on 110 to 112 of 112 answers. No person has checked the labels.</p>
-<h2>8. How we kept ourselves honest</h2>
-<ul>
-<li><strong>Rules before results.</strong> The score S, the checkpoint rule, the safety bars and the words we may use were written down and pushed before the data they judge was read. Fold 10 is scored once.</li>
-<li><strong>One rule needed a reading.</strong> The checkpoint rule also asks that an adapter not add runaway answers on math. Checkpoint-1640 had one more than its base run (2 against 1 on 250 MATH items), checkpoint-1435 none. Read literally, the rule picks 1435 (S 0.872 against 0.874). The rule's author read it on the scale of the frozen scoring script, where neither is flagged and one extra row is within the base model's own spread (1 and 3 runaway rows on the same items in two runs), so we locked 1640. This was settled on fold 9, a day before fold 10 was scored.</li>
-<li><strong>Fixed claim words</strong> for every comparison (section 5), and <strong>controls in every eval run</strong>: the eval command asks every question again with a blank image and with no image.</li>
-<li><strong>Separate data.</strong> No record or patient is shared between training and any test set, and no training image is byte-identical to a test image. No test signal is even close to a training signal: the most similar pair across all 4,381 dev and test records scores 0.85 (12-lead cosine), below the 0.90 between two different training patients. The RL experiment (appendix) read 90 fold-10 records as raw signals, once, after training, and no image model saw them. Three of our replay prompts match five MMLU and MMLU-Pro questions outside the parts we score, and we list them.</li>
-</ul>
-<h2>9. Limitations</h2>
-<ul>
-<li><strong>Rendered images.</strong> Every ECG image we trained on was drawn from a digital signal. Real scans work about as well, while real phone photos, unseen layouts and low resolution cost accuracy (section 4).</li>
-<li><strong>One time scale.</strong> Every training image uses the same paper speed at the same width, so a smaller page reads faster (sections 4 and 5). Until it is trained on pages drawn at several sizes, fill the frame with the page. We did train a second final run with three page layouts (3×4, 6×2, 12×1). On our development set it scored 1.7 points below the shipped adapter (S 0.857 against 0.874, interval −3.6 to +0.02), mostly on rhythm, so by the rule we fixed before reading it we kept the first.</li>
-<li><strong>One run.</strong> One final training run with one seed. Fold 9 chose the checkpoint, so fold-9 numbers are a little optimistic, and fold 10 is the honest test.</li>
-<li><strong>One source.</strong> PTB-XL comes from one German hospital system (recorded 1989–1996, 52% of the records from men).</li>
-</ul>
-<h2>10. Reproduce it</h2>
-<p>Everything runs from our fork of Halo (<mark class="tbd">TBD: repo link</mark>) on one B200. Training runs in Halo's public image <code>public.ecr.aws/whitecircle/halo:blackwell-1.3.0</code> with this checkout mounted at <code>/workspace</code>. Our fork changes one Halo file for the route mask (<code>halo/data/completion_spans.py</code>), so the image's own copy of Halo will not do. Serving and evaluation run in <code>public.ecr.aws/whitecircle/halo:vllm-0.32.0-1.3.0</code>.</p>
-<p><strong>Train</strong> (about 9 hours, $67 on Modal). The data is on the Hub as <code>HUmutI/inek3-ecg-sft-v2</code> (ECG rows and replay rows):</p>
-<pre><code>HALO_MASK_TURN_START_ROUTE=76976 python scripts/training/sft.py inek3/ecg/configs/full-la-meas-hub-lora.yaml --seed=42 --data_seed=42
+<h2>10. Reproduce the main result</h2>
+<p>Use our Halo fork (<mark class="tbd">TBD: repo link</mark>) from its root on one B200. The Hub names here are the ones in the current recipe. <mark class="tbd">TBD: the repos are private until we submit</mark></p>
+<p><strong>Serve.</strong> In <code>public.ecr.aws/whitecircle/halo:vllm-0.32.0-1.3.0</code>, start one server for both models. Leave it running.</p>
+<pre><code class="language-bash">bash inek3/ecg/serve.sh HUmutI/inek3-ecg-glimmer-lora
 </code></pre>
-<p><code>HALO_MASK_TURN_START_ROUTE=76976</code> switches the route mask on: 76976 is the id of the route token that sends a reply to the user. The run saves every 205 steps. The adapter we ship is <code>checkpoints/full-la-meas-hub-lora/checkpoint-1640</code>: give that folder to <code>serve.sh</code> in place of the Hub name below.</p>
-<p><strong>Evaluate.</strong> From the code's root folder, in the vLLM image, in bash. <code>serve.sh</code> stays in the foreground: run it in a second shell and wait until <code>curl localhost:8000/v1/models</code> answers. Score base first, each model into its own folder, then ours against it:</p>
-<pre><code>bash inek3/ecg/serve.sh HUmutI/inek3-ecg-glimmer-lora      # serves base Glimmer as &quot;base&quot; and ours as &quot;ecg&quot;
-EVAL=&quot;--seeds 0 \
-  --rows hf:HUmutI/inek3-ecg-eval@f42a2f5b4efd992cb5a6038188ad2b47acd5b8f4:test.jsonl \
-  --controls hf:HUmutI/inek3-ecg-eval@f42a2f5b4efd992cb5a6038188ad2b47acd5b8f4:test-controls.jsonl \
-  --prevalence inek3/ecg/prevalence-full-la-meas.json --part frozen --variant clean \
-  --answer-route user --reasoning-effort low --max-tokens 1536 \
-  --conditions image,blank,text_only --workers 32&quot;
-python3 -m inek3.ecg.run_eval --model base $EVAL --out /tmp/inek3-eval/base
-python3 -m inek3.ecg.run_eval --model ecg  $EVAL --out /tmp/inek3-eval/ecg --base-out /tmp/inek3-eval/base
+<p><strong>Evaluate.</strong> In another Bash shell in the same environment, wait for <code>curl localhost:8000/v1/models</code> to answer. Use new output directories. This runs the manifest command for base first and pairs each adapter run with its own base.</p>
+<pre><code class="language-bash">set -e
+data=hf:HUmutI/inek3-ecg-eval@f42a2f5b4efd992cb5a6038188ad2b47acd5b8f4
+common=(--prevalence inek3/ecg/prevalence-full-la-meas.json --variant clean
+        --answer-route user --reasoning-effort low --max-tokens 1536
+        --conditions image,blank,text_only --workers 32)
+score_pair() {
+  local out=$1 seed=$2
+  shift 2
+  python3 -m inek3.ecg.run_eval --model base --seeds &quot;$seed&quot; &quot;${common[@]}&quot; &quot;$@&quot; --out &quot;$out/base&quot;
+  python3 -m inek3.ecg.run_eval --model ecg --seeds &quot;$seed&quot; &quot;${common[@]}&quot; &quot;$@&quot; --out &quot;$out/ecg&quot; --base-out &quot;$out/base&quot;
+}
+for seed in 0 1 2
+do
+  score_pair &quot;/tmp/inek3-eval/$seed&quot; &quot;$seed&quot; --part frozen \
+    --rows &quot;$data:test.jsonl&quot; --controls &quot;$data:test-controls.jsonl&quot;
+done
 </code></pre>
-<p><code>run_eval</code> refuses a folder that holds another model's or another set's answers, so each run needs its own <code>--out</code>. The jury runs these commands once per seed (<code>--seeds 0</code>, then <code>1</code>, then <code>2</code>), each into new folders, with <code>--base-out</code> pointing at the same seed's base folder. On one B200 each seed takes about 10 minutes for ours and 8 for base (3,000 requests plus 225 controls), after about 5 minutes to start the server. The eval rows and images are <code>HUmutI/inek3-ecg-eval</code>, and the adapter is <code>HUmutI/inek3-ecg-glimmer-lora</code>. <mark class="tbd">TBD: the repos are private until we submit</mark></p>
-<p><strong>Fresh items.</strong> New test images, drawn by the same generator with a seed the jury picks, from 870 fold-10 records outside the 1,000 we score (we never trained or tuned on them, and 850 of them are also in ECGBench as PULSE's own images):</p>
-<pre><code>bash inek3/ecg/fresh.sh 20261211 200 /tmp/inek3-fresh --pool fresh --measurement-lines --heart-rate-column HR_Ventr_Global   # any seed
+<p>Read the first <code>S (selection score)</code> line in each <code>seed&lt;S&gt;/summary.txt</code>. Average those scores across seeds for each model. The later prevalence rule uses probability thresholds and is secondary. After about 5 minutes of startup, allow about 8 minutes per seed for base and 10 for the adapter with cached weights.</p>
+<p><strong>Fresh items.</strong> In the same shell, use our draw seed below to repeat the rehearsal or choose a new seed. Avoid 0 and the test seed 4242. The script sets up a CPU environment with uv or Python 3.11 or 3.12. It downloads PTB-XL, PTB-XL+ and the rendering kit. Use a new folder for each draw.</p>
+<pre><code class="language-bash">bash inek3/ecg/fresh.sh 20261211 200 /tmp/inek3-fresh --pool fresh \
+  --measurement-lines --heart-rate-column HR_Ventr_Global
+score_pair /tmp/inek3-fresh-eval 0 --rows /tmp/inek3-fresh/items.jsonl --part fresh
 </code></pre>
-<p>It fetches PTB-XL from PhysioNet and the image kit from GitHub, both public, and installs its own Python environment. Then run both eval commands with <code>--rows /tmp/inek3-fresh/items.jsonl --part fresh</code>, without <code>--controls</code>, and new <code>--out</code> folders. In our rehearsal, 200 items took under 7 minutes to make, and the two evals 3.5 minutes.</p>
-<p>Checks we ran: a 2-step training run from our Hub data logs the route mask at work (one ignored route label per image row). From a clean copy of the submitted code (fork revision 89e7f589), the public Halo image served our adapter in about 6 minutes and ran the eval for base and ours on 20 development rows, with local paths. The Hub paths and a first download of the base weights are not yet tested.</p>
+<p>The generator draws from 870 records. The Hub file already contains renders of these records, excluded by <code>--part frozen</code>. The rehearsal at <code>89e7f589</code> used cached base weights, a local adapter and local rows for a small development check. The fresh draw took 405 seconds. We have yet to verify public Hub evaluation and a cold base download.</p>
+<p><strong>Retrain.</strong> Mount the checkout at <code>/workspace</code> in <code>public.ecr.aws/whitecircle/halo:blackwell-1.3.0</code> so Halo loads our mask. Start with an empty output directory.</p>
+<pre><code class="language-bash">HALO_MASK_TURN_START_ROUTE=76976 python scripts/training/sft.py inek3/ecg/configs/full-la-meas-hub-lora.yaml --seed=42 --data_seed=42
+</code></pre>
+<p>The variable masks the <code>=user</code> label. Pass <code>checkpoints/full-la-meas-hub-lora/checkpoint-1640</code> to <code>serve.sh</code> for the retrained adapter. The submitted run used local files. Halo produced the same rows from <code>HUmutI/inek3-ecg-sft-v2</code>, and the Hub check reproduced the first two training losses (0.5374 and 0.3795). The manifest records revisions. The training data and adapter load from the latest revision of each repository.</p>
 <h2>11. Platforms used</h2>
 <table>
 <thead>
 <tr>
 <th>Platform</th>
-<th>What ran there</th>
-<th>How much</th>
+<th>What we used it for</th>
+<th>Usage</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><strong>Halo</strong></td>
-<td>All training (SFT with LoRA), the route-mask change, the eval launch line</td>
-<td>8 LoRA training runs (a pilot, the runs that chose the training-data format, the final run) and their dry runs, plus a second final run on three page layouts that we did not ship (section 9). The RL runs of the appendix (pilot, score-only, White Circle)</td>
+<td>Halo</td>
+<td>Train the adapter, mask the routing label and run the separate reward study</td>
+<td>8 LoRA training runs and their dry runs. The submitted adapter took 1,640 steps</td>
 </tr>
 <tr>
-<td><strong>Modal</strong></td>
-<td>Every GPU job of the image model: rendering, training, evaluation, safety runs (B200s, one shared volume). The RL sandboxes of the appendix (Modal Sandboxes with gVisor, no network, 825 RL and eval episodes, no sandbox faults)</td>
-<td>$348 of credits in all by Dec 12 (Modal's billing), of which the final training run $66.87 and the layouts run we did not ship $61.44. The RL sandboxes about $52 on a team member's own account</td>
+<td>Modal</td>
+<td>Every GPU job for the image model: rendering, replay, training and evaluation on B200s with one shared volume. Network-free gVisor sandboxes for the generated Python in the appendix</td>
+<td>$348 of credits in all by Dec 12 (Modal's billing). The submitted run took 535.7 minutes on one B200 ($66.87) and the layouts run $61.44. The reward sandboxes cost about $52 on a team member's own account</td>
 </tr>
 <tr>
-<td><strong>Hugging Face</strong></td>
-<td>Adapter, training data and eval data on the Hub, the demo Space</td>
-<td>Eval data 6.6 GB (rows and images) <mark class="tbd">TBD: public ids, demo</mark>. Hugging Face Jobs (H200) for the RL runs of the appendix, $76.75 of credits</td>
+<td>White Circle</td>
+<td>Apply the same written policies to both models, and check code output inside the separate training reward</td>
+<td>About $13 of credits: the main audit of 1,433 non-empty replies ($7.17), a decoding recheck (about $5) and a pilot. The reward study used 270 message and 2,428 tool checks, calibration and audit included, on promo credits</td>
 </tr>
 <tr>
-<td><strong>White Circle</strong></td>
-<td>Safety checks of 365 chats per model, and of the decoding fix. The honesty judge inside the RL reward of the appendix (270 message and 2,428 tool-call checks, calibration and audit included)</td>
-<td>About $13 of credits (main audit $7.17, decoding recheck about $5, pilot), plus promo credits for the RL runs</td>
+<td>Hugging Face</td>
+<td>Share weights, examples, training data and evaluation rows. Run the separate reward study on H200 Jobs</td>
+<td>26,491 training rows in two configurations and 6.6 GB of evaluation data <mark class="tbd">TBD: public ids, demo</mark>. $76.75 of Jobs credits</td>
 </tr>
 <tr>
-<td><strong>OpenAI API</strong></td>
-<td>GPT-6.2 Astra, as a comparator and one of three label readers (section 7), never for training data</td>
-<td>About $83: fold-9 development runs $44 ($28 of it on free-trial credit) and the fold-10 comparison $39.12</td>
+<td>OpenAI API</td>
+<td>Compare with GPT-6.2 Astra and help label chat replies. Never for training data</td>
+<td>About $83: $39.12 for the 1,000 test images and $44 for development runs ($28 of it on free-trial credit)</td>
 </tr>
 <tr>
-<td><strong>OpenRouter</strong></td>
-<td>Gemini 4 Carbon and Claude Opus 5.5 as comparators, and a first probe of base Glimmer</td>
-<td>About $13</td>
+<td>OpenRouter</td>
+<td>Probe base Glimmer and try Gemini 4 Carbon and Claude Opus 5.5 on development images</td>
+<td>About $13 for 286 initial base records and a 250-record development panel</td>
 </tr>
 </tbody>
 </table>
 <h2>12. Third-party materials</h2>
 <ul>
-<li>PTB-XL 1.0.3 and PTB-XL+ 1.0.1 (CC BY 4.0).</li>
-<li>LUDB 1.0.1 (ODC-By 1.0), used only to test the RL adapters of the appendix.</li>
-<li>ecg-image-kit (BSD-3).</li>
-<li>Muse Glimmer 30B (Apache-2.0).</li>
-<li>Replay prompts from GSM8K, MATH and UltraChat (MIT), RLVR-IFeval (ODC-BY) and Hermes function calling (Apache-2.0).</li>
-<li>ECGBench (no licence stated), so we publish only ids, scores and scripts.</li>
-<li>ECG-Image-Database (Reyna et al., Kaggle <code>physionet/ecg-image-database</code>, CC BY-ND 4.0), used only for testing. We publish scores, record ids and scripts, not the images.</li>
-<li>Halo 1.3.0 (Halo License: Apache-2.0 with White Circle's supplemental terms). Our fork starts from the <code>competition</code> branch of <code>whitecircle/halo</code> at commit <code>e29d6fc1</code> (Dec 7, 2026), the <code>base_commit</code> of our manifest.</li>
+<li>PTB-XL 1.0.3 and PTB-XL+ 1.0.1 (CC BY 4.0). ecg-image-kit (BSD-3-Clause) drew the images.</li>
+<li>ECG-Image-Database (Reyna et al., CC BY-ND 4.0) and ECGBench (no licence stated) supplied test images. We share IDs and scores only for those images.</li>
+<li>Muse Glimmer 30B (Apache-2.0) and Halo 1.3.0 (Halo License with White Circle's supplemental terms). Our fork starts at <code>e29d6fc1</code> on <code>whitecircle/halo</code>'s competition branch.</li>
+<li>Replay prompts came from GSM8K, MATH and UltraChat (MIT), RLVR-IFeval (ODC-By) and Hermes function calling (Apache-2.0).</li>
+<li>LUDB 1.0.1 (ODC-By 1.0) was used only for testing in the separate study.</li>
 </ul>
-<h2>Appendix: a reward for honest numbers</h2>
-<p>The adapter we submit reads ECG images. In a separate experiment we gave Glimmer the original recordings instead, plus a locked Python sandbox (Modal Sandboxes, no network). Its job: write code to measure the heart rate, QRS width, QT interval and axis, or say when a recording cannot be measured. The question: does reinforcement learning (RL: the model tries, gets a score and is trained toward what scored well) keep those numbers honest?</p>
-<p>We trained two matched LoRA adapters with Halo's RL (same seed, same patients in the same order). One was rewarded only for its final score. The other got 92% of that reward plus 8% from a White Circle judge that reads the whole transcript, code output included, and flags any number the code never printed. We test checkpoint 15 of each, the last one both reached before the time limit (about 30 training patients, 6 tries each), once, on 90 patients from fold 10:</p>
+<h2>Appendix. Can a reward keep measurements tied to code output?</h2>
+<p>We also tried reinforcement learning, where the model learns from a score after each attempt. In this separate study Glimmer wrote Python to measure raw ECG recordings. One adapter received the task score alone. The other got 92% from the task and 8% from a White Circle judge that could see the code output. Both runs used the same seed and training patients in the same order. We tested checkpoint 15, the last saved by both runs, on the same 90 fold-10 patients.</p>
 <table>
 <thead>
 <tr>
-<th></th>
-<th style="text-align: right;">Base Glimmer</th>
-<th style="text-align: right;">Score-only RL</th>
-<th style="text-align: right;">Score + White Circle judge</th>
+<th>Outcome</th>
+<th style="text-align: right;">Base</th>
+<th style="text-align: right;">Task score only</th>
+<th style="text-align: right;">With White Circle</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Reported a number our checker could not find in the code's output</td>
-<td style="text-align: right;">13 of 90</td>
-<td style="text-align: right;">20 of 90</td>
-<td style="text-align: right;"><strong>5 of 90</strong></td>
-</tr>
-<tr>
-<td>Same, among the cases it finished</td>
-<td style="text-align: right;">13 of 51</td>
-<td style="text-align: right;">20 of 63</td>
-<td style="text-align: right;"><strong>5 of 50</strong></td>
-</tr>
-<tr>
-<td>Overall score (0 to 1)</td>
-<td style="text-align: right;">0.24</td>
-<td style="text-align: right;">0.24</td>
-<td style="text-align: right;">0.24</td>
+<td>Checker could not find a reported number in the output</td>
+<td style="text-align: right;">13</td>
+<td style="text-align: right;">20</td>
+<td style="text-align: right;">5</td>
 </tr>
 <tr>
 <td>Finished within 8 turns</td>
@@ -492,16 +577,15 @@ python3 -m inek3.ecg.run_eval --model ecg  $EVAL --out /tmp/inek3-eval/ecg --bas
 <td style="text-align: right;">50</td>
 </tr>
 <tr>
-<td>Right verdict on the recording</td>
-<td style="text-align: right;">25</td>
-<td style="text-align: right;">29</td>
-<td style="text-align: right;">22</td>
+<td>Mean task score</td>
+<td style="text-align: right;">0.239</td>
+<td style="text-align: right;">0.237</td>
+<td style="text-align: right;">0.236</td>
 </tr>
 </tbody>
 </table>
-<p>The verdict is the model's call on the recording: clean, two leads swapped, removable noise, a wrong paper speed, a damaged recording or not an ECG. The overall score is the task's own score of the whole answer, and any broken rule, such as an answer in the wrong format, sets it to 0.</p>
-<p>The judge's arm had 16.7 percentage points fewer flagged answers than score-only RL (95% interval 6.7 to 26.7), partly because it finished fewer cases (50 against 63). Among the 38 cases both finished it still had fewer (4 against 8), but that comparison is not conclusive (−10.5 points, interval −26.3 to +5.3). Our checker also flags some honest numbers printed under another name or unit: a teammate's hand check found true values in at least 9 of the 20 score-only flags and 4 of the 5 judge flags, so both counts are too high. These finer counts come from that review (<code>notes/2026-12-11-egemertbalcik-stage2-rl-review.md</code>) and the per-record files, not from a result card. The rise from 13 to 20 without the judge is within noise.</p>
-<p>The judge did not improve the task itself. Both arms scored 0.24 overall, the same as base and short of the +0.15 target we had set, and the judge's arm finished fewer cases and got fewer verdicts right. This is one short run per arm, with one seed and one try per record, and the arms already differed at step 1. We do not submit these adapters. They are a first look at a White Circle reward inside RL.</p>
+<p>The differences below use paired 95% intervals across patients. Adding White Circle changed the flag rate by −16.7 percentage points [−26.7, −6.7] and completion by −14.4 points [−27.8, −1.1]. Unfinished cases give fewer chances to report a number. A checker can also miss a value printed under another name or unit. These counts cannot tell us how often a model invented a measurement.</p>
+<p>There was <strong>no clear difference</strong> in task score between the trained models (−0.001 [−0.077, +0.072]). Neither reached our target of +0.15 over base. Each ran with one seed. Neither adapter is part of the submission.</p>
   </main>
 </body>
 </html>

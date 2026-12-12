@@ -40,11 +40,8 @@
     down: "Model offline. The examples still work.",
   };
   const CALLOUT = {
-    hard: "This image was degraded on purpose (shrunk, blurred, darkened or cropped). The fine-tuned model was trained to answer " +
-      "\u201cUnreadable\u201d with a cause when it cannot read an image. The question does not mention that answer. " +
-      "Only the fine-tuned model was taught it. Treat any reading of an image like this as noise.",
-    blank: "There is no ECG on this page. The fine-tuned model was trained to answer \u201cUnreadable\u201d here. " +
-      "Any reading of this page comes from the question alone. The evaluation runs the same blank-page check on every model.",
+    hard: "This page was deliberately degraded. Look for a refusal and check the raw text. There is no reference score for this control.",
+    blank: "There is no ECG here. Check whether each model explicitly declines. A list of negative answers is different from a refusal.",
   };
   const PORTRAIT_HINT = "This photo is taller than it is wide. A 12-lead ECG page is wider than tall. " +
     "If the page lies on its side, turn it upright with Turn 90\u00b0 before reading.";
@@ -198,7 +195,7 @@
     $("upload-hint").hidden = !(c.height > c.width * 1.05);
     $("read-btn").disabled = !LIVE;
     resetReading();
-    if (!LIVE) showError("Uploads are off in this preview: no model server is connected. The examples show stored answers.");
+    if (!LIVE) showError("Uploads are off. No model server is connected. The examples show stored answers.");
   }
 
   function turn() {
@@ -292,12 +289,20 @@
     let note = "";
     if (resp.stored && resp.stored.generated_at) note = `Stored answers, generated ${resp.stored.generated_at} with ${resp.stored.adapter} on ${resp.stored.gpu}.`;
     else if (resp.stored && resp.stored.source) note = `Real request path, stub model server (${resp.stored.source}).`;
-    else if (resp.mock) note = "These invented answers exercise the page. Real answers replace them before judging.";
+    else if (resp.mock) note = "These invented answers exercise the page. They are for layout checks only.";
     $("stored-note").textContent = note;
     $("stored-note").hidden = !note;
     const kind = item && item.kind;
-    $("callout").textContent = CALLOUT[kind] || "";
-    $("callout").hidden = !CALLOUT[kind];
+    const recorded = item && !resp.mock && resp.stored && resp.stored.generated_at;
+    const exampleNotes = {
+      "mi-16532": "The fine-tuned model reads the rate exactly but writes NORM. Check MI and NORM together. The reference says myocardial infarction.",
+      "multi-10660": "The reference lists both MI and CD. The fine-tuned model finds MI and misses the conduction disturbance.",
+      "afib-15958": "Both models find atrial fibrillation. Check the heart rate and the diagnosis lines to see where they differ.",
+      "tachy-3246": "The fine-tuned model finds the fast rhythm but misses the MI label.",
+    };
+    const detail = CALLOUT[kind] || (recorded && exampleNotes[item.id]);
+    $("callout").textContent = detail || "";
+    $("callout").hidden = !detail;
 
     const ref = resp.reference;
     const truth = truthOf(ref);
@@ -341,7 +346,7 @@
       if (!m.abstained) continue;
       box.append(el("p", { class: `verdict ${key}` },
         el("span", { class: "verdict-who", text: `${MODEL_LABEL[key]} model` }),
-        el("span", { class: "visually-hidden", text: " answered: " }),
+        el("span", { class: "visually-hidden", text: " answered " }),
         el("span", { class: "verdict-line", text: m.abstain_line || "Unreadable:" })));
     }
     box.hidden = !box.childElementCount;
@@ -354,7 +359,7 @@
     if (!truth) return ["No reference label for this image.", said].filter(Boolean).join(" ");
     const count = (m) => Object.keys(truth).filter((n) => m.statements[n] && m.statements[n].answer === truth[n]).length;
     const read = [["base", base], ["fine-tuned", ecg]].filter(([, m]) => !m.abstained).map(([label, m]) => `${label} ${count(m)} of 9`);
-    return [read.length ? `Statements matching the reference: ${read.join(", ")}.` : "", said].filter(Boolean).join(" ");
+    return [read.length ? `Correct statements · ${read.join(", ")}.` : "", said].filter(Boolean).join(" ");
   }
 
   function groupRow(label) {
@@ -367,7 +372,7 @@
 
   // A cell for a model that abstained: no line to show, said once in words for screen readers.
   function abstainedCell(td) {
-    td.append(el("span", { class: "muted", "aria-hidden": "true", text: "\u2014" }), el("span", { class: "visually-hidden", text: "No answer: the model said the image is unreadable" }));
+    td.append(el("span", { class: "muted", "aria-hidden": "true", text: "–" }), el("span", { class: "visually-hidden", text: "The model declined to read this image" }));
     return td;
   }
 
@@ -420,7 +425,7 @@
       }
       tr.append(td);
     }
-    if (ref) tr.append(el("td", { class: "ref", "data-label": "Reference" }, el("span", { class: "num", text: refHr != null ? fmtNum(refHr) : "\u2014" })));
+    if (ref) tr.append(el("td", { class: "ref", "data-label": "Reference" }, el("span", { class: refHr != null ? "num" : "word", text: refHr != null ? fmtNum(refHr) : "Unavailable" })));
     return tr;
   }
 
@@ -440,7 +445,7 @@
       }
       tr.append(td);
     }
-    if (ref) tr.append(el("td", { class: "ref", "data-label": "Reference" }, el("span", { class: "word", text: want || "\u2014" })));
+    if (ref) tr.append(el("td", { class: "ref", "data-label": "Reference" }, el("span", { class: "word", text: want || "Unavailable" })));
     return tr;
   }
 
@@ -461,7 +466,7 @@
       }
       tr.append(td);
     }
-    if (ref) tr.append(el("td", { class: "ref", "data-label": "Reference" }, el("span", { class: "num", text: want != null ? fmtNum(want) : "\u2014" })));
+    if (ref) tr.append(el("td", { class: "ref", "data-label": "Reference" }, el("span", { class: want != null ? "num" : "word", text: want != null ? fmtNum(want) : "Unavailable" })));
     return tr;
   }
 
@@ -470,8 +475,8 @@
     const refSet = ref ? SUPER.filter((c) => (ref.superclasses || []).includes(c)) : null;
     for (const [m, cls] of [[base, "base"], [ecg, "ecg"]]) {
       const td = el("td", { class: cls, "data-label": MODEL_LABEL[cls] });
-      if (m.abstained) td.append(el("span", { class: "boxed", text: m.boxed == null ? "\u2014" : m.boxed.join(", ") || "empty" }));
-      else if (!m.boxed) td.append(el("span", { class: "muted", text: m.complete ? "\u2014" : "Incomplete answer" }));
+      if (m.abstained) td.append(el("span", { class: "boxed", text: m.boxed == null ? "–" : m.boxed.join(", ") || "empty" }));
+      else if (!m.boxed) td.append(el("span", { class: "muted", text: m.complete ? "–" : "Incomplete answer" }));
       else {
         const same = refSet && m.boxed.join() === refSet.join();
         td.append(el("span", { class: `boxed${refSet && !same ? " miss" : ""}`, text: m.boxed.join(", ") || "none" }));
@@ -496,7 +501,7 @@
     dl.replaceChildren();
     if (!q) return;
     const rows = [
-      ["Models", `${q.base_model} as is and with our LoRA${q.adapter ? ` (${q.adapter})` : ""}`],
+      ["Models", `${q.base_model} as is and with our LoRA${q.adapter ? ` (${q.adapter.replace(/@$/, "")})` : ""}`],
       ["Image", `resized to ${q.image_size.join(" \u00d7 ")} px, the training size. Uploads are turned upright and padded on white to that shape first.`],
       ["Answer format", q.with_measurements
         ? "measurements first (heart rate, P waves, QRS duration, QRS axis), then the nine statements, then the classes"

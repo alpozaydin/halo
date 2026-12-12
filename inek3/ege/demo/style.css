@@ -214,3 +214,29 @@ tr.time th .name { font-size: var(--t-sm); }
   .word { font-size: var(--t-sm); }
   .verdict { padding: 0.45rem 0.6rem; }
 }
+
+/* Keep examples close to the comparison on wide screens. */
+@media (width > 860px) {
+  .example { grid-template-columns: 1fr 4fr; gap: 0.6rem; padding: 0.25rem; }
+  .example img { max-width: 4rem; }
+  .example-title { font-size: var(--t-sm); }
+}
+.key, .probs-src { color: var(--ink-soft); font-size: var(--t-sm); max-width: 46rem; }
+.key { margin: 0.4rem 0 0.8rem; }
+.callout { background: var(--rose-wash); padding: 0.7rem 0.8rem; }
+.tally { font-variant-numeric: tabular-nums; }
+.results { min-width: 0; max-width: 40rem; font-variant-numeric: tabular-nums; }
+.results caption { font-weight: 600; text-align: left; padding-bottom: 0.35rem; }
+.results tbody th { font-weight: 400; }
+.results strong { color: var(--pen); }
+.reading, .how dd, .raw-cols > div { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 560px) {
+  .compare { table-layout: fixed; }
+  .compare .name { display: block; font-size: var(--t-xs); }
+  .compare .q-col { width: 25%; }
+  .compare .m-ref { width: auto; }
+  .compare .ref .word, .compare .ref .num { font-size: var(--t-sm); }
+  .compare .pbar-track { display: none; }
+  .compare .pbar-v { font-size: var(--t-xs); }
+  .compare .pbar { margin-left: 0; }
+}

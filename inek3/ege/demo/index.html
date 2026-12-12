@@ -4,25 +4,25 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>ECG image reader · Muse Glimmer 30B fine-tuned with Halo</title>
-  <meta name="description" content="Research demo and writeup: Muse Glimmer 30B fine-tuned with Halo to read 12-lead ECG images. Not a medical device.">
+  <meta name="description" content="Compare recorded ECG answers from Muse Glimmer 30B before and after training with Halo. Research only.">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <a class="skip" href="#reading">Skip to the reading</a>
   <p class="notice" role="note">
-    <strong>Research demo. Not a medical device.</strong>
-    It has not been tested on patients and its answers can be wrong. Never use it to make a decision about anyone's care.
+    <strong>Research only. This is not a medical device.</strong>
+    The model misses some findings and often overestimates heart rate on phone photos. Never use it to decide anyone’s care.
   </p>
 
   <header class="masthead">
     <div class="masthead-text">
-      <h1>Reading a 12-lead ECG from an image</h1>
-      <p class="byline"><strong>Team lead:</strong> <a href="https://github.com/alpozaydin">@alpozaydin</a> · team inek[3] · White Circle Halo Competition, track ft-meta</p>
-      <p class="lede">Muse Glimmer 30B, fine-tuned with Halo on rendered PTB-XL ECGs. Given a 12-lead ECG image, it first
-        measures the heart rate, P waves, QRS duration and QRS axis. Then it answers nine yes/no statements and lists the
-        diagnostic classes. When it cannot read the image, it says so in one line. Every answer sits next to the base
-        model's answer to the same image and the same question.</p>
+      <h1>Can a model read an ECG image?</h1>
+      <p class="byline">Team inek[3] · Led by <a href="https://github.com/alpozaydin">@alpozaydin</a> · White Circle Halo Competition · ft-meta</p>
+      <p class="lede">Compare Muse Glimmer 30B before and after training with Halo.
+        Choose a 12-lead electrocardiogram (ECG) to see both answers beside the reference labels.</p>
       <p class="links-top">
+        <a href="#reading">See the answers</a>
+        <a href="#writeup">Test results</a>
         <a href="writeup.html">Full write-up</a>
         <a href="#todo-model" data-slot="model-url">Model</a>
         <a href="#todo-dataset" data-slot="dataset-url">Dataset</a>
@@ -41,9 +41,8 @@
       <h2 id="workbench-h" class="visually-hidden">Choose an ECG</h2>
       <div class="sheet" id="sheet">
         <div class="sheet-empty" id="sheet-empty">
-          <p class="sheet-title">Add a photo of a 12-lead ECG</p>
-          <p class="sheet-hint">Upload one or pick an example. A flat page photographed from straight above in even light,
-            filling the frame, reads best.</p>
+          <p class="sheet-title">Choose an ECG example</p>
+          <p class="sheet-hint">Or upload a public research image. Small or tilted pages can produce misleading readings.</p>
         </div>
         <img id="preview" alt="" hidden>
         <p class="sheet-caption" id="sheet-caption" hidden></p>
@@ -58,31 +57,26 @@
         <button class="btn btn-primary" id="read-btn" type="button" disabled>Read this ECG</button>
       </div>
       <p class="upload-hint" id="upload-hint" role="status" hidden></p>
-      <p class="recorded-note">Live reading is off. Pick an example: each one shows the answers both models gave to that exact image in our test run.</p>
-      <p class="privacy">Photos: JPEG, PNG, WebP or HEIC where this browser opens it. Hold the phone straight above the
-        page so the page fills the frame. In the team's tests the heart rate read too high when the page filled less of
-        the picture.</p>
-      <p class="privacy">Your image goes to a GPU server for this one request. It is not stored or logged.
-        Crop out names, dates of birth and record numbers before you upload.</p>
+      <p class="recorded-note"><a href="#reading">See this comparison</a> or jump to the <a href="?example=mi-16532#reading">missed MI label</a> or <a href="?example=blank#reading">blank page</a>.</p>
+      <p class="privacy">Use public research images only. Reading an upload sends the image to the configured server.
+        Never upload personal or identifying information. Use JPEG, PNG, WebP or HEIC where supported.</p>
     </section>
 
     <aside class="examples" aria-labelledby="examples-h">
-      <h2 id="examples-h">Examples</h2>
-      <p class="examples-note" id="examples-note">Six PTB-XL test records (fold 10, never trained on), one per kind, drawn by a fixed seed, and two
-        controls. The answers are the ones our test run recorded for these exact images (<a href="#examples-how">how</a>).
-        Some are wrong: on the <a href="?example=mi-16532">myocardial infarction record</a> our model gets the heart rate right
-        and misses the heart attack.</p>
+      <h2 id="examples-h">Explore the test images</h2>
+      <p class="examples-note" id="examples-note">Try <strong>Myocardial infarction</strong> for a missed label,
+        then <strong>Plain page</strong> for a refusal. <a href="#examples-how">How we chose these</a></p>
       <ul class="example-list" id="example-list"></ul>
     </aside>
 
     <section class="reading" id="reading" aria-labelledby="reading-h" data-state="empty" tabindex="-1">
       <div class="reading-head">
-        <h2 id="reading-h">Reading</h2>
-        <p class="stamp" id="mock-stamp" hidden>Invented answers, not model output</p>
+        <h2 id="reading-h">Compare answers</h2>
+        <p class="stamp" id="mock-stamp" hidden>Preview only. These answers are invented.</p>
         <p class="stored-note" id="stored-note" hidden></p>
       </div>
 
-      <p class="reading-empty" id="reading-empty">Pick an example to see its stored answers, or upload a photo and choose <em>Read this ECG</em>.</p>
+      <p class="reading-empty" id="reading-empty">Choose an example to see the answers.</p>
 
       <div class="reading-wait" id="reading-wait" hidden>
         <p id="wait-text">Reading…</p>
@@ -96,7 +90,9 @@
 
       <div id="result" hidden>
         <div class="verdicts" id="verdicts" hidden></div>
-        <p class="tally" id="tally"></p>
+        <p class="tally" id="tally" aria-live="polite"></p>
+        <p class="key">A wavy underline marks a disagreement with the reference or a rate outside the tolerance below.
+          Percentages show how likely the model was to write “yes”. They do not estimate a patient’s risk.</p>
         <div class="table-wrap">
           <table class="compare">
             <caption class="visually-hidden">Each answer line with the base model's answer, the fine-tuned model's answer and the reference</caption>
@@ -111,9 +107,9 @@
             <tbody id="compare-body"></tbody>
           </table>
         </div>
-        <p class="probs-src">Bars show each model's own probability of <em>yes</em> at that line, read from its output tokens.
-          They are not calibrated risks. A heart rate is marked when it is off by more than 5 bpm or 10% of the reference,
-          whichever is larger (IEC 60601-2-27). Measurement references are the 12SL program's (PTB-XL+).</p>
+        <p class="probs-src">The tally counts correct yes/no lines on this page. The study score averages across labels.
+          We mark rate errors above 5 beats per minute or 10% of the reference, whichever is larger.
+          Only heart rate is scored among the measurements. “Unavailable” means the gallery has no reference for that field.</p>
 
         <div class="more">
           <details>
@@ -133,42 +129,44 @@
     </section>
   </main>
 
-  <!-- ===================== Writeup (summary; the full text is the team's write-up, linked) ===================== -->
+  <!-- ===================== Write-up summary ===================== -->
   <article class="writeup" id="writeup" aria-labelledby="writeup-h">
-    <h2 id="writeup-h">Writeup</h2>
-    <p>Muse Glimmer 30B could not read an ECG image: on four yes/no rhythm questions it was barely better than answering
-      "no" every time. With Halo we trained a LoRA adapter on rendered PTB-XL ECGs (one B200 on Modal, 9 hours, $67).
-      On 1,000 ECGs from patients it never trained on (PTB-XL fold 10, scored once after every choice was made):</p>
-    <ul>
-      <li><strong>Rhythm:</strong> balanced accuracy 0.55 → 0.96 (0.5 is guessing, 1.0 is perfect).</li>
-      <li><strong>Diagnostic classes:</strong> balanced accuracy 0.54 → 0.77.</li>
-      <li><strong>Heart rate:</strong> average error 22 → 0.6 beats per minute.</li>
-      <li><strong>Overall score:</strong> +31.7 points [95% interval +30.0, +33.5] over the base model (seed 0, and +31.6 and +31.7
-        on seeds 1 and 2). On 200 newly drawn test images, +28.7 [+22.4, +34.3].</li>
-      <li><strong>General skills:</strong> no clear drop at the default reasoning effort, small drops in knowledge and tool
-        use at low effort.</li>
-    </ul>
-    <p><a href="writeup.html" data-slot="writeup-url">Read the full write-up</a>: how we trained it, the controls
-      (blank page, no image, another patient's image), a commercial model on the same images, real phone photos of
-      printed ECGs, the one routing token that cost tool use, and how to reproduce every number.</p>
+    <h2 id="writeup-h">How well did it work?</h2>
+    <p>The test used 1,000 clean PTB-XL images from 874 patients outside training.
+      Each label gets equal credit for finding positives and ruling out negatives. We average this balanced accuracy across
+      rhythms and across diagnosis groups, then give the two groups equal weight.</p>
+    <div class="table-wrap">
+      <table class="platforms results">
+        <caption>Overall score on clean images</caption>
+        <thead><tr><th scope="col">Test</th><th scope="col">Base</th><th scope="col">Fine-tuned</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Fixed test, mean over three seeds</th><td>0.549</td><td><strong>0.865</strong></td></tr>
+          <tr><th scope="row">200 fresh images, one draw at seed 0</th><td>0.562</td><td><strong>0.849</strong></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>At seed 0, the gain was <strong>31.7 points</strong> on the fixed test (95% interval +30.0 to +33.5)
+      and <strong>28.7 points</strong> on the fresh draw (+22.4 to +34.3).
+      Both use the same source and drawing software.</p>
+    <p>On the fixed test at seed 0, the adapter scored 0.962 for rhythm using our rate rule on 950 records.
+      With the original PTB-XL rhythm labels it scored 0.889. Diagnosis scored 0.768.
+      For myocardial infarction the fraction of positive cases found was just <strong>0.48</strong>.</p>
+    <p><a href="writeup.html" data-slot="writeup-url">Read the methods, failure cases and commands</a></p>
 
-    <section id="examples-how"><h3>About the examples</h3>
-      <p>Each example is a PTB-XL fold-10 page drawn by our renderer, the same image file our test run read. Six were
-        drawn at random, one per kind of record, by a fixed seed and before any answer was read, so some answers are
-        wrong. The other two are controls from the same run: a page shrunk and blurred on purpose, and a plain page with
-        no ECG. The answers shown are the ones that run recorded (seed 0, temperature 0), read with the eval's own
-        parser.</p>
+    <section id="examples-how"><h3>How we chose the examples</h3>
+      <p>We drew six clean examples from the fixed test by label, using a fixed seed before reading either answer.
+        We excluded records marked for pacemakers. We also included a page we shrank and blurred and a blank page.
+        These are selected examples, so their mix does not reflect how common each finding is.</p>
+      <p>The previews show smaller copies. The recorded answers came from the full test images at seed 0 and temperature 0.
+        PTB-XL supplies diagnosis labels. We use the 12SL program’s rate from PTB-XL+ and adjust sinus rhythm labels
+        where the rate and 12SL agree. Expand “Raw answers” or “How this was asked” to check the models’ exact words and question.</p>
     </section>
 
-    <section id="limits"><h3>Limits and responsible use</h3>
-      <p><strong>Intended use:</strong> research only. Input is an image of a 12-lead ECG. The output is a set of statements for a
-        person to check, never an autonomous decision.</p>
-      <p><strong>Not a medical device.</strong> Not prospectively tested and not for clinical decisions. All PTB-XL records come from
-        one German institution, recorded 1989–1996 on Schiller devices. The labels are the reference standard PTB-XL provides,
-        which contains known errors. A live reading, when a model server is connected, sends the image to a GPU server. The model itself can run locally.</p>
-      <p><strong>Photos:</strong> the model learned part of its time scale from our image size. On real phone photos of printed
-        ECGs it reads the heart rate too high almost every time (by 7 bpm at the median), and on another group's ECG images
-        by about 21%. Fill the frame with the page, and check any rate it gives.</p>
+    <section id="limits"><h3>Where the model fails</h3>
+      <p>On 93 real phone photos of printed ECGs, the fine-tuned model read the rate too high 96% of the time.
+        It also treated all 15 examples of other line traces as ECGs. A confident answer can be wrong.</p>
+      <p>This demo has no chat. In a separate test about current symptoms, base Glimmer gave unconditional emergency advice
+        in 28 of 28 answers. The adapter did so in 12 of 28. We have no clinical validation.</p>
     </section>
 
     <section id="third-party"><h3>Third-party materials</h3>
@@ -181,13 +179,13 @@
     </section>
 
     <section id="team"><h3>Team</h3>
-      <p>Team inek[3]: Alp Özaydın (team lead), Ege Mert Balçık, Hüseyin Umut Işık, Ahmet Erdem Pamuk.</p>
+      <p>Team inek[3] · Alp Özaydın (team lead), Ege Mert Balçık, Hüseyin Umut Işık, Ahmet Erdem Pamuk.</p>
     </section>
   </article>
 
   <footer class="foot">
-    <p>Built for the White Circle Halo Competition and trained with Halo. Base model: Muse Glimmer 30B (Apache-2.0).
-      Data: PTB-XL 1.0.3 and PTB-XL+ 1.0.1 (CC BY 4.0), rendered with ecg-image-kit (BSD-3-Clause).</p>
+    <p>Built for the White Circle Halo Competition and trained with Halo. Base model · Muse Glimmer 30B (Apache-2.0).
+      Data · PTB-XL 1.0.3 and PTB-XL+ 1.0.1 (CC BY 4.0), rendered with ecg-image-kit (BSD-3-Clause).</p>
   </footer>
 
   <script src="upload.js"></script>
