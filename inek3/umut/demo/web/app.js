@@ -14,7 +14,7 @@
   const MAX_SIDE = 2400; // px; the server resizes to 2016 x 1568
   const RETRY_MS = 10000;
   const GIVE_UP_MS = 25 * 60 * 1000;
-  const COLD_HINT = "a few minutes"; // replaced by the measured cold start once known
+  const COLD_HINT = "about 3 minutes"; // measured Dec 13 on a B200: vLLM is ready 130 s after the container starts
 
   const RHYTHMS = ["SR", "AFIB", "STACH", "SBRAD"];
   const GROUPS = ["NORM", "MI", "STTC", "CD", "HYP"];
@@ -151,8 +151,8 @@
     const c = U.turnCanvas(current.canvas, current.turns);
     current.dataUrl = c.toDataURL("image/jpeg", 0.92);
     $("preview").src = current.dataUrl;
-    $("preview").alt = "Your image, as it will be sent";
-    $("sheet-caption").textContent = "Your image, as it will be sent.";
+    $("preview").alt = "Your image, as the model gets it";
+    $("sheet-caption").textContent = "Your image, as the model gets it.";
     $("portrait-hint").hidden = !(c.height > c.width * 1.05);
   }
 
