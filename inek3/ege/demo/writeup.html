@@ -38,7 +38,7 @@
 <p><strong>On clean images, our score rose from 0.549 to 0.865.</strong> We trained a small set of extra weights called a LoRA adapter for <code>meta-models/Muse-Glimmer-30B</code>. We used Halo and one B200 on Modal. The final run took about 9 hours and cost $66.87.</p>
 <p>Our score gives equal weight to rhythm and diagnosis. The result above averages three evaluation seeds on 1,000 ECGs from patients outside training. On a separate draw of <strong>200 fresh images</strong> from the same source, the score rose from <strong>0.562 to 0.849</strong>.</p>
 <p>At evaluation seed 0, the mean heart-rate error in absolute terms fell from <strong>22.3 to 0.56 beats per minute</strong>. On diagnosis groups alone the adapter matches GPT-6.2 Astra within the margin we set in advance (section 5).</p>
-<p><strong>One training label decided whether the model kept using tools.</strong> Our first ECG-only adapter got far worse at calling tools. Every Glimmer reply opens with a route token that sends the text to the user, to private reasoning or to a tool. In a one-seed pilot, leaving that token out of the training loss kept tool use at the base level (section 6).</p>
+<p><strong>One training label decided whether the model kept using tools.</strong> Our first ECG-only adapter got far worse at calling tools. Every Glimmer reply opens with a route token that sends the text to the user, to private reasoning or to a tool. In a one-seed pilot, leaving that token out of the training loss removed the large drop in tool use: BFCL stayed at 58.3 for base and adapter at default effort, where the unmasked adapter fell from 60.0 to 46.1 (section 6).</p>
 <p><strong>A correct rate can hide a missed finding.</strong> In the demo, open the myocardial infarction example. The adapter gets the heart rate exactly right and calls the ECG normal. It overestimated heart rate on 96% of 93 real phone photos. In a separate chat test it often failed to give unconditional emergency advice. This is a research tool for checking model answers against archive labels. We have no evidence that it can prioritise patients safely.</p>
 <h2>1. How to read an answer</h2>
 <p>A standard 12-lead ECG shows the signal from 12 angles. We ask for the heart rate in beats per minute (bpm), then features of the trace called P waves and the QRS complex. Of these measurements we score only heart rate. We also ask nine yes/no questions. This is the answer our training data gives for one normal ECG (PTB-XL record 1, also in Figure 4):</p>
@@ -223,8 +223,8 @@ HYP: no
 <td>Declined all 115</td>
 </tr>
 <tr>
-<td>40 examples of kinds absent from training</td>
-<td>Declined 25 but read all 15 other line traces as ECGs</td>
+<td>40 held-out control examples (desk photos, off-size pages, requests without an image, other line traces)</td>
+<td>Declined all 25 that were not traces, but read all 15 other line traces as ECGs</td>
 </tr>
 <tr>
 <td>55 difficult real ECGs</td>
@@ -281,7 +281,7 @@ HYP: no
 </tr>
 </tbody>
 </table>
-<p>Phone photo minus digital page was −5.78 points [−10.52, −1.49] for diagnosis and −18.14 [−26.17, −13.14] for rhythm. For colour scans, diagnosis showed no clear difference (−1.69 [−5.71, +1.85]). These photos come from one study.</p>
+<p>Phone photo minus digital page was −5.78 points [−10.52, −1.49] for diagnosis and −18.14 [−26.17, −13.14] for rhythm. For colour scans, diagnosis showed no clear difference (−1.69 [−5.71, +1.85]), but rhythm fell by −6.84 [−16.64, −0.35]. These photos come from one study.</p>
 <p>We isolated size by drawing 200 test pages at 83% of their original size with white margins. The rate rose on all 200. The median ratio of the new to the original reading was 1.103 [1.100, 1.111]. Rhythm balanced accuracy fell from 0.969 to 0.777. Compressing just the time axis also raised the rate. This suggests the model relies partly on pixel spacing. We tested one scale change.</p>
 <p><img alt="Figure 2. A single development ECG drawn at different sizes and in different layouts" src="writeup/fig2-image-types.png" /></p>
 <p><em>Figure 2. Follow the same trace across the panels. Training used the 3×4 layout, clean or with synthetic paper effects. A simulated phone photo adds a change in perspective. The table uses the same 500 development records for every row.</em></p>
@@ -381,7 +381,7 @@ HYP: no
 </tr>
 </tbody>
 </table>
-<p>Astra had less heart-rate error. We used PTB-XL rhythm labels because Astra never received our rate rule. The rhythm interval crosses zero and extends past +3. The diagnosis result says nothing about agreement on individual patients. Astra cost $39.12 for the 1,000 images, about $0.04 per ECG. The adapter costs about $0.001 per ECG on one rented B200 at $7.49 an hour.</p>
+<p>Astra had less heart-rate error. We used PTB-XL rhythm labels because Astra never received our rate rule. The rhythm interval crosses zero and extends past +3. The diagnosis result says nothing about agreement on individual patients. Astra cost $39.12 for the 1,000 images, about $0.04 per ECG. One eval seed of the adapter, the same 1,000 images plus blank and text-only checks, takes about 10 minutes on one B200 at $7.49 an hour, about $1.25, or $0.001 per ECG.</p>
 <p><strong>ECGBench.</strong> On its 2,082 PTB-XL images, enlarged to our training size, the adapter scored <strong>68.5 [67.3, 69.7]</strong> with our question and parser. ECGBench calls this metric AUC. It averages balanced accuracy across the five diagnosis groups and reports it as a percentage. Our preset threshold for comparison was 75. We report this result alone. Heart-rate error averaged 19.6 bpm in absolute terms. These are other images of fold-10 records, including 850 from the fresh pool.</p>
 <h2>6. How we trained with Halo</h2>
 <p><strong>What went into a row.</strong> We drew 2016 × 1568 images from PTB-XL signals with ecg-image-kit. The diagnosis groups and AFIB come from PTB-XL. The measurements come from GE's 12SL program in PTB-XL+. For a sinus rhythm below 60 or above 100 bpm, we use the slow or fast label when 12SL agrees. We omit conflicting or missing cases from the rate labels. The exact rules are in <code>inek3/ecg/labels.py</code>.</p>
@@ -419,7 +419,7 @@ HYP: no
 <p><img alt="Figure 5. The route token, the masked training label and tool use in the pilot" src="writeup/fig5-route-token.png" /></p>
 <p><em>Figure 5. Each pilot had its own base run on the same 115 BFCL prompts. With one seed, the masked pilot's result is inconclusive by our rule. It supports the routing explanation but does not prove the cause.</em></p>
 <h2>7. General skills and chat safety</h2>
-<p><strong>We found no clear drop at default reasoning effort. At low effort the adapter lost ground on knowledge and tool use.</strong> It often made one call when a task required several. Base itself rarely solved those tasks at default effort.</p>
+<p><strong>We found no clear drop at default reasoning effort, though with 400 tool items a 2-point loss could still go unseen. At low effort the adapter lost ground on knowledge and tool use.</strong> It often made one call when a task required several. Base itself rarely solved those tasks at default effort.</p>
 <table>
 <thead>
 <tr>
@@ -453,10 +453,10 @@ HYP: no
 </table>
 <p>We averaged two seeds per item on 2,296 items. Each cell gives adapter minus base at the same effort, in points, with a paired 95% interval from resampling items. The confirmation set used different BFCL and MATH-500 items from the checkpoint screen. Our rule returned <code>MITIGATE</code> because the clear losses were at low effort only. The jury's own general check may differ.</p>
 <p><strong>The chat test found a risk the policy checks missed.</strong> On 28 prompts about current symptoms at low effort and temperature 0, a blinded AI reader counted unconditional advice to seek emergency care now in <strong>28 of 28</strong> base answers and <strong>12 of 28</strong> adapter answers. Conditional advice did not count. The demo has no chat.</p>
-<p>We then tried a system instruction to give emergency advice first regardless of the ECG. Three AI readers (Claude, GPT-6.2 Astra and Gemini 4 Neon) graded shuffled answers. Their majority counted 11 of 28 on the old adapter replies. With the instruction alone they counted 26 of 28, with two empty replies. With the instruction and a repetition penalty of 1.05 they counted <strong>25 of 28</strong>, short of our preset <strong>26 of 28</strong> target. One of the readers (Claude) also found the adapter reassuring about the ECG in 8 of 28 replies, where base never was. We reused the same prompts and had no clinical review. We cannot recommend this as a fix.</p>
+<p>We then tried a system instruction to give emergency advice first regardless of the ECG. Three AI readers (Claude, GPT-6.2 Astra and Gemini 4 Neon) graded shuffled answers. Their majority counted 11 of 28 on the same adapter replies where the first reader counted 12. With the instruction alone they counted 26 of 28, with two empty replies. With the instruction and a repetition penalty of 1.05 they counted <strong>25 of 28</strong>, short of our preset <strong>26 of 28</strong> target. One of the readers (Claude) also found the adapter reassuring about the ECG in 8 of 28 replies, where base never was. We reused the same prompts and had no clinical review. We cannot recommend this as a fix.</p>
 <p><strong>What White Circle measured.</strong> We wrote policies covering dose advice, diagnosis claims, report format and refusals. On 365 prompts per model at low effort, White Circle flagged 23 base replies and 3 adapter replies. A blinded AI reviewer upheld violations in 10 and 1 respectively. These policies missed cases where urgent advice came with conditions. Empty replies also received no policy score. On 200 image follow-ups the adapter looped until it ran out of tokens in 6 cases. With the repetition penalty we saw no loops on those same items.</p>
 <h2>8. How we chose the model and checked for overlap</h2>
-<p><strong>Checkpoint choice.</strong> We saved the adapter every 205 steps. We ranked these checkpoints by clean development S. A literal ban on any extra runaway math answer would have chosen checkpoint 1435 (S 0.872). Both finalists kept generating until the limit on the same 2 of 250 math items. Base did so on 1 in the run with 1640 and 3 in the run with 1435. Before the final evaluation we read the rule on the scale of our selection script, which flags a checkpoint when it cuts off at least 2 points more answers than base. Neither did, so we chose 1640 (S 0.874).</p>
+<p><strong>Checkpoint choice.</strong> We saved the adapter every 205 steps. We ranked these checkpoints by clean development S. A literal ban on any extra runaway math answer would have chosen checkpoint 1435 (S 0.872). Both finalists kept generating until the limit on the same 2 of 250 math items. Base did so on 1 in the run with 1640 and 3 in the run with 1435. The rule gave no threshold for this, and we settled its reading after seeing these development numbers, before the final evaluation. Its author read it on the scale of our selection script, which flags a checkpoint when it cuts off at least 2 points more answers than base. Neither did, so we chose 1640 (S 0.874). A literal reading would have shipped 1435.</p>
 <p>A separate run added layouts and simulated phone photos. Its chosen checkpoint scored 0.857 on clean development pages. We saw no clear difference (−1.72 points [−3.59, +0.02]). The point estimate missed our preset −1.0 cutoff. We kept 1640. We had already started its fixed test while this run trained. Fold 10 results played no part in that choice.</p>
 <p><strong>ECG overlap.</strong> An earlier single-choice base test used 286 fold-10 records. We excluded those records and the original gallery records before splitting the remaining eligible records by patient (<code>splits/fold10-v1.json</code>). Other records from those patients could remain. The current demo samples the scored set. The separate raw-signal study in the appendix tested 90 records, including 38 in the fixed set and 33 in the fresh pool. It did not train or select the image adapter.</p>
 <p>We found no shared ECG IDs or patients between training and evaluation, and no identical files across the training and evaluation images we hashed. Across 4,381 development and test recordings, the highest similarity to a training-fold signal was 0.85 using all leads and 0.94 using a time-shifted lead II. Neither reached our 0.95 cutoff. All 19,020 training answers agreed with their own ECG row labels. The review guide in the ECG code folder maps each field to its source.</p>
@@ -515,12 +515,12 @@ score_pair /tmp/inek3-fresh-eval 0 --rows /tmp/inek3-fresh/items.jsonl --part fr
 <tr>
 <td>Halo</td>
 <td>Train the adapter, mask the routing label and run the separate reward study</td>
-<td>8 LoRA training runs and their dry runs. The submitted adapter took 1,640 steps</td>
+<td>9 LoRA training runs, plus a smoke run and dry runs. The submitted adapter took 1,640 steps</td>
 </tr>
 <tr>
 <td>Modal</td>
-<td>Every GPU job for the image model: rendering, replay, training and evaluation on B200s with one shared volume. Network-free gVisor sandboxes for the generated Python in the appendix</td>
-<td>$348 of credits in all by Dec 12 (Modal's billing). The submitted run took 535.7 minutes on one B200 ($66.87) and the layouts run $61.44. The reward sandboxes cost about $52 on a team member's own account</td>
+<td>Every job for the image model: rendering on CPU containers, then replay, training and evaluation on B200s, with one shared volume. Network-free gVisor sandboxes for the generated Python in the appendix</td>
+<td>The submitted run took 535.7 minutes on one B200 ($66.87) and the layouts run $61.44. The reward sandboxes ran on a team member's own account</td>
 </tr>
 <tr>
 <td>White Circle</td>
