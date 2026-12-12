@@ -191,7 +191,7 @@
 <h2 id="conclusions-and-next-steps">Conclusions and next steps</h2>
 <p>One LoRA run matched GPT-6.2 Astra on diagnosis groups for clean images from this archive. Even a change as simple as shrinking the page raised the heart-rate reading on every ECG we tried.</p>
 <p>We've released the <a href="https://huggingface.co/inek3/inek3-ecg-glimmer-lora">adapter</a>, <a href="https://huggingface.co/datasets/inek3/inek3-ecg-sft-v2">training data</a>, <a href="https://huggingface.co/datasets/inek3/inek3-ecg-eval">evaluation data</a>, <a href="https://github.com/alpozaydin/halo/tree/work">code</a> and <a href="index.html">recorded examples</a>.</p>
-<p>In the <a href="https://alpozaydin--ecg-reader.us-east.modal.run">live demo</a>, you can upload an ECG image or take a photo and see how both models answer the same request we used in our evaluation. The GPU sleeps when idle, so the first read can take about 2.5 minutes.</p>
+<p>In the <a href="https://alpozaydin--ecg-reader.us-east.modal.run">live demo</a>, you can upload an ECG image or take a photo and see how both models answer the same request we used in our evaluation. The GPU sleeps when idle, so the first read can take about 3.5 minutes.</p>
 <p>We'd like to try four things next.</p>
 <ol>
 <li>Vary page size during training and repeat the test on real phone photos.</li>
@@ -226,7 +226,7 @@ whitehalo launch sft inek3/ecg/configs/full-la-meas-hub-lora.yaml -n 1 --env HAL
 </tr>
 <tr>
 <td>Modal</td>
-<td>Rendering on CPU containers, then replay, training and evaluation on B200s, with one shared volume. Sandboxes for the side study's Python. Live demo on one B200</td>
+<td>Rendering on CPU containers, then replay, training and evaluation on B200s, with one shared volume. Sandboxes for the side study's Python. Live demo on one A100-80GB</td>
 <td>The submitted run took 535.7 minutes on one B200 ($66.87)</td>
 </tr>
 <tr>
