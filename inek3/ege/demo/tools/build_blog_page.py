@@ -24,7 +24,7 @@ tbd = re.findall(r"\[\[TBD[^\]]*\]\]", text)
 if tbd:
     raise SystemExit(f"{len(tbd)} placeholders left, for example {tbd[0]}.")
 
-figs = sorted(set(re.findall(r"writeup/(fig\d-[a-z0-9-]+\.png)", text)))
+figs = sorted(set(re.findall(r"writeup/(fig\d-[a-z0-9-]+\.(?:png|jpg))", text)))
 out_dir = here / "writeup"
 out_dir.mkdir(exist_ok=True)
 for f in figs:
@@ -84,13 +84,38 @@ RULES = [
     ("figcaption", ["font-size: 14.5px", f"color: {MUTED}", "line-height: 1.45", "margin-top: 0.5rem"]),
     ("figcaption b", [f"color: {INK}"]),
     ("table", ["border-collapse: collapse", "width: 100%", "font-size: 15px", "margin: 1rem 0", "display: block",
-               "overflow-x: auto"]),
+               "overflow-x: auto", "font-variant-numeric: tabular-nums"]),
+    # Figure 1: the ECG and its answer table side by side, the table in page text so it stays readable.
+    (".fig-side", ["display: grid", "grid-template-columns: minmax(0, 1fr) max-content", "gap: 1rem",
+                   "align-items: center"]),
+    (".fig-side table", ["display: table", "width: auto", "margin: 0", "font-size: 14.5px"]),
+    (".fig-side td, .fig-side th", ["padding: 0.26rem 0.4rem", "white-space: nowrap"]),
+    ("td.ok", ["color: #1e7a45"]),
+    ("td.bad", ["color: #b3261e", "font-weight: 600"]),
+    ("tr.group td", [f"border-top: 2px solid {LINE}"]),
+    ("tr.total td", ["font-weight: 700", f"border-top: 2px solid {INK}"]),
+    (".refs", ["font-size: 15px", "line-height: 1.5", "overflow-wrap: anywhere"]),
+    (".refs li", ["margin: 0.25rem 0"]),
     ("th, td", [f"border-bottom: 1px solid {LINE}", "padding: 0.4rem 0.5rem", "text-align: left", "vertical-align: top"]),
     ("th", ["background: #f3f4f7"]),
     ("code", ["font-size: 0.85em", "background: #f1f2f5", "padding: 0.05rem 0.25rem", "border-radius: 3px"]),
     ("pre", ["background: #f1f2f5", "padding: 0.8rem 1rem", "overflow-x: auto", "border-radius: 4px",
              "font-size: 13px", "line-height: 1.45"]),
     ("pre code", ["background: none", "padding: 0"]),
+    # Benchmark tables: models as rows, booktabs rules, our row tinted, the best value in each column bold.
+    ("figure.bench", ["overflow-x: auto"]),
+    ("table.bench", ["display: table", "width: 100%", "margin: 0", "font-size: 16px", f"border-top: 2px solid {INK}",
+                     f"border-bottom: 2px solid {INK}"]),
+    ("table.bench th, table.bench td", ["background: none", "padding: 0.5rem 0.55rem", "text-align: right",
+                                        "white-space: nowrap", "vertical-align: top"]),
+    ("table.bench thead th", ["font-weight: 600", f"border-bottom: 1px solid {INK}", "vertical-align: bottom",
+                               "white-space: normal"]),
+    ("table.bench .model", ["text-align: left", "font-weight: 500"]),
+    ("table.bench .sub", ["display: block", "font-weight: 400", "font-size: 13px", f"color: {MUTED}"]),
+    ("table.bench td.best", ["font-weight: 700"]),
+    ("table.bench tr.ours th, table.bench tr.ours td", ["background: #edf3fc"]),
+    ("table.bench tr.ours .model", ["font-weight: 700"]),
+    ("table.bench .gap", ["text-align: left", "white-space: normal", "font-size: 15px", "min-width: 9.5rem"]),
     ("footer", ["margin-top: 3rem", "font-size: 14px", f"color: {MUTED}"]),
 ]
 # From 961px to 1231px there is no room for a centred column beside the list, so list and text sit side by side.
@@ -106,6 +131,7 @@ NARROW = [
     ("nav.toc", ["position: static", "max-height: none", "margin: 0 0 1.5rem", f"border: 1px solid {LINE}",
                  "border-radius: 8px", "padding: 0.8rem 1rem", "background: #fff"]),
     ("figure", ["width: 100%"]),
+    (".fig-side", ["grid-template-columns: minmax(0, 1fr)"]),
 ]
 SEP = chr(59) + " "
 css = "\n".join(f"    {sel} {{ {SEP.join(decls)} }}" for sel, decls in RULES)

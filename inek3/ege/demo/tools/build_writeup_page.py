@@ -29,7 +29,7 @@ if tbd and not args.allow_tbd:
     raise SystemExit(f"{len(tbd)} placeholders left, for example {tbd[0]}. Fill them or pass --allow-tbd.")
 text = re.sub(r"\[\[(TBD[^\]]*)\]\]", lambda m: f'<mark class="tbd">{html.escape(m.group(1))}</mark>', text)
 
-figs = sorted(set(re.findall(r"\]\((fig\d-[a-z0-9-]+\.png)\)", text)))
+figs = sorted(set(re.findall(r"\]\((fig\d-[a-z0-9-]+\.(?:png|jpg))\)", text)))
 out_dir = here / "writeup"
 out_dir.mkdir(exist_ok=True)
 for f in figs:
