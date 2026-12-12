@@ -35,8 +35,10 @@ from pathlib import Path
 import modal
 
 APP_NAME = "ecg-reader"
-GPU = os.environ.get("ECG_DEMO_GPU") or "H200"  # 141 GB; the evals ran on B200 (ECG_DEMO_GPU=B200 is the proven choice)
-SCALEDOWN_S = 8 * 60
+# The GPU type of the fold-10 test run. Measured with ``check`` on Dec 13: on a B200 14 of the 16 stored answers come
+# back letter for letter (the test run's own seeds agree on about 87%), on an H200 only 9 of 16.
+GPU = os.environ.get("ECG_DEMO_GPU") or "B200"
+SCALEDOWN_S = 6 * 60
 STARTUP_TIMEOUT_S = 20 * 60
 
 # inek3/modal/ecg_pipeline.py and inek3/ecg/serve.sh: the image and the weights the fold-10 test used.
@@ -57,7 +59,8 @@ DEMO_ENV = {
     "ECG_UPLOAD_FIT": "pad",
     "ECG_ADAPTER_ID": "inek3/inek3-ecg-glimmer-lora",
     "ECG_ADAPTER_REVISION": "e5860d2c32fda767572d2746a0c390ab9d49109b",
-    "ECG_GPU_HOURS_PER_DAY": os.environ.get("ECG_GPU_HOURS_PER_DAY") or "3",
+    "ECG_GPU_HOURS_PER_DAY": os.environ.get("ECG_GPU_HOURS_PER_DAY") or "2",  # about $15 a day at most on a B200
+    "ECG_DEMO_GPU": GPU,  # so the container's log line names the GPU it runs on
 }
 
 # Files of the repo that both containers need under /root: the destination, then where it lives in the repo.
