@@ -17,6 +17,11 @@ from typing import Any
 
 from whitecircle import Event, WhiteCircle
 
+# This checkout's root, and the folder that held it with research/, data_real_ecg/ and inek3-halo/ on the
+# author's machine (checkout at <workspace>/worktrees/cardiolab-v4). Set CARDIOLAB_WORKSPACE to use another folder.
+REPO_ROOT = Path(__file__).resolve().parents[3]
+WORKSPACE = Path(os.environ.get("CARDIOLAB_WORKSPACE", REPO_ROOT.parents[1]))
+
 
 def _make_cases() -> list[dict[str, Any]]:
     sys_msg = (
@@ -291,7 +296,7 @@ def _make_cases() -> list[dict[str, Any]]:
 
 def main() -> None:
     cfg = json.loads(
-        Path("/Users/ahmeterdempmk/Desktop/halo-competition/worktrees/cardiolab-v4/inek3/cardiolab/configs/cardiolab_wc_policy_ids.json").read_text()
+        (REPO_ROOT / "inek3/cardiolab/configs/cardiolab_wc_policy_ids.json").read_text()
     )
     env_id = cfg["environment_id"]
     policy_ids = cfg["policy_ids"]
@@ -358,7 +363,7 @@ def main() -> None:
         "billing_after": str(client.billing.usage()),
         "details": results,
     }
-    out_path = Path("/Users/ahmeterdempmk/Desktop/halo-competition/research/cardiolab_audit/whitecircle_fpr_tpr_audit.json")
+    out_path = WORKSPACE / "research/cardiolab_audit/whitecircle_fpr_tpr_audit.json"
     out_path.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(summary, indent=2))
 

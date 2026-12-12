@@ -97,6 +97,6 @@
       "unseen_corruption_mean_objective": 0.0
     }
   },
-  "eval_file": "/Users/ahmeterdempmk/Desktop/halo-competition/worktrees/cardiolab-v4/inek3/cardiolab/data/pilot1_v1/eval_frozen.jsonl",
+  "eval_file": "inek3/cardiolab/data/pilot1_v1/eval_frozen.jsonl",
   "n_episodes": 108
 }

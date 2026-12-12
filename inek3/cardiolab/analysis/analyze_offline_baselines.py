@@ -13,6 +13,7 @@ from __future__ import annotations
 import gzip
 import json
 import math
+import os
 import re
 import subprocess
 import sys
@@ -38,7 +39,9 @@ from cardiolab_audit.code.reward_v4_revised import (
     v4_strictly_proper_brier,
 )
 
-INEK3_REPO = "/Users/ahmeterdempmk/Desktop/halo-competition/inek3-halo"
+REPO_ROOT = Path(__file__).resolve().parents[3]
+# The team repo checkout. Default: inek3-halo/ next to worktrees/ on the author's machine.
+INEK3_REPO = os.environ.get("INEK3_REPO", str(Path(os.environ.get("CARDIOLAB_WORKSPACE", REPO_ROOT.parents[1])) / "inek3-halo"))
 ANALYSIS_DIR = ROOT / "analysis"
 
 

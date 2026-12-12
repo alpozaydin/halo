@@ -12,11 +12,17 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Any
 
 import numpy as np
+
+# This checkout's root, and the folder that held it with research/, data_real_ecg/ and inek3-halo/ on the
+# author's machine (checkout at <workspace>/worktrees/cardiolab-v4). Set CARDIOLAB_WORKSPACE to use another folder.
+REPO_ROOT = Path(__file__).resolve().parents[3]
+WORKSPACE = Path(os.environ.get("CARDIOLAB_WORKSPACE", REPO_ROOT.parents[1]))
 
 
 def _load_jsonl(path: Path) -> list[dict[str, Any]]:
@@ -262,7 +268,7 @@ def _find_before_after_examples(
 
 def main() -> None:
     p = argparse.ArgumentParser()
-    p.add_argument("--evals-root", type=Path, default=Path("/Users/ahmeterdempmk/Desktop/halo-competition/research/cardiolab_audit/evals"))
+    p.add_argument("--evals-root", type=Path, default=WORKSPACE / "research/cardiolab_audit/evals")
     p.add_argument("--out-json", type=Path, required=True)
     args = p.parse_args()
 

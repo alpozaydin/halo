@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 
 import numpy as np
@@ -16,7 +17,9 @@ from inek3.cardiolab.real_ecg_ingest import (
 from inek3.cardiolab.reward_v4 import frechet_mutex_violation
 from inek3.cardiolab.wfdb_io import extract_ludb_expert_measurements, read_wfdb_12lead
 
-REAL_DATA_ROOT = Path("/Users/ahmeterdempmk/Desktop/halo-competition/data_real_ecg")
+# Local PTB-XL and LUDB copies. Default: data_real_ecg/ next to worktrees/ on the author's machine.
+REAL_DATA_ROOT = Path(os.environ.get("INEK3_REAL_ECG_DIR",
+                                     Path(os.environ.get("CARDIOLAB_WORKSPACE", Path(__file__).resolve().parents[5])) / "data_real_ecg"))
 
 
 def test_credentialed_mimic_dataset_is_explicitly_rejected() -> None:

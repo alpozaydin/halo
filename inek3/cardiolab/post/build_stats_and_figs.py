@@ -21,9 +21,13 @@ from typing import Any
 
 os.environ.setdefault("MPLCONFIGDIR", "/tmp/mpl_cache_research_post")
 
-POST_DIR = Path("/Users/ahmeterdempmk/Desktop/halo-competition/research/cardiolab_post")
-AUDIT_DIR = Path("/Users/ahmeterdempmk/Desktop/halo-competition/research/cardiolab_audit")
-DATA_DIR = Path("/Users/ahmeterdempmk/Desktop/halo-competition/data_real_ecg/real_ecg_v2")
+# This checkout's root, and the folder that held it with research/, data_real_ecg/ and inek3-halo/ on the
+# author's machine (checkout at <workspace>/worktrees/cardiolab-v4). Set CARDIOLAB_WORKSPACE to use another folder.
+REPO_ROOT = Path(__file__).resolve().parents[3]
+WORKSPACE = Path(os.environ.get("CARDIOLAB_WORKSPACE", REPO_ROOT.parents[1]))
+POST_DIR = WORKSPACE / "research/cardiolab_post"
+AUDIT_DIR = WORKSPACE / "research/cardiolab_audit"
+DATA_DIR = WORKSPACE / "data_real_ecg/real_ecg_v2"
 FIG_DIR = POST_DIR / "figs"
 PREVIEW_DIR = Path("/tmp/cardiolab_post_previews")
 FIG_DIR.mkdir(parents=True, exist_ok=True)

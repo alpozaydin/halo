@@ -1,5 +1,5 @@
 {
-  "adapter_dir": "/Users/ahmeterdempmk/Desktop/halo-competition/research/cardiolab_audit/checkpoints/det_opt_ckpt15",
+  "adapter_dir": "research/cardiolab_audit/checkpoints/det_opt_ckpt15",
   "r": 32,
   "lora_alpha": 64,
   "base_model_name_or_path": "meta-models/Muse-Glimmer-30B",

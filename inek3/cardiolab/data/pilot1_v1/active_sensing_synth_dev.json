@@ -1,5 +1,5 @@
 {
-  "dataset": "/Users/ahmeterdempmk/Desktop/halo-competition/worktrees/cardiolab-v4/inek3/cardiolab/data/pilot1_v1/dev.jsonl",
+  "dataset": "inek3/cardiolab/data/pilot1_v1/dev.jsonl",
   "measurement_provenance": [
     "synthetic_physio_v1"
   ],

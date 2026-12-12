@@ -1,7 +1,7 @@
 {
   "runs": {
     "cardiolab_v4_det_real_v3": {
-      "log_path": "/Users/ahmeterdempmk/Desktop/halo-competition/research/cardiolab_audit/runs/cardiolab_v4_det_real_v3.log",
+      "log_path": "research/cardiolab_audit/runs/cardiolab_v4_det_real_v3.log",
       "n_steps": 10,
       "wandb_urls": [
         "https://forge.coreweave.com/wandb/ahmeterdempmkk-high-school/environmental-grpo",
@@ -1470,7 +1470,7 @@
       ]
     },
     "cardiolab_v4_det_opt": {
-      "log_path": "/Users/ahmeterdempmk/Desktop/halo-competition/research/cardiolab_audit/runs/cardiolab_v4_det_opt.log",
+      "log_path": "research/cardiolab_audit/runs/cardiolab_v4_det_opt.log",
       "n_steps": 19,
       "wandb_urls": [
         "https://forge.coreweave.com/wandb/ahmeterdempmkk-high-school/environmental-grpo",
@@ -4300,7 +4300,7 @@
       ]
     },
     "cardiolab_v4_wc_opt": {
-      "log_path": "/Users/ahmeterdempmk/Desktop/halo-competition/research/cardiolab_audit/runs/cardiolab_v4_wc_opt.log",
+      "log_path": "research/cardiolab_audit/runs/cardiolab_v4_wc_opt.log",
       "n_steps": 19,
       "wandb_urls": [
         "https://forge.coreweave.com/wandb/ahmeterdempmkk-high-school/environmental-grpo",

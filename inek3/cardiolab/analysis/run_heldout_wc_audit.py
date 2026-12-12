@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import Any
 
 # Ensure worktree Halo/CardioLab modules are importable
-WORKTREE = Path("/Users/ahmeterdempmk/Desktop/halo-competition/worktrees/cardiolab-v4")
+WORKTREE = Path(__file__).resolve().parents[3]  # this checkout's root
 if str(WORKTREE) not in sys.path:
     sys.path.insert(0, str(WORKTREE))
 

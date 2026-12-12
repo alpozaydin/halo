@@ -23,7 +23,7 @@
     },
     "n_episodes": 108,
     "n_unique_patients": 108,
-    "path": "/Users/ahmeterdempmk/Desktop/halo-competition/worktrees/cardiolab-v4/inek3/cardiolab/data/pilot1_v1/eval_frozen.jsonl",
+    "path": "inek3/cardiolab/data/pilot1_v1/eval_frozen.jsonl",
     "sha256": "48c0334d3b020b3b84b78b99e6bf5ac0dec4f3b1dd9750e7316002d2e33f9b12",
     "unseen_corruption_episodes": 12
   },
