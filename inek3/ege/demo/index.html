@@ -67,8 +67,8 @@
 
     <aside class="examples" aria-labelledby="examples-h">
       <h2 id="examples-h">Examples</h2>
-      <p class="examples-note" id="examples-note">PTB-XL test records (fold 10, never trained on), rendered with ecg-image-kit.
-        One per category, picked by a seeded draw. Their answers were stored once, so they show at once.</p>
+      <p class="examples-note" id="examples-note">Six PTB-XL test records (fold 10, never trained on), one per kind, drawn by a fixed seed, and two
+        controls. The answers are the ones our test run recorded for these exact images (<a href="#examples-how">how</a>).</p>
       <ul class="example-list" id="example-list"></ul>
     </aside>
 
@@ -130,41 +130,31 @@
     </section>
   </main>
 
-  <!-- ===================== Writeup (skeleton: headings and slots only; the text is the team's) ===================== -->
+  <!-- ===================== Writeup (summary; the full text is the team's write-up, linked) ===================== -->
   <article class="writeup" id="writeup" aria-labelledby="writeup-h">
     <h2 id="writeup-h">Writeup</h2>
-    <p class="slot">To write: one paragraph. What the model does, the headline before/after number with n and its
-      interval. Then the links above.</p>
+    <p>Muse Glimmer 30B could not read an ECG image: on four yes/no rhythm questions it was barely better than answering
+      "no" every time. With Halo we trained a LoRA adapter on rendered PTB-XL ECGs (one B200 on Modal, 9 hours, $67).
+      On 1,000 ECGs from patients it never trained on (PTB-XL fold 10, scored once after every choice was made):</p>
+    <ul>
+      <li><strong>Rhythm:</strong> balanced accuracy 0.55 → 0.96 (0.5 is guessing, 1.0 is perfect).</li>
+      <li><strong>Diagnostic classes:</strong> balanced accuracy 0.54 → 0.77.</li>
+      <li><strong>Heart rate:</strong> average error 22 → 0.6 beats per minute.</li>
+      <li><strong>Overall score:</strong> +31.7 points [95% interval +30.0, +33.5] over the base model, the same within
+        0.1 point over three seeds. On 200 newly drawn test images, +28.7 [+22.4, +34.3].</li>
+      <li><strong>General skills:</strong> no clear drop at the default reasoning effort, small drops in knowledge and tool
+        use at low effort.</li>
+    </ul>
+    <p><a href="#todo-writeup" data-slot="writeup-url">Read the full write-up</a>: how we trained it, the controls
+      (blank page, no image, another patient's image), a commercial model on the same images, real phone photos of
+      printed ECGs, the one routing token that cost tool use, and how to reproduce every number.</p>
 
-    <section id="why"><h3>Why this task</h3>
-      <p class="slot">To write: paper and phone-photo ECGs in practice; what signal models cannot do; what the base model does today (the measured base table).</p>
-    </section>
-
-    <section id="data"><h3>Data</h3>
-      <p class="slot">To write: PTB-XL 1.0.3 records rendered with ecg-image-kit (clean and photo styles), patient-wise folds 1-8 / 9 / 10,
-        label definition (PTB-XL benchmark superclasses), heart rate from PTB-XL+ 12SL, exclusions with counts. Figure: six renders.</p>
-    </section>
-
-    <section id="method"><h3>Method</h3>
-      <p class="slot">To write: Halo SFT LoRA on Glimmer (rank, alpha, learning rate, rows, steps, seed), reasoning strength low,
-        the answer format (nine lines, heart rate, boxed set), optional offline GRPO and its reward.</p>
-    </section>
-
-    <section id="results"><h3>Results</h3>
-      <p class="slot">To write: before/after on the fold-10 records not probed on Dec 7 (primary endpoints with intervals, 3 seeds),
-        the fresh-item generator's items as a second column, no-image controls (blank, text only, shuffled), clean vs photo,
-        general-ability check base vs ours. Why these benchmarks.</p>
-    </section>
-
-    <section id="real-use"><h3>Real applications we tried</h3>
-      <p class="slot">To write after the session. Skeleton:</p>
-      <ul class="slot-list">
-        <li><strong>Setup:</strong> n fold-10 sheets printed on A4 at 25 mm/s, printer model; phones used; lighting (daylight, desk lamp, dim room); angles; flat or folded sheet.</li>
-        <li><strong>Protocol:</strong> each photo sent once to both models through this page's backend (same request as the eval); photos taken before anyone saw an answer.</li>
-        <li><strong>Table:</strong> per condition, statements correct out of 9 and heart-rate error, base vs fine-tuned, n per cell.</li>
-        <li><strong>Failure examples:</strong> 2–3 photos with both answers, picked by a fixed seed.</li>
-        <li><strong>What it means and what it does not:</strong> these are our own photos of renders, not hospital ECGs.</li>
-      </ul>
+    <section id="examples-how"><h3>About the examples</h3>
+      <p>Each example is a PTB-XL fold-10 page drawn by our renderer, the same image file our test run read. Six were
+        drawn at random, one per kind of record, by a fixed seed and before any answer was read, so some answers are
+        wrong. The other two are controls from the same run: a page shrunk and blurred on purpose, and a plain page with
+        no ECG. The answers shown are the ones that run recorded (seed 0, temperature 0), read with the eval's own
+        parser.</p>
     </section>
 
     <section id="limits"><h3>Limits and responsible use</h3>
@@ -173,39 +163,22 @@
       <p><strong>Not a medical device.</strong> Not prospectively tested and not for clinical decisions. All PTB-XL records come from
         one German institution, recorded 1989–1996 on Schiller devices. The labels are the reference standard PTB-XL provides,
         which contains known errors. Hosted readings send the image to a GPU server. The model itself can run locally.</p>
-      <p class="slot">To write: subgroups, label noise, what a "yes" on a blank page means, model card link.</p>
-    </section>
-
-    <section id="reproduce"><h3>How to reproduce</h3>
-      <p class="slot">To write: the eval command (3 seeds), the training command, the fresh-item generator command, minutes and GPU for each.</p>
+      <p><strong>Photos:</strong> the model learned part of its time scale from our image size. On real phone photos of printed
+        ECGs it reads the heart rate too high almost every time (by 7 bpm at the median), and on another group's ECG images
+        by about 21%. Fill the frame with the page, and check any rate it gives.</p>
     </section>
 
     <section id="third-party"><h3>Third-party materials</h3>
       <ul>
-        <li>Muse Glimmer 30B, revision 1297fd7 (Apache-2.0)</li>
+        <li>Muse Glimmer 30B (Apache-2.0)</li>
         <li>PTB-XL 1.0.3 and PTB-XL+ 1.0.1 (CC BY 4.0)</li>
-        <li>ecg-image-kit, commit <span class="slot-inline">to fill</span> (BSD-3-Clause)</li>
-        <li>Halo, base commit <span class="slot-inline">to fill</span>; vLLM 0.32.0 in <code>halo:vllm-0.32.0-1.3.0</code></li>
-        <li><span class="slot-inline">to fill if used: G12EC (CC BY 4.0), CODE-test (CC BY 4.0), ECG-Image-Database (CC BY-ND 4.0, evaluation only, never republished), PULSE-7B (Apache-2.0), each with version</span></li>
+        <li>ecg-image-kit (BSD-3-Clause)</li>
+        <li>Halo (the competition's training framework) and vLLM 0.32.0 in <code>halo:vllm-0.32.0-1.3.0</code></li>
       </ul>
     </section>
 
-    <section id="platforms"><h3>Platforms used</h3>
-      <div class="table-wrap">
-      <table class="platforms">
-        <thead><tr><th scope="col">Platform</th><th scope="col">What ran there and why</th><th scope="col">How much</th><th scope="col">Code</th></tr></thead>
-        <tbody>
-          <tr><td>Modal</td><td>Rendering, LoRA training on B200, eval runs and this demo's GPU backend (vLLM, scale to zero)</td><td><span class="slot-inline">GPU hours, $</span></td><td><a href="#todo-code" data-slot="modal-code">inek3/modal/, demo backend</a></td></tr>
-          <tr><td>Hugging Face</td><td>Model, dataset and this Space</td><td>—</td><td><a href="#todo-code" data-slot="hf-code">links</a></td></tr>
-          <tr><td>OpenRouter</td><td>Base-model probe before training</td><td><span class="slot-inline">tokens, $</span></td><td><a href="#todo-code" data-slot="or-code">exp/ecg-baseline</a></td></tr>
-          <tr><td><span class="slot-inline">others if used</span></td><td></td><td></td><td></td></tr>
-        </tbody>
-      </table>
-      </div>
-    </section>
-
     <section id="team"><h3>Team</h3>
-      <p class="slot">To write: names and roles.</p>
+      <p>Team inek[3]: Alp Özaydın (team lead), Ege Mert Balcık, Hüseyin Umut Işık, Ahmet Erdem Pamuk.</p>
     </section>
   </article>
 

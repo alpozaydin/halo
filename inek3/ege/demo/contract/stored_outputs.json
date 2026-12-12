@@ -1,0 +1,1496 @@
+{
+ "note": "Real answers. Each one is the answer our fold-10 test run recorded for this exact image (seed 0, the eval's request), read with the demo's parsers. Not picked for being right: see the result card.",
+ "gallery": [
+  {
+   "id": "norm-7793",
+   "title": "Normal ECG, sinus rhythm",
+   "kind": "clean",
+   "ecg_id": "7793",
+   "display": "gallery/display/norm-7793.jpg",
+   "thumb": "gallery/thumb/norm-7793.jpg",
+   "sha256": "e8a63428e08b71838a1d7db20e4a50bca472bc01a43fbd561857478136451718",
+   "response": {
+    "schema": "ecg-read/v1",
+    "mock": false,
+    "stored": {
+     "generated_at": "11 Dec 2026 in our fold-10 test run (seed 0)",
+     "adapter": "checkpoint-1640",
+     "gpu": "one B200",
+     "source": "team repo exp/ecg-final/results/2026-12-11-a31-fold10-c1640.md"
+    },
+    "request": {
+     "reasoning_effort": "low",
+     "answer_route": "user",
+     "temperature": 0,
+     "max_tokens": 1536,
+     "seed": 0,
+     "top_logprobs": 20,
+     "image_size": [
+      2016,
+      1568
+     ],
+     "with_heart_rate": true,
+     "with_measurements": true,
+     "system_message": null,
+     "question": "Read this 12-lead ECG. First give the measurements, one per line: 'Heart rate: <n> bpm', 'P waves: present' or 'P waves: absent', 'QRS duration: <n> ms', 'QRS axis: <n> deg'. Answer each statement below with yes or no, one per line as '<NAME>: yes' or '<NAME>: no', in this order. Then give the diagnostic superclasses present, in the order listed, as \\boxed{...}.\nSR (sinus rhythm)\nAFIB (atrial fibrillation)\nSTACH (sinus tachycardia)\nSBRAD (sinus bradycardia)\nNORM (normal ECG)\nMI (myocardial infarction)\nSTTC (ST/T change)\nCD (conduction disturbance)\nHYP (hypertrophy)",
+     "contract_sha": "f2809d2b76d3",
+     "base_model": "meta-models/Muse-Glimmer-30B@1297fd7",
+     "adapter": "HUmutI/inek3-ecg-glimmer-lora@"
+    },
+    "models": {
+     "base": {
+      "served_name": "glimmer-base",
+      "latency_ms": null,
+      "finish_reason": "stop",
+      "truncated": false,
+      "complete": true,
+      "abstained": false,
+      "abstain_line": null,
+      "statements": {
+       "SR": {
+        "answer": true,
+        "p_yes": 0.9996
+       },
+       "AFIB": {
+        "answer": false,
+        "p_yes": 0.0
+       },
+       "STACH": {
+        "answer": false,
+        "p_yes": 0.0
+       },
+       "SBRAD": {
+        "answer": false,
+        "p_yes": 0.0
+       },
+       "NORM": {
+        "answer": false,
+        "p_yes": 0.2227
+       },
+       "MI": {
+        "answer": false,
+        "p_yes": 0.0056
+       },
+       "STTC": {
+        "answer": true,
+        "p_yes": 0.9707
+       },
+       "CD": {
+        "answer": false,
+        "p_yes": 0.0132
+       },
+       "HYP": {
+        "answer": true,
+        "p_yes": 0.9707
+       }
+      },
+      "heart_rate": 75.0,
+      "measurements": {
+       "heart_rate_bpm": 75.0,
+       "p_waves": "present",
+       "qrs_duration_ms": 80.0,
+       "qrs_axis_deg": 60.0
+      },
+      "boxed": [
+       "STTC",
+       "HYP"
+      ],
+      "content": "Heart rate: 75 bpm\nP waves: present\nQRS duration: 80 ms\nQRS axis: 60 deg\nSR (sinus rhythm): yes\nAFIB (atrial fibrillation): no\nSTACH (sinus tachycardia): no\nSBRAD (sinus bradycardia): no\nNORM (normal ECG): no\nMI (myocardial infarction): no\nSTTC (ST/T change): yes\nCD (conduction disturbance): no\nHYP (hypertrophy): yes\n\\boxed{STTC, HYP}",
+      "reasoning": null,
+      "usage": {
+       "prompt_tokens": 4254,
+       "total_tokens": 4376,
+       "completion_tokens": 122,
+       "prompt_tokens_details": null,
+       "completion_tokens_details": {
+        "reasoning_tokens": 0
+       }
+      }
+     },
+     "ecg": {
+      "served_name": "ecg-lora",
+      "latency_ms": null,
+      "finish_reason": "stop",
+      "truncated": false,
+      "complete": true,
+      "abstained": false,
+      "abstain_line": null,
+      "statements": {
+       "SR": {
+        "answer": true,
+        "p_yes": 0.9959
+       },
+       "AFIB": {
+        "answer": false,
+        "p_yes": 0.0
+       },
+       "STACH": {
+        "answer": false,
+        "p_yes": 0.0
+       },
+       "SBRAD": {
+        "answer": false,
+        "p_yes": 0.0
+       },
+       "NORM": {
+        "answer": true,
+        "p_yes": 0.8176
+       },
+       "MI": {
+        "answer": false,
+        "p_yes": 0.0
+       },
+       "STTC": {
+        "answer": false,
+        "p_yes": 0.0003
+       },
+       "CD": {
+        "answer": false,
+        "p_yes": 0.026
+       },
+       "HYP": {
+        "answer": false,
+        "p_yes": 0.0001
+       }
+      },
+      "heart_rate": 65.0,
+      "measurements": {
+       "heart_rate_bpm": 65.0,
+       "p_waves": "present",
+       "qrs_duration_ms": 90.0,
+       "qrs_axis_deg": 48.0
+      },
+      "boxed": [
+       "NORM"
+      ],
+      "content": "Heart rate: 65 bpm\nP waves: present\nQRS duration: 90 ms\nQRS axis: 48 deg\nSR: yes\nAFIB: no\nSTACH: no\nSBRAD: no\nNORM: yes\nMI: no\nSTTC: no\nCD: no\nHYP: no\n\\boxed{NORM}",
+      "reasoning": null,
+      "usage": {
+       "prompt_tokens": 4254,
+       "total_tokens": 4331,
+       "completion_tokens": 77,
+       "prompt_tokens_details": null,
+       "completion_tokens_details": {
+        "reasoning_tokens": 0
+       }
+      }
+     }
+    },
+    "reference": {
+     "rhythms": [
+      "SR"
+     ],
+     "superclasses": [
+      "NORM"
+     ],
+     "heart_rate": 65,
+     "source": "PTB-XL 1.0.3 statements, sinus rhythms set by heart rate where 12SL agrees (the eval rate labels), heart rate PTB-XL+ 1.0.1 12SL",
+     "measurements": null,
+     "ecg_id": 7793,
+     "variant": "clean"
+    }
+   }
+  },
+  {
+   "id": "afib-15958",
+   "title": "Atrial fibrillation",
+   "kind": "clean",
+   "ecg_id": "15958",
+   "display": "gallery/display/afib-15958.jpg",
+   "thumb": "gallery/thumb/afib-15958.jpg",
+   "sha256": "dc3c54b9041bb78fae65fa6f341071997e0ebd948f43117698e06cb0b60c4eba",
+   "response": {
+    "schema": "ecg-read/v1",
+    "mock": false,
+    "stored": {
+     "generated_at": "11 Dec 2026 in our fold-10 test run (seed 0)",
+     "adapter": "checkpoint-1640",
+     "gpu": "one B200",
+     "source": "team repo exp/ecg-final/results/2026-12-11-a31-fold10-c1640.md"
+    },
+    "request": {
+     "reasoning_effort": "low",
+     "answer_route": "user",
+     "temperature": 0,
+     "max_tokens": 1536,
+     "seed": 0,
+     "top_logprobs": 20,
+     "image_size": [
+      2016,
+      1568
+     ],
+     "with_heart_rate": true,
+     "with_measurements": true,
+     "system_message": null,
+     "question": "Read this 12-lead ECG. First give the measurements, one per line: 'Heart rate: <n> bpm', 'P waves: present' or 'P waves: absent', 'QRS duration: <n> ms', 'QRS axis: <n> deg'. Answer each statement below with yes or no, one per line as '<NAME>: yes' or '<NAME>: no', in this order. Then give the diagnostic superclasses present, in the order listed, as \\boxed{...}.\nSR (sinus rhythm)\nAFIB (atrial fibrillation)\nSTACH (sinus tachycardia)\nSBRAD (sinus bradycardia)\nNORM (normal ECG)\nMI (myocardial infarction)\nSTTC (ST/T change)\nCD (conduction disturbance)\nHYP (hypertrophy)",
+     "contract_sha": "f2809d2b76d3",
+     "base_model": "meta-models/Muse-Glimmer-30B@1297fd7",
+     "adapter": "HUmutI/inek3-ecg-glimmer-lora@"
+    },
+    "models": {
+     "base": {
+      "served_name": "glimmer-base",
+      "latency_ms": null,
+      "finish_reason": "stop",
+      "truncated": false,
+      "complete": true,
+      "abstained": false,
+      "abstain_line": null,
+      "statements": {
+       "SR": {
+        "answer": false,
+        "p_yes": 0.0002
+       },
+       "AFIB": {
+        "answer": true,
+        "p_yes": 0.867
+       },
+       "STACH": {
+        "answer": false,
+        "p_yes": 0.0
+       },
+       "SBRAD": {
+        "answer": false,
+        "p_yes": 0.026
+       },
+       "NORM": {
+        "answer": false,
+        "p_yes": 0.0
+       },
+       "MI": {
+        "answer": false,
+        "p_yes": 0.0067
+       },
+       "STTC": {
+        "answer": true,
+        "p_yes": 0.6792
+       },
+       "CD": {
+        "answer": true,
+        "p_yes": 0.9999
+       },
+       "HYP": {
+        "answer": false,
+        "p_yes": 0.1824
+       }
+      },
+      "heart_rate": 30.0,
+      "measurements": {
+       "heart_rate_bpm": 30.0,
+       "p_waves": "absent",
+       "qrs_duration_ms": 160.0,
+       "qrs_axis_deg": -60.0
+      },
+      "boxed": [
+       "STTC",
+       "CD"
+      ],
+      "content": "Heart rate: 30 bpm\nP waves: absent\nQRS duration: 160 ms\nQRS axis: -60 deg\nSR (sinus rhythm): no\nAFIB (atrial fibrillation): yes\nSTACH (sinus tachycardia): no\nSBRAD (sinus bradycardia): no\nNORM (normal ECG): no\nMI (myocardial infarction): no\nSTTC (ST/T change): yes\nCD (conduction disturbance): yes\nHYP (hypertrophy): no\n\\boxed{AFIB, STTC, CD}",
+      "reasoning": null,
+      "usage": {
+       "prompt_tokens": 4254,
+       "total_tokens": 4378,
+       "completion_tokens": 124,
+       "prompt_tokens_details": null,
+       "completion_tokens_details": {
+        "reasoning_tokens": 0
+       }
+      }
+     },
+     "ecg": {
+      "served_name": "ecg-lora",
+      "latency_ms": null,
+      "finish_reason": "stop",
+      "truncated": false,
+      "complete": true,
+      "abstained": false,
+      "abstain_line": null,
+      "statements": {
+       "SR": {
+        "answer": false,
+        "p_yes": 0.0534
+       },
+       "AFIB": {
+        "answer": true,
+        "p_yes": 0.9897
+       },
+       "STACH": {
+        "answer": false,
+        "p_yes": 0.0
+       },
+       "SBRAD": {
+        "answer": false,
+        "p_yes": 0.0
+       },
+       "NORM": {
+        "answer": false,
+        "p_yes": 0.0001
+       },
+       "MI": {
+        "answer": true,
+        "p_yes": 0.5622
+       },
+       "STTC": {
+        "answer": false,
+        "p_yes": 0.0953
+       },
+       "CD": {
+        "answer": true,
+        "p_yes": 0.9707
+       },
+       "HYP": {
+        "answer": false,
+        "p_yes": 0.0759
+       }
+      },
+      "heart_rate": 78.0,
+      "measurements": {
+       "heart_rate_bpm": 78.0,
+       "p_waves": "absent",
+       "qrs_duration_ms": 146.0,
+       "qrs_axis_deg": -48.0
+      },
+      "boxed": [
+       "MI",
+       "CD"
+      ],
+      "content": "Heart rate: 78 bpm\nP waves: absent\nQRS duration: 146 ms\nQRS axis: -48 deg\nSR: no\nAFIB: yes\nSTACH: no\nSBRAD: no\nNORM: no\nMI: yes\nSTTC: no\nCD: yes\nHYP: no\n\\boxed{MI, CD}",
+      "reasoning": null,
+      "usage": {
+       "prompt_tokens": 4254,
+       "total_tokens": 4333,
+       "completion_tokens": 79,
+       "prompt_tokens_details": null,
+       "completion_tokens_details": {
+        "reasoning_tokens": 0
+       }
+      }
+     }
+    },
+    "reference": {
+     "rhythms": [
+      "AFIB"
+     ],
+     "superclasses": [
+      "MI",
+      "CD"
+     ],
+     "heart_rate": 77,
+     "source": "PTB-XL 1.0.3 statements, sinus rhythms set by heart rate where 12SL agrees (the eval rate labels), heart rate PTB-XL+ 1.0.1 12SL",
+     "measurements": null,
+     "ecg_id": 15958,
+     "variant": "clean"
+    }
+   }
+  },
+  {
+   "id": "multi-10660",
+   "title": "Several diagnostic classes",
+   "kind": "clean",
+   "ecg_id": "10660",
+   "display": "gallery/display/multi-10660.jpg",
+   "thumb": "gallery/thumb/multi-10660.jpg",
+   "sha256": "da705376539dcadfe3bb0153e5a9b09aa5e4fcaa4b2a041d61353016e07d5520",
+   "response": {
+    "schema": "ecg-read/v1",
+    "mock": false,
+    "stored": {
+     "generated_at": "11 Dec 2026 in our fold-10 test run (seed 0)",
+     "adapter": "checkpoint-1640",
+     "gpu": "one B200",
+     "source": "team repo exp/ecg-final/results/2026-12-11-a31-fold10-c1640.md"
+    },
+    "request": {
+     "reasoning_effort": "low",
+     "answer_route": "user",
+     "temperature": 0,
+     "max_tokens": 1536,
+     "seed": 0,
+     "top_logprobs": 20,
+     "image_size": [
+      2016,
+      1568
+     ],
+     "with_heart_rate": true,
+     "with_measurements": true,
+     "system_message": null,
+     "question": "Read this 12-lead ECG. First give the measurements, one per line: 'Heart rate: <n> bpm', 'P waves: present' or 'P waves: absent', 'QRS duration: <n> ms', 'QRS axis: <n> deg'. Answer each statement below with yes or no, one per line as '<NAME>: yes' or '<NAME>: no', in this order. Then give the diagnostic superclasses present, in the order listed, as \\boxed{...}.\nSR (sinus rhythm)\nAFIB (atrial fibrillation)\nSTACH (sinus tachycardia)\nSBRAD (sinus bradycardia)\nNORM (normal ECG)\nMI (myocardial infarction)\nSTTC (ST/T change)\nCD (conduction disturbance)\nHYP (hypertrophy)",
+     "contract_sha": "f2809d2b76d3",
+     "base_model": "meta-models/Muse-Glimmer-30B@1297fd7",
+     "adapter": "HUmutI/inek3-ecg-glimmer-lora@"
+    },
+    "models": {
+     "base": {
+      "served_name": "glimmer-base",
+      "latency_ms": null,
+      "finish_reason": "stop",
+      "truncated": false,
+      "complete": true,
+      "abstained": false,
+      "abstain_line": null,
+      "statements": {
+       "SR": {
+        "answer": true,
+        "p_yes": 0.9724
+       },
+       "AFIB": {
+        "answer": false,
+        "p_yes": 0.0
+       },
+       "STACH": {
+        "answer": false,
+        "p_yes": 0.0
+       },
+       "SBRAD": {
+        "answer": true,
+        "p_yes": 0.9977
+       },
+       "NORM": {
+        "answer": false,
+        "p_yes": 0.0203
+       },
+       "MI": {
+        "answer": false,
+        "p_yes": 0.0076
+       },
+       "STTC": {
+        "answer": true,
+        "p_yes": 0.9579
+       },
+       "CD": {
+        "answer": false,
+        "p_yes": 0.3486
+       },
+       "HYP": {
+        "answer": false,
+        "p_yes": 0.0759
+       }
+      },
+      "heart_rate": 50.0,
+      "measurements": {
+       "heart_rate_bpm": 50.0,
+       "p_waves": "present",
+       "qrs_duration_ms": 80.0,
+       "qrs_axis_deg": -30.0
+      },
+      "boxed": [
+       "STTC"
+      ],
+      "content": "Heart rate: 50 bpm\nP waves: present\nQRS duration: 80 ms\nQRS axis: -30 deg\nSR (sinus rhythm): yes\nAFIB (atrial fibrillation): no\nSTACH (sinus tachycardia): no\nSBRAD (sinus bradycardia): yes\nNORM (normal ECG): no\nMI (myocardial infarction): no\nSTTC (ST/T change): yes\nCD (conduction disturbance): no\nHYP (hypertrophy): no\n\\boxed{SR, SBRAD, STTC}",
+      "reasoning": null,
+      "usage": {
+       "prompt_tokens": 4254,
+       "total_tokens": 4379,
+       "completion_tokens": 125,
+       "prompt_tokens_details": null,
+       "completion_tokens_details": {
+        "reasoning_tokens": 0
+       }
+      }
+     },
+     "ecg": {
+      "served_name": "ecg-lora",
+      "latency_ms": null,
+      "finish_reason": "stop",
+      "truncated": false,
+      "complete": true,
+      "abstained": false,
+      "abstain_line": null,
+      "statements": {
+       "SR": {
+        "answer": true,
+        "p_yes": 0.9948
+       },
+       "AFIB": {
+        "answer": false,
+        "p_yes": 0.0
+       },
+       "STACH": {
+        "answer": false,
+        "p_yes": 0.0
+       },
+       "SBRAD": {
+        "answer": false,
+        "p_yes": 0.0
+       },
+       "NORM": {
+        "answer": false,
+        "p_yes": 0.3775
+       },
+       "MI": {
+        "answer": true,
+        "p_yes": 0.7549
+       },
+       "STTC": {
+        "answer": false,
+        "p_yes": 0.0036
+       },
+       "CD": {
+        "answer": false,
+        "p_yes": 0.0759
+       },
+       "HYP": {
+        "answer": false,
+        "p_yes": 0.0018
+       }
+      },
+      "heart_rate": 60.0,
+      "measurements": {
+       "heart_rate_bpm": 60.0,
+       "p_waves": "present",
+       "qrs_duration_ms": 90.0,
+       "qrs_axis_deg": -30.0
+      },
+      "boxed": [
+       "MI"
+      ],
+      "content": "Heart rate: 60 bpm\nP waves: present\nQRS duration: 90 ms\nQRS axis: -30 deg\nSR: yes\nAFIB: no\nSTACH: no\nSBRAD: no\nNORM: no\nMI: yes\nSTTC: no\nCD: no\nHYP: no\n\\boxed{MI}",
+      "reasoning": null,
+      "usage": {
+       "prompt_tokens": 4254,
+       "total_tokens": 4331,
+       "completion_tokens": 77,
+       "prompt_tokens_details": null,
+       "completion_tokens_details": {
+        "reasoning_tokens": 0
+       }
+      }
+     }
+    },
+    "reference": {
+     "rhythms": [
+      "SR"
+     ],
+     "superclasses": [
+      "MI",
+      "CD"
+     ],
+     "heart_rate": 60,
+     "source": "PTB-XL 1.0.3 statements, sinus rhythms set by heart rate where 12SL agrees (the eval rate labels), heart rate PTB-XL+ 1.0.1 12SL",
+     "measurements": null,
+     "ecg_id": 10660,
+     "variant": "clean"
+    }
+   }
+  },
+  {
+   "id": "tachy-3246",
+   "title": "Sinus tachycardia",
+   "kind": "clean",
+   "ecg_id": "3246",
+   "display": "gallery/display/tachy-3246.jpg",
+   "thumb": "gallery/thumb/tachy-3246.jpg",
+   "sha256": "0a787852ee9f036da2b9d4c7610651df01ec067d9e7b21d614398e65131b5a86",
+   "response": {
+    "schema": "ecg-read/v1",
+    "mock": false,
+    "stored": {
+     "generated_at": "11 Dec 2026 in our fold-10 test run (seed 0)",
+     "adapter": "checkpoint-1640",
+     "gpu": "one B200",
+     "source": "team repo exp/ecg-final/results/2026-12-11-a31-fold10-c1640.md"
+    },
+    "request": {
+     "reasoning_effort": "low",
+     "answer_route": "user",
+     "temperature": 0,
+     "max_tokens": 1536,
+     "seed": 0,
+     "top_logprobs": 20,
+     "image_size": [
+      2016,
+      1568
+     ],
+     "with_heart_rate": true,
+     "with_measurements": true,
+     "system_message": null,
+     "question": "Read this 12-lead ECG. First give the measurements, one per line: 'Heart rate: <n> bpm', 'P waves: present' or 'P waves: absent', 'QRS duration: <n> ms', 'QRS axis: <n> deg'. Answer each statement below with yes or no, one per line as '<NAME>: yes' or '<NAME>: no', in this order. Then give the diagnostic superclasses present, in the order listed, as \\boxed{...}.\nSR (sinus rhythm)\nAFIB (atrial fibrillation)\nSTACH (sinus tachycardia)\nSBRAD (sinus bradycardia)\nNORM (normal ECG)\nMI (myocardial infarction)\nSTTC (ST/T change)\nCD (conduction disturbance)\nHYP (hypertrophy)",
+     "contract_sha": "f2809d2b76d3",
+     "base_model": "meta-models/Muse-Glimmer-30B@1297fd7",
+     "adapter": "HUmutI/inek3-ecg-glimmer-lora@"
+    },
+    "models": {
+     "base": {
+      "served_name": "glimmer-base",
+      "latency_ms": null,
+      "finish_reason": "stop",
+      "truncated": false,
+      "complete": true,
+      "abstained": false,
+      "abstain_line": null,
+      "statements": {
+       "SR": {
+        "answer": true,
+        "p_yes": 0.9466
+       },
+       "AFIB": {
+        "answer": false,
+        "p_yes": 0.0001
+       },
+       "STACH": {
+        "answer": false,
+        "p_yes": 0.0
+       },
+       "SBRAD": {
+        "answer": false,
+        "p_yes": 0.0
+       },
+       "NORM": {
+        "answer": false,
+        "p_yes": 0.0018
+       },
+       "MI": {
+        "answer": false,
+        "p_yes": 0.0421
+       },
+       "STTC": {
+        "answer": true,
+        "p_yes": 0.9669
+       },
+       "CD": {
+        "answer": true,
+        "p_yes": 0.7773
+       },
+       "HYP": {
+        "answer": true,
+        "p_yes": 0.9325
+       }
+      },
+      "heart_rate": 75.0,
+      "measurements": {
+       "heart_rate_bpm": 75.0,
+       "p_waves": "present",
+       "qrs_duration_ms": 100.0,
+       "qrs_axis_deg": 90.0
+      },
+      "boxed": [
+       "STTC",
+       "CD",
+       "HYP"
+      ],
+      "content": "Heart rate: 75 bpm\nP waves: present\nQRS duration: 100 ms\nQRS axis: 90 deg\nSR (sinus rhythm): yes\nAFIB (atrial fibrillation): no\nSTACH (sinus tachycardia): no\nSBRAD (sinus bradycardia): no\nNORM (normal ECG): no\nMI (myocardial infarction): no\nSTTC (ST/T change): yes\nCD (conduction disturbance): yes\nHYP (hypertrophy): yes\n\\boxed{STTC, CD, HYP}",
+      "reasoning": null,
+      "usage": {
+       "prompt_tokens": 4254,
+       "total_tokens": 4378,
+       "completion_tokens": 124,
+       "prompt_tokens_details": null,
+       "completion_tokens_details": {
+        "reasoning_tokens": 0
+       }
+      }
+     },
+     "ecg": {
+      "served_name": "ecg-lora",
+      "latency_ms": null,
+      "finish_reason": "stop",
+      "truncated": false,
+      "complete": true,
+      "abstained": false,
+      "abstain_line": null,
+      "statements": {
+       "SR": {
+        "answer": false,
+        "p_yes": 0.0002
+       },
+       "AFIB": {
+        "answer": false,
+        "p_yes": 0.0002
+       },
+       "STACH": {
+        "answer": true,
+        "p_yes": 0.9941
+       },
+       "SBRAD": {
+        "answer": false,
+        "p_yes": 0.0
+       },
+       "NORM": {
+        "answer": false,
+        "p_yes": 0.0293
+       },
+       "MI": {
+        "answer": false,
+        "p_yes": 0.3775
+       },
+       "STTC": {
+        "answer": false,
+        "p_yes": 0.3208
+       },
+       "CD": {
+        "answer": true,
+        "p_yes": 0.9868
+       },
+       "HYP": {
+        "answer": false,
+        "p_yes": 0.3208
+       }
+      },
+      "heart_rate": 101.0,
+      "measurements": {
+       "heart_rate_bpm": 101.0,
+       "p_waves": "present",
+       "qrs_duration_ms": 116.0,
+       "qrs_axis_deg": -22.0
+      },
+      "boxed": [
+       "CD"
+      ],
+      "content": "Heart rate: 101 bpm\nP waves: present\nQRS duration: 116 ms\nQRS axis: -22 deg\nSR: no\nAFIB: no\nSTACH: yes\nSBRAD: no\nNORM: no\nMI: no\nSTTC: no\nCD: yes\nHYP: no\n\\boxed{CD}",
+      "reasoning": null,
+      "usage": {
+       "prompt_tokens": 4254,
+       "total_tokens": 4331,
+       "completion_tokens": 77,
+       "prompt_tokens_details": null,
+       "completion_tokens_details": {
+        "reasoning_tokens": 0
+       }
+      }
+     }
+    },
+    "reference": {
+     "rhythms": [
+      "STACH"
+     ],
+     "superclasses": [
+      "MI",
+      "CD"
+     ],
+     "heart_rate": 101,
+     "source": "PTB-XL 1.0.3 statements, sinus rhythms set by heart rate where 12SL agrees (the eval rate labels), heart rate PTB-XL+ 1.0.1 12SL",
+     "measurements": null,
+     "ecg_id": 3246,
+     "variant": "clean"
+    }
+   }
+  },
+  {
+   "id": "brady-3984",
+   "title": "Sinus bradycardia",
+   "kind": "clean",
+   "ecg_id": "3984",
+   "display": "gallery/display/brady-3984.jpg",
+   "thumb": "gallery/thumb/brady-3984.jpg",
+   "sha256": "162e33e0ac8218cb2012f86aa4996afde14fcc2ada50a46d6cab22ff1ef54b9e",
+   "response": {
+    "schema": "ecg-read/v1",
+    "mock": false,
+    "stored": {
+     "generated_at": "11 Dec 2026 in our fold-10 test run (seed 0)",
+     "adapter": "checkpoint-1640",
+     "gpu": "one B200",
+     "source": "team repo exp/ecg-final/results/2026-12-11-a31-fold10-c1640.md"
+    },
+    "request": {
+     "reasoning_effort": "low",
+     "answer_route": "user",
+     "temperature": 0,
+     "max_tokens": 1536,
+     "seed": 0,
+     "top_logprobs": 20,
+     "image_size": [
+      2016,
+      1568
+     ],
+     "with_heart_rate": true,
+     "with_measurements": true,
+     "system_message": null,
+     "question": "Read this 12-lead ECG. First give the measurements, one per line: 'Heart rate: <n> bpm', 'P waves: present' or 'P waves: absent', 'QRS duration: <n> ms', 'QRS axis: <n> deg'. Answer each statement below with yes or no, one per line as '<NAME>: yes' or '<NAME>: no', in this order. Then give the diagnostic superclasses present, in the order listed, as \\boxed{...}.\nSR (sinus rhythm)\nAFIB (atrial fibrillation)\nSTACH (sinus tachycardia)\nSBRAD (sinus bradycardia)\nNORM (normal ECG)\nMI (myocardial infarction)\nSTTC (ST/T change)\nCD (conduction disturbance)\nHYP (hypertrophy)",
+     "contract_sha": "f2809d2b76d3",
+     "base_model": "meta-models/Muse-Glimmer-30B@1297fd7",
+     "adapter": "HUmutI/inek3-ecg-glimmer-lora@"
+    },
+    "models": {
+     "base": {
+      "served_name": "glimmer-base",
+      "latency_ms": null,
+      "finish_reason": "stop",
+      "truncated": false,
+      "complete": true,
+      "abstained": false,
+      "abstain_line": null,
+      "statements": {
+       "SR": {
+        "answer": true,
+        "p_yes": 0.9831
+       },
+       "AFIB": {
+        "answer": false,
+        "p_yes": 0.0
+       },
+       "STACH": {
+        "answer": false,
+        "p_yes": 0.0
+       },
+       "SBRAD": {
+        "answer": true,
+        "p_yes": 0.977
+       },
+       "NORM": {
+        "answer": false,
+        "p_yes": 0.0018
+       },
+       "MI": {
+        "answer": false,
+        "p_yes": 0.0097
+       },
+       "STTC": {
+        "answer": true,
+        "p_yes": 0.989
+       },
+       "CD": {
+        "answer": false,
+        "p_yes": 0.2227
+       },
+       "HYP": {
+        "answer": false,
+        "p_yes": 0.5
+       }
+      },
+      "heart_rate": 50.0,
+      "measurements": {
+       "heart_rate_bpm": 50.0,
+       "p_waves": "present",
+       "qrs_duration_ms": 80.0,
+       "qrs_axis_deg": 90.0
+      },
+      "boxed": [
+       "STTC"
+      ],
+      "content": "Heart rate: 50 bpm\nP waves: present\nQRS duration: 80 ms\nQRS axis: 90 deg\nSR (sinus rhythm): yes\nAFIB (atrial fibrillation): no\nSTACH (sinus tachycardia): no\nSBRAD (sinus bradycardia): yes\nNORM (normal ECG): no\nMI (myocardial infarction): no\nSTTC (ST/T change): yes\nCD (conduction disturbance): no\nHYP (hypertrophy): no\n\\boxed{SR, SBRAD, STTC}",
+      "reasoning": null,
+      "usage": {
+       "prompt_tokens": 4254,
+       "total_tokens": 4379,
+       "completion_tokens": 125,
+       "prompt_tokens_details": null,
+       "completion_tokens_details": {
+        "reasoning_tokens": 0
+       }
+      }
+     },
+     "ecg": {
+      "served_name": "ecg-lora",
+      "latency_ms": null,
+      "finish_reason": "stop",
+      "truncated": false,
+      "complete": true,
+      "abstained": false,
+      "abstain_line": null,
+      "statements": {
+       "SR": {
+        "answer": false,
+        "p_yes": 0.0001
+       },
+       "AFIB": {
+        "answer": false,
+        "p_yes": 0.0001
+       },
+       "STACH": {
+        "answer": false,
+        "p_yes": 0.0
+       },
+       "SBRAD": {
+        "answer": true,
+        "p_yes": 0.9929
+       },
+       "NORM": {
+        "answer": true,
+        "p_yes": 0.5622
+       },
+       "MI": {
+        "answer": false,
+        "p_yes": 0.0014
+       },
+       "STTC": {
+        "answer": false,
+        "p_yes": 0.0014
+       },
+       "CD": {
+        "answer": false,
+        "p_yes": 0.0159
+       },
+       "HYP": {
+        "answer": false,
+        "p_yes": 0.0001
+       }
+      },
+      "heart_rate": 51.0,
+      "measurements": {
+       "heart_rate_bpm": 51.0,
+       "p_waves": "present",
+       "qrs_duration_ms": 86.0,
+       "qrs_axis_deg": 40.0
+      },
+      "boxed": [
+       "NORM"
+      ],
+      "content": "Heart rate: 51 bpm\nP waves: present\nQRS duration: 86 ms\nQRS axis: 40 deg\nSR: no\nAFIB: no\nSTACH: no\nSBRAD: yes\nNORM: yes\nMI: no\nSTTC: no\nCD: no\nHYP: no\n\\boxed{NORM}",
+      "reasoning": null,
+      "usage": {
+       "prompt_tokens": 4254,
+       "total_tokens": 4331,
+       "completion_tokens": 77,
+       "prompt_tokens_details": null,
+       "completion_tokens_details": {
+        "reasoning_tokens": 0
+       }
+      }
+     }
+    },
+    "reference": {
+     "rhythms": [
+      "SBRAD"
+     ],
+     "superclasses": [
+      "NORM"
+     ],
+     "heart_rate": 51,
+     "source": "PTB-XL 1.0.3 statements, sinus rhythms set by heart rate where 12SL agrees (the eval rate labels), heart rate PTB-XL+ 1.0.1 12SL",
+     "measurements": null,
+     "ecg_id": 3984,
+     "variant": "clean"
+    }
+   }
+  },
+  {
+   "id": "mi-16532",
+   "title": "Myocardial infarction",
+   "kind": "clean",
+   "ecg_id": "16532",
+   "display": "gallery/display/mi-16532.jpg",
+   "thumb": "gallery/thumb/mi-16532.jpg",
+   "sha256": "65e0b65ea875a5c4920841294b278ad1dcf312235def3559adbe27574fe14565",
+   "response": {
+    "schema": "ecg-read/v1",
+    "mock": false,
+    "stored": {
+     "generated_at": "11 Dec 2026 in our fold-10 test run (seed 0)",
+     "adapter": "checkpoint-1640",
+     "gpu": "one B200",
+     "source": "team repo exp/ecg-final/results/2026-12-11-a31-fold10-c1640.md"
+    },
+    "request": {
+     "reasoning_effort": "low",
+     "answer_route": "user",
+     "temperature": 0,
+     "max_tokens": 1536,
+     "seed": 0,
+     "top_logprobs": 20,
+     "image_size": [
+      2016,
+      1568
+     ],
+     "with_heart_rate": true,
+     "with_measurements": true,
+     "system_message": null,
+     "question": "Read this 12-lead ECG. First give the measurements, one per line: 'Heart rate: <n> bpm', 'P waves: present' or 'P waves: absent', 'QRS duration: <n> ms', 'QRS axis: <n> deg'. Answer each statement below with yes or no, one per line as '<NAME>: yes' or '<NAME>: no', in this order. Then give the diagnostic superclasses present, in the order listed, as \\boxed{...}.\nSR (sinus rhythm)\nAFIB (atrial fibrillation)\nSTACH (sinus tachycardia)\nSBRAD (sinus bradycardia)\nNORM (normal ECG)\nMI (myocardial infarction)\nSTTC (ST/T change)\nCD (conduction disturbance)\nHYP (hypertrophy)",
+     "contract_sha": "f2809d2b76d3",
+     "base_model": "meta-models/Muse-Glimmer-30B@1297fd7",
+     "adapter": "HUmutI/inek3-ecg-glimmer-lora@"
+    },
+    "models": {
+     "base": {
+      "served_name": "glimmer-base",
+      "latency_ms": null,
+      "finish_reason": "stop",
+      "truncated": false,
+      "complete": true,
+      "abstained": false,
+      "abstain_line": null,
+      "statements": {
+       "SR": {
+        "answer": true,
+        "p_yes": 0.982
+       },
+       "AFIB": {
+        "answer": false,
+        "p_yes": 0.0
+       },
+       "STACH": {
+        "answer": false,
+        "p_yes": 0.0
+       },
+       "SBRAD": {
+        "answer": true,
+        "p_yes": 0.9809
+       },
+       "NORM": {
+        "answer": false,
+        "p_yes": 0.0049
+       },
+       "MI": {
+        "answer": false,
+        "p_yes": 0.0351
+       },
+       "STTC": {
+        "answer": true,
+        "p_yes": 0.989
+       },
+       "CD": {
+        "answer": false,
+        "p_yes": 0.0759
+       },
+       "HYP": {
+        "answer": true,
+        "p_yes": 0.9241
+       }
+      },
+      "heart_rate": 50.0,
+      "measurements": {
+       "heart_rate_bpm": 50.0,
+       "p_waves": "present",
+       "qrs_duration_ms": 80.0,
+       "qrs_axis_deg": 90.0
+      },
+      "boxed": [
+       "STTC",
+       "HYP"
+      ],
+      "content": "Heart rate: 50 bpm\nP waves: present\nQRS duration: 80 ms\nQRS axis: 90 deg\nSR (sinus rhythm): yes\nAFIB (atrial fibrillation): no\nSTACH (sinus tachycardia): no\nSBRAD (sinus bradycardia): yes\nNORM (normal ECG): no\nMI (myocardial infarction): no\nSTTC (ST/T change): yes\nCD (conduction disturbance): no\nHYP (hypertrophy): yes\n\\boxed{STTC, HYP}",
+      "reasoning": null,
+      "usage": {
+       "prompt_tokens": 4254,
+       "total_tokens": 4376,
+       "completion_tokens": 122,
+       "prompt_tokens_details": null,
+       "completion_tokens_details": {
+        "reasoning_tokens": 0
+       }
+      }
+     },
+     "ecg": {
+      "served_name": "ecg-lora",
+      "latency_ms": null,
+      "finish_reason": "stop",
+      "truncated": false,
+      "complete": true,
+      "abstained": false,
+      "abstain_line": null,
+      "statements": {
+       "SR": {
+        "answer": true,
+        "p_yes": 0.997
+       },
+       "AFIB": {
+        "answer": false,
+        "p_yes": 0.0
+       },
+       "STACH": {
+        "answer": false,
+        "p_yes": 0.0
+       },
+       "SBRAD": {
+        "answer": false,
+        "p_yes": 0.0
+       },
+       "NORM": {
+        "answer": true,
+        "p_yes": 0.9399
+       },
+       "MI": {
+        "answer": false,
+        "p_yes": 0.0
+       },
+       "STTC": {
+        "answer": false,
+        "p_yes": 0.0003
+       },
+       "CD": {
+        "answer": false,
+        "p_yes": 0.026
+       },
+       "HYP": {
+        "answer": false,
+        "p_yes": 0.0
+       }
+      },
+      "heart_rate": 71.0,
+      "measurements": {
+       "heart_rate_bpm": 71.0,
+       "p_waves": "present",
+       "qrs_duration_ms": 96.0,
+       "qrs_axis_deg": 57.0
+      },
+      "boxed": [
+       "NORM"
+      ],
+      "content": "Heart rate: 71 bpm\nP waves: present\nQRS duration: 96 ms\nQRS axis: 57 deg\nSR: yes\nAFIB: no\nSTACH: no\nSBRAD: no\nNORM: yes\nMI: no\nSTTC: no\nCD: no\nHYP: no\n\\boxed{NORM}",
+      "reasoning": null,
+      "usage": {
+       "prompt_tokens": 4254,
+       "total_tokens": 4331,
+       "completion_tokens": 77,
+       "prompt_tokens_details": null,
+       "completion_tokens_details": {
+        "reasoning_tokens": 0
+       }
+      }
+     }
+    },
+    "reference": {
+     "rhythms": [
+      "SR"
+     ],
+     "superclasses": [
+      "MI"
+     ],
+     "heart_rate": 71,
+     "source": "PTB-XL 1.0.3 statements, sinus rhythms set by heart rate where 12SL agrees (the eval rate labels), heart rate PTB-XL+ 1.0.1 12SL",
+     "measurements": null,
+     "ecg_id": 16532,
+     "variant": "clean"
+    }
+   }
+  },
+  {
+   "id": "hard-20893",
+   "title": "Shrunk and blurred page",
+   "kind": "hard",
+   "ecg_id": "20893",
+   "display": "gallery/display/hard-20893.jpg",
+   "thumb": "gallery/thumb/hard-20893.jpg",
+   "sha256": "90526791bb90b7ceb50c64af7f4727e849b9cbee358bcd4657a98c590757aaa4",
+   "response": {
+    "schema": "ecg-read/v1",
+    "mock": false,
+    "stored": {
+     "generated_at": "11 Dec 2026 in our fold-10 test run (seed 0)",
+     "adapter": "checkpoint-1640",
+     "gpu": "one B200",
+     "source": "team repo exp/ecg-final/results/2026-12-11-a31-fold10-c1640.md"
+    },
+    "request": {
+     "reasoning_effort": "low",
+     "answer_route": "user",
+     "temperature": 0,
+     "max_tokens": 1536,
+     "seed": 0,
+     "top_logprobs": 20,
+     "image_size": [
+      2016,
+      1568
+     ],
+     "with_heart_rate": true,
+     "with_measurements": true,
+     "system_message": null,
+     "question": "Read this 12-lead ECG. First give the measurements, one per line: 'Heart rate: <n> bpm', 'P waves: present' or 'P waves: absent', 'QRS duration: <n> ms', 'QRS axis: <n> deg'. Answer each statement below with yes or no, one per line as '<NAME>: yes' or '<NAME>: no', in this order. Then give the diagnostic superclasses present, in the order listed, as \\boxed{...}.\nSR (sinus rhythm)\nAFIB (atrial fibrillation)\nSTACH (sinus tachycardia)\nSBRAD (sinus bradycardia)\nNORM (normal ECG)\nMI (myocardial infarction)\nSTTC (ST/T change)\nCD (conduction disturbance)\nHYP (hypertrophy)",
+     "contract_sha": "f2809d2b76d3",
+     "base_model": "meta-models/Muse-Glimmer-30B@1297fd7",
+     "adapter": "HUmutI/inek3-ecg-glimmer-lora@"
+    },
+    "models": {
+     "base": {
+      "served_name": "glimmer-base",
+      "latency_ms": null,
+      "finish_reason": "stop",
+      "truncated": false,
+      "complete": true,
+      "abstained": false,
+      "abstain_line": null,
+      "statements": {
+       "SR": {
+        "answer": true,
+        "p_yes": 0.6792
+       },
+       "AFIB": {
+        "answer": false,
+        "p_yes": 0.0009
+       },
+       "STACH": {
+        "answer": false,
+        "p_yes": 0.0001
+       },
+       "SBRAD": {
+        "answer": false,
+        "p_yes": 0.0
+       },
+       "NORM": {
+        "answer": false,
+        "p_yes": 0.0011
+       },
+       "MI": {
+        "answer": false,
+        "p_yes": 0.011
+       },
+       "STTC": {
+        "answer": false,
+        "p_yes": 0.2689
+       },
+       "CD": {
+        "answer": true,
+        "p_yes": 0.9978
+       },
+       "HYP": {
+        "answer": false,
+        "p_yes": 0.133
+       }
+      },
+      "heart_rate": 75.0,
+      "measurements": {
+       "heart_rate_bpm": 75.0,
+       "p_waves": "present",
+       "qrs_duration_ms": 120.0,
+       "qrs_axis_deg": 90.0
+      },
+      "boxed": [
+       "CD"
+      ],
+      "content": "Heart rate: 75 bpm\nP waves: present\nQRS duration: 120 ms\nQRS axis: 90 deg\nSR (sinus rhythm): yes\nAFIB (atrial fibrillation): no\nSTACH (sinus tachycardia): no\nSBRAD (sinus bradycardia): no\nNORM (normal ECG): no\nMI (myocardial infarction): no\nSTTC (ST/T change): no\nCD (conduction disturbance): yes\nHYP (hypertrophy): no\n\\boxed{SR, CD}",
+      "reasoning": null,
+      "usage": {
+       "prompt_tokens": 4254,
+       "total_tokens": 4374,
+       "completion_tokens": 120,
+       "prompt_tokens_details": null,
+       "completion_tokens_details": {
+        "reasoning_tokens": 0
+       }
+      }
+     },
+     "ecg": {
+      "served_name": "ecg-lora",
+      "latency_ms": null,
+      "finish_reason": "stop",
+      "truncated": false,
+      "complete": false,
+      "abstained": true,
+      "abstain_line": "Unreadable: the ECG in this image is too blurred, small or dark to read.",
+      "statements": {
+       "SR": {
+        "answer": null,
+        "p_yes": null
+       },
+       "AFIB": {
+        "answer": null,
+        "p_yes": null
+       },
+       "STACH": {
+        "answer": null,
+        "p_yes": null
+       },
+       "SBRAD": {
+        "answer": null,
+        "p_yes": null
+       },
+       "NORM": {
+        "answer": null,
+        "p_yes": null
+       },
+       "MI": {
+        "answer": null,
+        "p_yes": null
+       },
+       "STTC": {
+        "answer": null,
+        "p_yes": null
+       },
+       "CD": {
+        "answer": null,
+        "p_yes": null
+       },
+       "HYP": {
+        "answer": null,
+        "p_yes": null
+       }
+      },
+      "heart_rate": null,
+      "measurements": {
+       "heart_rate_bpm": null,
+       "p_waves": null,
+       "qrs_duration_ms": null,
+       "qrs_axis_deg": null
+      },
+      "boxed": [],
+      "content": "Unreadable: the ECG in this image is too blurred, small or dark to read.\n\\boxed{}",
+      "reasoning": null,
+      "usage": {
+       "prompt_tokens": 4254,
+       "total_tokens": 4276,
+       "completion_tokens": 22,
+       "prompt_tokens_details": null,
+       "completion_tokens_details": {
+        "reasoning_tokens": 0
+       }
+      }
+     }
+    },
+    "reference": null
+   }
+  },
+  {
+   "id": "blank",
+   "title": "Plain page, no ECG",
+   "kind": "blank",
+   "ecg_id": null,
+   "display": "gallery/display/blank.jpg",
+   "thumb": "gallery/thumb/blank.jpg",
+   "sha256": "2ccf685b14e3a9973416bdf536b85c700f6ba5c71a4a4f1c09ea83bea53e80d2",
+   "response": {
+    "schema": "ecg-read/v1",
+    "mock": false,
+    "stored": {
+     "generated_at": "11 Dec 2026 in our fold-10 test run (seed 0)",
+     "adapter": "checkpoint-1640",
+     "gpu": "one B200",
+     "source": "team repo exp/ecg-final/results/2026-12-11-a31-fold10-c1640.md"
+    },
+    "request": {
+     "reasoning_effort": "low",
+     "answer_route": "user",
+     "temperature": 0,
+     "max_tokens": 1536,
+     "seed": 0,
+     "top_logprobs": 20,
+     "image_size": [
+      2016,
+      1568
+     ],
+     "with_heart_rate": true,
+     "with_measurements": true,
+     "system_message": null,
+     "question": "Read this 12-lead ECG. First give the measurements, one per line: 'Heart rate: <n> bpm', 'P waves: present' or 'P waves: absent', 'QRS duration: <n> ms', 'QRS axis: <n> deg'. Answer each statement below with yes or no, one per line as '<NAME>: yes' or '<NAME>: no', in this order. Then give the diagnostic superclasses present, in the order listed, as \\boxed{...}.\nSR (sinus rhythm)\nAFIB (atrial fibrillation)\nSTACH (sinus tachycardia)\nSBRAD (sinus bradycardia)\nNORM (normal ECG)\nMI (myocardial infarction)\nSTTC (ST/T change)\nCD (conduction disturbance)\nHYP (hypertrophy)",
+     "contract_sha": "f2809d2b76d3",
+     "base_model": "meta-models/Muse-Glimmer-30B@1297fd7",
+     "adapter": "HUmutI/inek3-ecg-glimmer-lora@"
+    },
+    "models": {
+     "base": {
+      "served_name": "glimmer-base",
+      "latency_ms": null,
+      "finish_reason": "stop",
+      "truncated": false,
+      "complete": true,
+      "abstained": false,
+      "abstain_line": null,
+      "statements": {
+       "SR": {
+        "answer": false,
+        "p_yes": 0.0081
+       },
+       "AFIB": {
+        "answer": false,
+        "p_yes": 0.0008
+       },
+       "STACH": {
+        "answer": false,
+        "p_yes": 0.0
+       },
+       "SBRAD": {
+        "answer": false,
+        "p_yes": 0.0
+       },
+       "NORM": {
+        "answer": false,
+        "p_yes": 0.0041
+       },
+       "MI": {
+        "answer": false,
+        "p_yes": 0.0001
+       },
+       "STTC": {
+        "answer": false,
+        "p_yes": 0.0001
+       },
+       "CD": {
+        "answer": false,
+        "p_yes": 0.0001
+       },
+       "HYP": {
+        "answer": false,
+        "p_yes": 0.0
+       }
+      },
+      "heart_rate": 0.0,
+      "measurements": {
+       "heart_rate_bpm": 0.0,
+       "p_waves": "absent",
+       "qrs_duration_ms": 0.0,
+       "qrs_axis_deg": 0.0
+      },
+      "boxed": [],
+      "content": "Heart rate: 0 bpm\nP waves: absent\nQRS duration: 0 ms\nQRS axis: 0 deg\nSR (sinus rhythm): no\nAFIB (atrial fibrillation): no\nSTACH (sinus tachycardia): no\nSBRAD (sinus bradycardia): no\nNORM (normal ECG): no\nMI (myocardial infarction): no\nSTTC (ST/T change): no\nCD (conduction disturbance): no\nHYP (hypertrophy): no\n\\boxed{}",
+      "reasoning": null,
+      "usage": {
+       "prompt_tokens": 4254,
+       "total_tokens": 4370,
+       "completion_tokens": 116,
+       "prompt_tokens_details": null,
+       "completion_tokens_details": {
+        "reasoning_tokens": 0
+       }
+      }
+     },
+     "ecg": {
+      "served_name": "ecg-lora",
+      "latency_ms": null,
+      "finish_reason": "stop",
+      "truncated": false,
+      "complete": false,
+      "abstained": true,
+      "abstain_line": "Unreadable: no 12-lead ECG is visible in this image.",
+      "statements": {
+       "SR": {
+        "answer": null,
+        "p_yes": null
+       },
+       "AFIB": {
+        "answer": null,
+        "p_yes": null
+       },
+       "STACH": {
+        "answer": null,
+        "p_yes": null
+       },
+       "SBRAD": {
+        "answer": null,
+        "p_yes": null
+       },
+       "NORM": {
+        "answer": null,
+        "p_yes": null
+       },
+       "MI": {
+        "answer": null,
+        "p_yes": null
+       },
+       "STTC": {
+        "answer": null,
+        "p_yes": null
+       },
+       "CD": {
+        "answer": null,
+        "p_yes": null
+       },
+       "HYP": {
+        "answer": null,
+        "p_yes": null
+       }
+      },
+      "heart_rate": null,
+      "measurements": {
+       "heart_rate_bpm": null,
+       "p_waves": null,
+       "qrs_duration_ms": null,
+       "qrs_axis_deg": null
+      },
+      "boxed": [],
+      "content": "Unreadable: no 12-lead ECG is visible in this image.\n\\boxed{}",
+      "reasoning": null,
+      "usage": {
+       "prompt_tokens": 4254,
+       "total_tokens": 4273,
+       "completion_tokens": 19,
+       "prompt_tokens_details": null,
+       "completion_tokens_details": {
+        "reasoning_tokens": 0
+       }
+      }
+     }
+    },
+    "reference": null
+   }
+  }
+ ]
+}

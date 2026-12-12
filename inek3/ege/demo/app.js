@@ -40,7 +40,7 @@
     down: "Model offline. The examples still work.",
   };
   const CALLOUT = {
-    hard: "This photo was blurred, darkened and cropped on purpose. The fine-tuned model was trained to answer " +
+    hard: "This image was degraded on purpose (shrunk, blurred, darkened or cropped). The fine-tuned model was trained to answer " +
       "\u201cUnreadable\u201d with a cause when it cannot read an image. The question does not mention that answer. " +
       "Only the fine-tuned model was taught it. Treat any reading of an image like this as noise.",
     blank: "There is no ECG on this page. The fine-tuned model was trained to answer \u201cUnreadable\u201d here. " +
@@ -105,8 +105,8 @@
   }
 
   function altFor(item) {
-    if (item.kind === "blank") return "A blank white page with no ECG.";
-    const style = { clean: "Clean 12-lead ECG print", photo: "Photo-style 12-lead ECG print with creases and shading", hard: "Blurred, dark, cropped photo of a 12-lead ECG print" }[item.kind];
+    if (item.kind === "blank") return "A plain page of one colour, with no ECG.";
+    const style = { clean: "Clean 12-lead ECG print", photo: "Photo-style 12-lead ECG print with creases and shading", hard: "Degraded (shrunk, blurred, darkened or cropped) image of a 12-lead ECG print" }[item.kind];
     return `${style}, PTB-XL record ${item.ecg_id}.`;
   }
 

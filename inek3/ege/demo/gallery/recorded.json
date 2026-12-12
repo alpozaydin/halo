@@ -1,0 +1,114 @@
+{
+ "stored": {
+  "generated_at": "11 Dec 2026 in our fold-10 test run (seed 0)",
+  "adapter": "checkpoint-1640",
+  "gpu": "one B200",
+  "source": "team repo exp/ecg-final/results/2026-12-11-a31-fold10-c1640.md"
+ },
+ "items": [
+  {
+   "id": "norm-7793",
+   "model_input": "halo-runs:ecg/final/images/test/full/clean/7793.jpg",
+   "sha256": "e8a63428e08b71838a1d7db20e4a50bca472bc01a43fbd561857478136451718",
+   "select_seed": 20261212,
+   "answers": {
+    "variant": "clean",
+    "condition": "image",
+    "ecg_id": "7793",
+    "seed": 0,
+    "run": "eval/fold10/{base,ecg}/seed0"
+   }
+  },
+  {
+   "id": "afib-15958",
+   "model_input": "halo-runs:ecg/final/images/test/full/clean/15958.jpg",
+   "sha256": "dc3c54b9041bb78fae65fa6f341071997e0ebd948f43117698e06cb0b60c4eba",
+   "select_seed": 20261212,
+   "answers": {
+    "variant": "clean",
+    "condition": "image",
+    "ecg_id": "15958",
+    "seed": 0,
+    "run": "eval/fold10/{base,ecg}/seed0"
+   }
+  },
+  {
+   "id": "multi-10660",
+   "model_input": "halo-runs:ecg/final/images/test/full/clean/10660.jpg",
+   "sha256": "da705376539dcadfe3bb0153e5a9b09aa5e4fcaa4b2a041d61353016e07d5520",
+   "select_seed": 20261212,
+   "answers": {
+    "variant": "clean",
+    "condition": "image",
+    "ecg_id": "10660",
+    "seed": 0,
+    "run": "eval/fold10/{base,ecg}/seed0"
+   }
+  },
+  {
+   "id": "tachy-3246",
+   "model_input": "halo-runs:ecg/final/images/test/full/clean/3246.jpg",
+   "sha256": "0a787852ee9f036da2b9d4c7610651df01ec067d9e7b21d614398e65131b5a86",
+   "select_seed": 20261212,
+   "answers": {
+    "variant": "clean",
+    "condition": "image",
+    "ecg_id": "3246",
+    "seed": 0,
+    "run": "eval/fold10/{base,ecg}/seed0"
+   }
+  },
+  {
+   "id": "brady-3984",
+   "model_input": "halo-runs:ecg/final/images/test/full/clean/3984.jpg",
+   "sha256": "162e33e0ac8218cb2012f86aa4996afde14fcc2ada50a46d6cab22ff1ef54b9e",
+   "select_seed": 20261212,
+   "answers": {
+    "variant": "clean",
+    "condition": "image",
+    "ecg_id": "3984",
+    "seed": 0,
+    "run": "eval/fold10/{base,ecg}/seed0"
+   }
+  },
+  {
+   "id": "mi-16532",
+   "model_input": "halo-runs:ecg/final/images/test/full/clean/16532.jpg",
+   "sha256": "65e0b65ea875a5c4920841294b278ad1dcf312235def3559adbe27574fe14565",
+   "select_seed": 20261212,
+   "answers": {
+    "variant": "clean",
+    "condition": "image",
+    "ecg_id": "16532",
+    "seed": 0,
+    "run": "eval/fold10/{base,ecg}/seed0"
+   }
+  },
+  {
+   "id": "hard-20893",
+   "model_input": "halo-runs:ecg/final/images/test/full/controls/c0086-destroyed.jpg",
+   "sha256": "90526791bb90b7ceb50c64af7f4727e849b9cbee358bcd4657a98c590757aaa4",
+   "select_seed": null,
+   "answers": {
+    "variant": "ctl-destroyed",
+    "condition": "image",
+    "ecg_id": "20893",
+    "seed": 0,
+    "run": "eval/fold10/{base,ecg}/seed0"
+   }
+  },
+  {
+   "id": "blank",
+   "model_input": "halo-runs:ecg/final/images/test/full/controls/c0002-blank.jpg",
+   "sha256": "2ccf685b14e3a9973416bdf536b85c700f6ba5c71a4a4f1c09ea83bea53e80d2",
+   "select_seed": null,
+   "answers": {
+    "variant": "abstain-blank",
+    "condition": "image",
+    "ecg_id": "-2",
+    "seed": 0,
+    "run": "eval/fold10/{base,ecg}/seed0"
+   }
+  }
+ ]
+}

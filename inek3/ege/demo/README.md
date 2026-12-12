@@ -8,6 +8,26 @@ Tags: **[V]** checked by me now · **measured** (command given) · **[inf]** my 
 
 ---
 
+## R11 update (12 Dec 2026, Alp's agent on branch `alp/demo-recorded`): real stored answers, no GPU
+
+`contract/stored_outputs.json` now exists, so the page shows real answers. They are not a new GPU run. Each one is the
+answer the fold-10 test run (A3.1, team repo card `exp/ecg-final/results/2026-12-11-a31-fold10-c1640.md`) recorded for
+the same image file, seed 0, the eval's request. `tools/build_recorded_gallery.py` reads those answer files with the
+demo's own parsers and writes the page's files. The page's question equals the eval rows' question text (checked).
+
+- **New gallery.** The earlier six records are outside the 1,000 scored fold-10 records, so no answers were recorded
+  for them. Six new ones, one per kind (normal, AFIB, several classes, tachycardia, bradycardia, MI), are drawn from the
+  1,000 by their labels only, seed 20261212, before any answer was read: 7793, 15958, 10660, 3246, 3984, 16532. Some
+  answers are wrong (the MI record reads as normal). Two controls from the same run: a shrunk and blurred page
+  (`c0086-destroyed`, record 20893) and a plain page with no ECG (`c0002-blank`).
+- **No photo examples.** The test run read clean pages only. Photo-style examples would need a GPU run.
+- **References** are the eval's labels (rate rhythms) and the row's heart rate. The P-wave, QRS and axis references
+  are not in the eval rows, so those cells show a dash.
+- `gallery/recorded.json` gives each item's model input on the Volume, its sha256 and the answer key. The old gallery
+  files (`gallery.json`, `rows.jsonl`, the old display images) stay for the mock and stub views.
+- The write-up block on the page is a short summary with the fold-10 numbers and a link slot to the full write-up.
+- `node --test tests/` passes (7 pass, 1 skip). The backend tests were not rerun (no backend change).
+
 ## R10 update (11 Dec 2026): the demo sends the eval's request
 
 Everything in this section is current. Where an older section below disagrees, this one wins; those places are marked
