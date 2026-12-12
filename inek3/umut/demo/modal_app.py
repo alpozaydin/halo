@@ -6,8 +6,8 @@
 Little here is new. The request, the parsing, the cost ledger and the HTTP API are Ege's
 inek3/ege/demo/backend/ecg_demo_core.py, unchanged, and the Reader follows his backend/modal_app.py. What differs:
 
-- The model server is started with the launch line of inek3/ecg/serve.sh, flag for flag (the line the fold-10 test ran
-  with). Only the two served names change, to the ones ecg_demo_core asks for.
+- The model server is started with the launch line of inek3/ecg/serve.sh (the line the fold-10 test ran with).
+  The two served names change to the ones ecg_demo_core asks for, and --max-num-seqs 16 shortens the boot.
 - Weights come from the team Volume, mounted read-only: the Hub cache that the eval jobs filled and the shipped
   checkpoint folder. Nothing is downloaded and no token is needed.
 - The web function also serves the page in web/, so the page and the API share one origin.
@@ -45,6 +45,7 @@ GLIMMER = "meta-models/Muse-Glimmer-30B"
 GLIMMER_REVISION = "1297fd7dfeac4598948a5d15886968435c81c2b7"
 ROUTE_TEMPLATE = "inek3/ecg/muse-glimmer-ecg-route.jinja"
 MOUNT = "/mnt/halo"
+CACHE = "/cache"  # vLLM's compile and autotune caches, kept between boots
 ADAPTER_DIR = f"{MOUNT}/checkpoints/full-la-meas-lora/checkpoint-1640"  # the shipped adapter, as pushed to the Hub
 ALLOW_ORIGINS = r"https://([a-z0-9-]+\.)*(hf\.space|huggingface\.co)|http://(127\.0\.0\.1|localhost)(:\d+)?"
 
@@ -102,7 +103,8 @@ serve_image = _with_files(
     .run_commands(f"python -m pip install --no-cache-dir --break-system-packages modal=={modal.__version__}")
     # The Hub cache on the Volume is read-only here, so only the cache of downloaded files points at it and the
     # Hub client is offline. Everything else Hugging Face code writes goes to the container's own disk.
-    .env({**DEMO_ENV, "HF_HUB_CACHE": f"{MOUNT}/hf/hub", "HF_HUB_OFFLINE": "1", "VLLM_SERVER_DEV_MODE": "0"})
+    .env({**DEMO_ENV, "HF_HUB_CACHE": f"{MOUNT}/hf/hub", "HF_HUB_OFFLINE": "1", "VLLM_SERVER_DEV_MODE": "0",
+          "VLLM_CACHE_ROOT": f"{CACHE}/vllm"})
 )
 web_image = _with_files(
     # requests: ecg_demo_core imports inek3.ecg.predict, which imports it at module level
@@ -113,6 +115,7 @@ web_image = _with_files(
 
 app = modal.App(APP_NAME)
 weights = modal.Volume.from_name("halo-runs").read_only()
+cache = modal.Volume.from_name("ecg-reader-cache", create_if_missing=True, version=2)
 state = modal.Dict.from_name("ecg-reader-state", create_if_missing=True)
 
 
@@ -123,18 +126,21 @@ def _limits():
 
 
 def serve_argv() -> list[str]:
-    """The launch line of inek3/ecg/serve.sh with an adapter, flag for flag. Only the served names differ."""
+    """The launch line of inek3/ecg/serve.sh with an adapter. Two things differ: the served names, and
+    ``--max-num-seqs 16`` in place of vLLM's default. That flag sets how many requests run at once, not what the
+    model computes; with the default, vLLM captures CUDA graphs for batch sizes up to 512, which took about two of
+    the five minutes of the first measured boot. ``check`` verifies that the answers stay the stored ones."""
     import glimmer_serving as gs
 
     return ["vllm", "serve", GLIMMER, "--revision", GLIMMER_REVISION, "--served-model-name", gs.BASE_NAME,
             "--chat-template", f"/root/{ROUTE_TEMPLATE}", "--max-model-len", "8192",
             "--limit-mm-per-prompt", '{"image": 1}', "--reasoning-parser", "muse_glimmer",
-            "--tool-call-parser", "muse_glimmer", "--port", "8000",
+            "--tool-call-parser", "muse_glimmer", "--port", "8000", "--max-num-seqs", "16",
             "--enable-lora", "--max-loras", "1", "--max-lora-rank", "64",
             "--lora-modules", f"{gs.LORA_NAME}={ADAPTER_DIR}"]
 
 
-@app.cls(image=serve_image, gpu=GPU, volumes={MOUNT: weights}, max_containers=1, min_containers=0,
+@app.cls(image=serve_image, gpu=GPU, volumes={MOUNT: weights, CACHE: cache}, max_containers=1, min_containers=0,
          scaledown_window=SCALEDOWN_S, startup_timeout=STARTUP_TIMEOUT_S, timeout=10 * 60)
 @modal.concurrent(max_inputs=8)
 class Reader:
@@ -164,6 +170,7 @@ class Reader:
             time.sleep(2)
         self.boot_s = time.monotonic() - t0
         print(f"vLLM ready after {self.boot_s:.0f} s on {GPU}")
+        cache.commit()  # the first boot compiles for about 80 s; later boots read the result from here
         self.ledger.gpu_warm(SCALEDOWN_S)
 
     def _post(self, body: dict) -> dict:
@@ -190,7 +197,7 @@ class Reader:
         """For ``check`` only (no web route reaches it): read one of the test run's image files from the Volume."""
         import hashlib
 
-        if not Path(path).resolve().is_relative_to(Path(MOUNT) / "ecg"):
+        if not Path(path).resolve().is_relative_to((Path(MOUNT) / "ecg").resolve()):
             raise ValueError("only files under the Volume's ecg folder")
         jpeg = Path(path).read_bytes()
         if hashlib.sha256(jpeg).hexdigest() != sha256:
