@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Usage: score_e2e.sh <items.jsonl> <tag>  -- predict.py against stub_oracle (ecg-lora) and r2-serving's stub (glimmer-base)
 set -euo pipefail
-W=/private/tmp/claude-501/s/393081859589/scratchpad/r2gen
+W=scratch/r2gen
 V=$W/../venv-eik/bin/python
-F=/Users/egemert/Developer/halo-competition/research/deep/r2-generator/fresh
+F=halo-competition/research/deep/r2-generator/fresh
 ITEMS=$1; TAG=$2
 $V -I $F/stub_oracle.py --items "$ITEMS" --port 8131 --skill 0.6 --truncate-every 10 --no-logprobs-every 7 --require-no-system > $W/out/stub-oracle-$TAG.log 2>&1 &
 ORACLE=$!

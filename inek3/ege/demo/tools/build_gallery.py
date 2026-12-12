@@ -32,7 +32,7 @@ import random
 import sys
 from pathlib import Path
 
-sys.path.insert(0, os.environ.get("INEK3_ROOT", "/Users/egemert/Developer/halo-competition/team-repos/halo-private"))
+sys.path.insert(0, os.environ.get("INEK3_ROOT", str(Path(__file__).resolve().parents[4])))
 from PIL import Image, ImageEnhance, ImageFilter  # noqa: E402
 
 from inek3.ecg.build_dataset import build_row  # noqa: E402

@@ -2,7 +2,7 @@
 
 Shared by the fresh-item generator, the general-ability check and the demo. Standard library only; Pillow is
 needed only for ``prepare_image``. Every constant cites its source (paths are relative to the project root
-``/Users/egemert/Developer/halo-competition``; vLLM paths are inside the vllm-0.32.0 PyPI sdist).
+``halo-competition``; vLLM paths are inside the vllm-0.32.0 PyPI sdist).
 
 Facts this module encodes (see research/deep/r2-serving.md for evidence):
 - Serving image: public.ecr.aws/whitecircle/halo:vllm-0.32.0-1.3.0 (team-repos/halo-private/human-docs/modal.md:321).

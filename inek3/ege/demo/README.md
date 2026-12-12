@@ -228,7 +228,7 @@ INEK3_ROOT=$S/r2gen/checkout OMP_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1 OPENBLAS
   $S/venv-eik/bin/python -I -B tools/build_gallery.py --ptbxl $S/r2gen/ptbxl \
   --kit $S/dl-ecg-image-kit/ecg-image-kit --hr-csv $S/dl-ptbxlplus/12sl_features.csv --out gallery
 ```
-(`$S` = `/private/tmp/claude-501/s/393081859589/scratchpad`.)
+(`$S` = `scratch`.)
 
 **Three kinds of answers, never mixed:**
 - `contract/mock_outputs.json`: invented, scripted to exercise every state, stamped. Raw texts go through the real parsers.
@@ -355,7 +355,7 @@ env -i HOME=$S/r2demo/fakehome PATH=/usr/bin:/bin MODAL_CONFIG_PATH=$S/r2demo/fa
 2. **Adapter.** The final LoRA must be public on the Hub. Note its commit sha.
 3. **Environment** (same shell for every later step):
    ```
-   cd /Users/egemert/Developer/halo-competition/research/deep/r2-demo/backend
+   cd halo-competition/research/deep/r2-demo/backend
    export ECG_WITH_HEART_RATE=1            # or 0: what the adapter trained on (C3)
    export ECG_ADAPTER_ID=<hf-user>/<adapter>  ECG_ADAPTER_REVISION=<sha>
    export ECG_DEMO_GPU=H100                # H200 if step 5 runs out of memory
@@ -381,7 +381,7 @@ env -i HOME=$S/r2demo/fakehome PATH=/usr/bin:/bin MODAL_CONFIG_PATH=$S/r2demo/fa
 9. **Fill it.** This needs step 7's `stored_outputs.json`: `package_space.sh` refuses to package the invented mock answers unless `--allow-mock` is passed (private preview only).
    ```
    git clone https://huggingface.co/spaces/<user>/<space> ~/space-ecg
-   /Users/egemert/Developer/halo-competition/research/deep/r2-demo/tools/package_space.sh ~/space-ecg
+   halo-competition/research/deep/r2-demo/tools/package_space.sh ~/space-ecg
    cd ~/space-ecg && git add -A && git commit -m "ECG reader demo and writeup" && git push
    ```
 10. **Wire the backend:** Space → Settings → Variables and secrets → New **variable** `ECG_ENDPOINT` = the URL from step 5 (a variable, since everything is public anyway).

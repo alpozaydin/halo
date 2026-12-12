@@ -1,6 +1,6 @@
 {
  "generator": "fresh-0.1",
- "command": "python -m inek3.ecg.fresh --seed 4243 --n 30 --variants clean --prompt paraphrase --out /private/tmp/claude-501/s/393081859589/scratchpad/r2gen/out/fresh-para --cache ../dl-r2-fresh-cache --workers 8 --train-rows /private/tmp/claude-501/s/393081859589/scratchpad/r2gen/out/fresh-a/items.jsonl",
+ "command": "python -m inek3.ecg.fresh --seed 4243 --n 30 --variants clean --prompt paraphrase --out scratch/r2gen/out/fresh-para --cache ../dl-r2-fresh-cache --workers 8 --train-rows scratch/r2gen/out/fresh-a/items.jsonl",
  "seed": 4243,
  "split": "test",
  "folds": [
@@ -34,7 +34,7 @@
  "patients_shared_with_folds_1_8": 0,
  "overlap": {
   "train_files": [
-   "/private/tmp/claude-501/s/393081859589/scratchpad/r2gen/out/fresh-a/items.jsonl"
+   "scratch/r2gen/out/fresh-a/items.jsonl"
   ],
   "train_rows": 16,
   "shared_ecg_ids": [

@@ -5,10 +5,10 @@ if os.environ.get("R2_REVERSE_LISTDIR"):  # perturb directory order (as another 
     _real_listdir = os.listdir
     os.listdir = lambda path=".": sorted(_real_listdir(path), reverse=True)
 from pathlib import Path
-import os; sys.path.insert(0, os.environ.get("INEK3_ROOT", "/Users/egemert/Developer/halo-competition/team-repos/halo-private"))
+import os; sys.path.insert(0, os.environ.get("INEK3_ROOT", str(Path(__file__).resolve().parents[4])))
 from inek3.ecg.render import RenderJob, render_all, IMAGE_SIZES
-KIT = Path("/private/tmp/claude-501/s/393081859589/scratchpad/dl-ecg-image-kit/ecg-image-kit")
-PTB = Path("/private/tmp/claude-501/s/393081859589/scratchpad/r2gen/ptbxl")
+KIT = Path("scratch/dl-ecg-image-kit/ecg-image-kit")
+PTB = Path("scratch/r2gen/ptbxl")
 def main():
     out, workers, variant, ids = Path(sys.argv[1]).resolve(), int(sys.argv[2]), sys.argv[3], [int(x) for x in sys.argv[4].split(",")]
     seed = int(sys.argv[5]) if len(sys.argv) > 5 else 0

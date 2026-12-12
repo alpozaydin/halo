@@ -1,6 +1,6 @@
 import os, sys, time, random
-EIK = '/private/tmp/claude-501/s/393081859589/scratchpad/dl-ecg-image-kit/ecg-image-kit/codes/ecg-image-generator'
-REC = '/private/tmp/claude-501/s/393081859589/scratchpad/dl-ptbxl-rec'
+EIK = 'scratch/dl-ecg-image-kit/ecg-image-kit/codes/ecg-image-generator'
+REC = 'scratch/dl-ptbxl-rec'
 OUT = sys.argv[1]
 sys.path.insert(0, EIK); os.chdir(EIK)
 from scipy.stats import bernoulli
