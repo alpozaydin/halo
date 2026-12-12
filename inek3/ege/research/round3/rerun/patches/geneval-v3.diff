@@ -1517,13 +1517,13 @@ diff -ruN -x __pycache__ -x e2e-stub-results -x .pytest_cache a/tests/test_r2.py
  from geneval import decision, run
  from geneval.serving import general_request, gs
  
--ROOT = Path(__file__).resolve().parents[4]  # /Users/.../halo-competition
+-ROOT = Path(__file__).resolve().parents[4]  # halo-competition
 -HALO_TEMPLATE = ROOT / "team-repos/halo-private/jinja-templates/muse-glimmer/muse-glimmer-reasoning-effort.jinja"
 +from geneval._paths import TEMPLATE_REL, halo_dir  # noqa: E402
 +
 +_H = halo_dir(Path(__file__).parent)  # r3: was parents[4]/team-repos/halo-private; None -> the test skips
 +HALO_TEMPLATE = (_H if _H is not None else Path("/nonexistent-halo")) / TEMPLATE_REL
- HUB_TEMPLATE = Path("/private/tmp/claude-501/s/393081859589/scratchpad/dl-glimmer-cfg/chat_template.jinja")
+ HUB_TEMPLATE = Path("scratch/dl-glimmer-cfg/chat_template.jinja")
  MSG = [{"role": "user", "content": "What is 2+2?"}]
  
 diff -ruN -x __pycache__ -x e2e-stub-results -x .pytest_cache a/tests/test_r3.py b/tests/test_r3.py
@@ -2161,7 +2161,7 @@ diff -ruN -x __pycache__ -x e2e-stub-results -x .pytest_cache a/tests/test_repla
  
  from geneval import replay as R
  
--ROOT = Path(__file__).resolve().parents[4]  # /Users/egemert/Developer/halo-competition
+-ROOT = Path(__file__).resolve().parents[4]  # halo-competition
 -HALO = ROOT / "team-repos" / "halo-private"
 +from geneval._paths import serving_dir  # noqa: E402
 +

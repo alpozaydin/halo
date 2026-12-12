@@ -63,7 +63,7 @@ Sources: the Halo repo `competition` branch at e29d6fc (paths below), the remote
     - Halo ran the Glimmer offline recipe only as a full fine-tune on 4× B300.
     - Umut: run a 10-step smoke test (`--max_steps=10 --save_strategy=no`) on the merged-SFT checkpoint before any full scoring spend.
 12. **Writeup on Lovable (counts for the Lovable track), demo as a Gradio HF Space (Ege).** Both open without sign-in. Both link the model, both datasets, the fork and the X post.
-13. **Trajectories:** send only Halo sessions. Ege's Claude Code project folder `-Users-egemert-Desktop` also holds unrelated private sessions, so do not upload that folder whole. Filter by session, then run trufflehog.
+13. **Trajectories:** send only Halo sessions. Ege's Claude Code project folder `<Desktop project>` also holds unrelated private sessions, so do not upload that folder whole. Filter by session, then run trufflehog.
 
 ---
 

@@ -16,7 +16,7 @@ The other tags:
 - **[inf]**: my inference.
 - **UNKNOWN**: no source says.
 
-Notion page names used below: **PT** = Post-training, **HTS** = How to submit, **DFAQ** = the Discord FAQ page on Notion, **BU** = Best-use. `scratchpad` = `/private/tmp/claude-501/s/393081859589/scratchpad`.
+Notion page names used below: **PT** = Post-training, **HTS** = How to submit, **DFAQ** = the Discord FAQ page on Notion, **BU** = Best-use. `scratchpad` = `scratch`.
 
 Section order: the common brief requires the report to open with Readiness, the round-1 audit, Conflicts and Decisions, so the brief's "Jury checklist" follows them as §A.
 
@@ -174,8 +174,8 @@ I edited no team repo. Each item gives both sides and a recommendation.
      - ECG-Image-Database: CC BY-ND 4.0. Evaluation only; never republish its images or derived renders.
      - PULSE-7B: Apache-2.0.
 9. **Trajectories (Ege's own share).**
-   - Ege's Claude Code sessions for this work live in `~/.claude/projects/-Users-egemert-Desktop/`. That project folder mixes in unrelated personal work, and the sessions carry an injected personal memory index.
-   - The project moved off the Desktop today, so later sessions may sit under `~/.claude/projects/-Users-egemert-Developer-halo-competition/`.
+   - Ege's Claude Code sessions for this work live in `~/.claude/projects/<Desktop project>/`. That project folder mixes in unrelated personal work, and the sessions carry an injected personal memory index.
+   - The project moved off the Desktop today, so later sessions may sit under `~/.claude/projects/<halo-competition project>/`.
    - The Antigravity supervisor's logs are trajectories too.
    - Select sessions from all of these locations and secret-scrub every one.
    - Before sharing: select per session, remove personal data, then run trufflehog. The DFAQ allows removing "personal data and sessions unrelated to the competition" but says "Don't rewrite what remains".

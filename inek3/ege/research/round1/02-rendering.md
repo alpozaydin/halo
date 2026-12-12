@@ -7,7 +7,7 @@ Area: RENDERING. Written 8 Dec 2026 by a research agent.
   - `abstain_templates.py`;
   - `exp_*.py`: the experiments, with raw outputs in `exp_*.out.json(l)`.
 - Previews are in `research/02-rendering/samples/`: small JPEGs plus each item's JSON.
-- Full-resolution samples are in `/private/tmp/claude-501/s/393081859589/scratchpad/samples-new/`.
+- Full-resolution samples are in `scratch/samples-new/`.
 - Everything was run on an Apple M2 (8 cores, 4 of them performance cores) with Python 3.10.18. It used ecg-image-kit **main @ 27b90f5** (2024-07-11) and six PTB-XL 1.0.3 records (00009, 00180, 00240, 00271, 00318, 00892). Each record was checked against the official SHA256SUMS.
 - Conventions: "measured" = we ran it; "estimate" = arithmetic; **[inf]** = my inference.
 

@@ -85,4 +85,4 @@ The round-1 `research/SUMMARY.md` (now marked superseded) told the group five th
 ## 6. Housekeeping
 - Project moved off iCloud to `~/Developer/halo-competition` (Desktop symlink). Old copy kept as `~/Desktop/halo-competition (old iCloud copy)`.
 - Docker Desktop was started to run the Linux checks, then the image was removed and Docker was quit.
-- Disk: 17 GB free. Scratch data lives under `/private/tmp/claude-501/s/393081859589/scratchpad/` and is lost on reboot. Reports and code are durable here. Benchmark data, the Glimmer tokenizer, NLTK and IFBench data are copied to `~/Developer/halo-competition-backup/r2-data/` (609 MB). The venvs (`venv-eik`, `venv-geneval`, `venv-r2-serving`) are not backed up; re-create them from the lock/requirements files in each code folder.
+- Disk: 17 GB free. Scratch data lives under `scratch/` and is lost on reboot. Reports and code are durable here. Benchmark data, the Glimmer tokenizer, NLTK and IFBench data are copied to `~/Developer/halo-competition-backup/r2-data/` (609 MB). The venvs (`venv-eik`, `venv-geneval`, `venv-r2-serving`) are not backed up; re-create them from the lock/requirements files in each code folder.

@@ -109,7 +109,7 @@ Kaynak: 7 araştırma raporu (`research/01..07`). Her maddenin dayanağı ilgili
 3. Tek-sınıf macro-recall başlık skoru + multi-label ikincil skor uygun mu?
 
 ## E. Uyarılar
-- **Trajectory yüklerken bu Claude Code proje klasörünü (`~/.claude/projects/-Users-egemert-Desktop/`) asla bütün olarak yükleme.**
+- **Trajectory yüklerken bu Claude Code proje klasörünü (`~/.claude/projects/<Desktop project>/`) asla bütün olarak yükleme.**
   - İçinde kişisel bilgiler ve paylaşılmaması gereken dokümanlar var.
   - Sadece Halo oturumlarını seç, trufflehog'dan geçir.
 - **Disk %96 dolu ve Desktop iCloud'da; dosyalar okunamaz olabiliyor.**

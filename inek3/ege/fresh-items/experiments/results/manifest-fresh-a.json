@@ -1,6 +1,6 @@
 {
  "generator": "fresh-0.1",
- "command": "python -m inek3.ecg.fresh --seed 4242 --n 8 --out /private/tmp/claude-501/s/393081859589/scratchpad/r2gen/out/fresh-a --cache ../dl-r2-fresh-cache --workers 8",
+ "command": "python -m inek3.ecg.fresh --seed 4242 --n 8 --out scratch/r2gen/out/fresh-a --cache ../dl-r2-fresh-cache --workers 8",
  "seed": 4242,
  "split": "test",
  "folds": [

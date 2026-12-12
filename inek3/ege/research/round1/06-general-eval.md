@@ -464,7 +464,7 @@ Output tokens per request at "high", all **estimates** to be replaced by the pro
 During this task, files under `~/Desktop/halo-competition` turned **dataless**: macOS evicted them to iCloud while the disk was 97% full (16 GB free). Reads then failed with "Resource deadlock avoided". This happened even to files written 10 minutes earlier, including `CONTEXT.md`, `ANALYSIS-2026-12-07.md` and other agents' reports.
 
 - `brctl download <path>` **failed** (exit 1). `brctl status` shows the iCloud Drive client as "blocked-app-uninstalled / SYNC DISABLED".
-- I rebuilt the harness in the scratchpad. The working copy is `/private/tmp/claude-501/s/393081859589/scratchpad/geneval-master/`, which is what the tests ran against.
+- I rebuilt the harness in the scratchpad. The working copy is `scratch/geneval-master/`, which is what the tests ran against.
 - I copied it and this report to the Desktop paths at the end.
 - **If those reads fail, use the scratchpad copy. Freeing disk space is the real fix.**
 

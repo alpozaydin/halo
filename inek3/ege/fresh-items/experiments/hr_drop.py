@@ -1,8 +1,8 @@
 import sys, collections
 from pathlib import Path
-sys.path.insert(0, "/Users/egemert/Developer/halo-competition/team-repos/halo-private")
+sys.path.insert(0, str(Path(__file__).resolve().parents[4]))
 from inek3.ecg.labels import load_records, load_heart_rates, SPLIT_FOLDS
-S = Path("/private/tmp/claude-501/s/393081859589/scratchpad")
+S = Path("scratch")
 ptb = S / "dl-ptbxl-meta"
 for col in ("HR_Ventr_Global", "HR__Global"):
     hr = load_heart_rates(S / "dl-ptbxlplus/12sl_features.csv", col)

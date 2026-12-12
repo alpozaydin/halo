@@ -12,7 +12,7 @@ from geneval._paths import TEMPLATE_REL, halo_dir  # noqa: E402
 
 _H = halo_dir(Path(__file__).parent)  # r3: was parents[4]/team-repos/halo-private; None -> the test skips
 HALO_TEMPLATE = (_H if _H is not None else Path("/nonexistent-halo")) / TEMPLATE_REL
-HUB_TEMPLATE = Path("/private/tmp/claude-501/s/393081859589/scratchpad/dl-glimmer-cfg/chat_template.jinja")
+HUB_TEMPLATE = Path("scratch/dl-glimmer-cfg/chat_template.jinja")
 MSG = [{"role": "user", "content": "What is 2+2?"}]
 
 
@@ -69,7 +69,7 @@ def _mock(tmp, model, mode, seeds, offset, tag):
               "--seeds", str(seeds), "--seed-offset", str(offset), "--tag", tag, "--out", str(tmp)])
 
 
-@pytest.mark.skipif(not Path("/private/tmp/claude-501/s/393081859589/scratchpad/dl-r2-geneval-hf").exists(),
+@pytest.mark.skipif(not Path("scratch/dl-r2-geneval-hf").exists(),
                     reason="needs the cached datasets")
 def test_decision_blocks_a_real_drop_and_passes_noise(tmp_path):
     _mock(tmp_path, "base", "perfect", 2, 0, "base_default")

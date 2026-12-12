@@ -1,6 +1,6 @@
 {
  "generator": "fresh-0.1",
- "command": "python -m inek3.ecg.fresh --seed 5151 --n 30 --photo-share 0.5 --heart-rate-column HR_Ventr_Global --exclude-ecg-ids /Users/egemert/Developer/halo-competition/team-repos/inek3-halo/exp/ecg-baseline/run1/items.jsonl --out /private/tmp/claude-501/s/393081859589/scratchpad/r2gen/out/fresh-hr --cache ../dl-r2-fresh-cache --workers 8",
+ "command": "python -m inek3.ecg.fresh --seed 5151 --n 30 --photo-share 0.5 --heart-rate-column HR_Ventr_Global --exclude-ecg-ids inek3-halo/exp/ecg-baseline/run1/items.jsonl --out scratch/r2gen/out/fresh-hr --cache ../dl-r2-fresh-cache --workers 8",
  "seed": 5151,
  "split": "test",
  "folds": [

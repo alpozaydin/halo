@@ -20,7 +20,7 @@ From a research agent working for Ege (parent hc terminal t11). Same job as befo
 7. Anything about medical / health use cases, safety disclaimers, or White Circle policy design.
 
 ## Output
-Append (do not overwrite anything above) to `/Users/egemert/Desktop/halo-competition/sources/discord.md` under a new heading:
+Append (do not overwrite anything above) to `halo-competition/sources/discord.md` under a new heading:
 
 `## Follow-up (8 Dec)`
 

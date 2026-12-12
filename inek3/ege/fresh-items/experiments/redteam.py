@@ -1,5 +1,5 @@
 import sys, json, itertools, math, glob, collections
-sys.path.insert(0, "/private/tmp/claude-501/s/393081859589/scratchpad/r2gen/checkout")
+sys.path.insert(0, "scratch/r2gen/checkout")
 from pathlib import Path
 from inek3.ecg.fresh import dhash
 from inek3.ecg.labels import load_records, load_heart_rates
@@ -17,7 +17,7 @@ print("  clean, different records (24 recs):", q(dd))
 print("  photo, different records:", q(pp))
 print("  same record clean vs photo:", q(cp))
 print("  same record clean, seed 8 vs 123:", same)
-S = Path("/private/tmp/claude-501/s/393081859589/scratchpad")
+S = Path("scratch")
 recs = load_records(S / "dl-ptbxl-meta", load_heart_rates(S / "dl-ptbxlplus/12sl_features.csv", "HR_Ventr_Global"))
 f10 = [r for r in recs if r.fold == 10 and r.superclasses]
 N10 = len(f10)
