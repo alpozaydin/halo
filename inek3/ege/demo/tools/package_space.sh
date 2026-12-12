@@ -15,14 +15,13 @@ mkdir -p "$OUT/contract" "$OUT/gallery"
 cp "$HERE/index.html" "$HERE/app.js" "$HERE/upload.js" "$HERE/style.css" "$OUT/"
 cp "$HERE/space/README.md" "$OUT/README.md"
 cp -R "$HERE/gallery/display" "$HERE/gallery/thumb" "$OUT/gallery/"
-# The full write-up page and its figures (built by tools/build_writeup_page.py). The demo links to it.
-if [ ! -f "$HERE/writeup.html" ] || [ ! -d "$HERE/writeup" ]; then
-  echo "error: writeup.html or writeup/ is missing. Run tools/build_writeup_page.py first." >&2
+# The write-up (writeup.html, from tools/build_blog_page.py), the full report (report.html, from tools/build_writeup_page.py) and their figures.
+if [ ! -f "$HERE/writeup.html" ] || [ ! -f "$HERE/report.html" ] || [ ! -d "$HERE/writeup" ]; then
+  echo "error: writeup.html, report.html or writeup/ is missing. Run tools/build_blog_page.py and tools/build_writeup_page.py first." >&2
   exit 1
 fi
 cp "$HERE/writeup.html" "$OUT/"
-# The short blog post (built by tools/build_blog_page.py), when it exists.
-if [ -f "$HERE/blog.html" ]; then cp "$HERE/blog.html" "$OUT/"; fi
+cp "$HERE/report.html" "$OUT/"
 cp -R "$HERE/writeup" "$OUT/"
 if [ -f "$HERE/contract/stored_outputs.json" ]; then
   cp "$HERE/contract/stored_outputs.json" "$OUT/contract/"

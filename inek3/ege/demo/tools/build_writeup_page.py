@@ -1,4 +1,6 @@
-"""Build the full write-up as a page of the demo Space: writeup.html plus its five figures in writeup/.
+"""Build the full technical report as a page of the demo Space: report.html plus its five figures in writeup/.
+
+The short write-up that judges open first is writeup.html, built by tools/build_blog_page.py from blog.md.
 
 The source is the team repo's writeup/draft.md and its figures (inek3-halo, folder writeup/). Run from the demo folder:
 
@@ -76,11 +78,11 @@ page = f"""<!doctype html>
 <body>
   <div class="banner"><strong>Research work. Not a medical device.</strong> Never use it to make a decision about anyone's care.</div>
   <main>
-    <nav><a href="index.html">Back to the demo</a></nav>
+    <nav><a href="writeup.html">Short write-up</a> · <a href="index.html">Demo</a></nav>
 {body}
   </main>
 </body>
 </html>
 """
-(here / "writeup.html").write_text(page)
-print(f"writeup.html: {len(text.split())} words, {len(figs)} figures, {len(tbd)} placeholders")
+(here / "report.html").write_text(page)
+print(f"report.html: {len(text.split())} words, {len(figs)} figures, {len(tbd)} placeholders")

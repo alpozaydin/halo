@@ -13,7 +13,7 @@ models:
 ---
 
 Research demo and write-up for team inek[3], White Circle Halo Competition (track ft-meta).
-Muse Glimmer 30B fine-tuned with Halo to read 12-lead ECG images. The full write-up is `writeup.html`.
+Muse Glimmer 30B fine-tuned with Halo to read 12-lead ECG images. The write-up is `writeup.html`, and the full technical report is `report.html`.
 
 Not a medical device. Not for clinical use.
 

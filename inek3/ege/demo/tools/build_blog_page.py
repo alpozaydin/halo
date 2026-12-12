@@ -1,10 +1,10 @@
-"""Build the short blog post as a page of the demo Space: blog.html, with its figures in writeup/.
+"""Build the short write-up as the page judges open first: writeup.html on the demo Space, figures in writeup/.
 
 The source is the team repo's writeup/blog.md and its figures (inek3-halo, folder writeup/). Run from the demo folder:
 
     uv run --no-project --with markdown python tools/build_blog_page.py <inek3-halo>/writeup
 
-Placeholders of the form [[TBD ...]] stop the build. The full report stays in writeup.html (build_writeup_page.py).
+Placeholders of the form [[TBD ...]] stop the build. The full technical report is report.html (build_writeup_page.py).
 """
 import argparse
 import html
@@ -95,10 +95,10 @@ page = f"""<!doctype html>
   <div class="banner"><strong>Research work. Not a medical device.</strong> Never use it to make a decision about anyone's care.</div>
   <main>
 {body}
-    <footer><a href="index.html">Demo</a> · <a href="writeup.html">Full technical report</a></footer>
+    <footer><a href="index.html">Demo</a> · <a href="report.html">Full technical report</a></footer>
   </main>
 </body>
 </html>
 """
-(here / "blog.html").write_text(page)
-print(f"blog.html: {len(text.split())} words, {len(figs)} figures")
+(here / "writeup.html").write_text(page)
+print(f"writeup.html: {len(text.split())} words, {len(figs)} figures")
