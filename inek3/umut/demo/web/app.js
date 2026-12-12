@@ -14,7 +14,7 @@
   const MAX_SIDE = 2400; // px; the server resizes to 2016 x 1568
   const RETRY_MS = 10000;
   const GIVE_UP_MS = 25 * 60 * 1000;
-  const COLD_HINT = "about 3 minutes"; // measured Dec 13 on a B200: vLLM is ready 130 s after the container starts
+  const COLD_HINT = "3 to 4 minutes"; // measured Dec 13 on an A100-80GB: vLLM is ready 188 s after the container starts
 
   const RHYTHMS = ["SR", "AFIB", "STACH", "SBRAD"];
   const GROUPS = ["NORM", "MI", "STTC", "CD", "HYP"];
