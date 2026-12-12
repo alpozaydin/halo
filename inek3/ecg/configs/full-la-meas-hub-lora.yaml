@@ -18,8 +18,8 @@ use_liger_kernel: false
 
 # --- Dataset ---
 dataset:                              # one Hub repo, two configs, in the order of the run's two files
-- HUmutI/inek3-ecg-sft-v2:ecg         # 19,591 ECG rows; the picture's file bytes are in `images`
-- HUmutI/inek3-ecg-sft-v2:replay      # the 6,900 fresh replay rows, 26.0% of this mix; `images` is the empty list
+- inek3/inek3-ecg-sft-v2:ecg         # 19,591 ECG rows; the picture's file bytes are in `images`
+- inek3/inek3-ecg-sft-v2:replay      # the 6,900 fresh replay rows, 26.0% of this mix; `images` is the empty list
 conversation_field: prompt
 images_field: images                  # fills the image placeholder of each ECG row
 reasoning_effort_field: reasoning_effort

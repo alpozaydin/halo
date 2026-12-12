@@ -102,15 +102,15 @@ optimization:
 # 5. Post-training tracks                                                                         (ft-* only)
 # ------------------------------------------------------------------------------------------------------------
 finetune:
-  checkpoint: "HUmutI/inek3-ecg-glimmer-lora"        # HuggingFace repo with your checkpoint or adapter. Private while you work.
+  checkpoint: "inek3/inek3-ecg-glimmer-lora"        # HuggingFace repo with your checkpoint or adapter. Private while you work.
                         # Make it public for your final submission.
   recipe: "inek3/ecg/configs/full-la-meas-hub-lora.yaml"            # path of the Halo config you trained with
   command: "HALO_MASK_TURN_START_ROUTE=76976 python scripts/training/sft.py inek3/ecg/configs/full-la-meas-hub-lora.yaml --seed=42 --data_seed=42"           # the training command you ran. Its seed goes in result.seed.
-  dataset: "HUmutI/inek3-ecg-sft-v2"           # where your FULL training dataset is, on HuggingFace
+  dataset: "inek3/inek3-ecg-sft-v2"           # where your FULL training dataset is, on HuggingFace
   dataset_code: "inek3/ecg/build_dataset.py (ECG and abstain rows), inek3/ege/general-eval/geneval/replay.py (replay rows), inek3/ecg/export_hf.py (the Hub form of both)"      # path of the code that generated it
   generated_with: ["modal: meta-models/Muse-Glimmer-30B"]    # models that generated the data, each as "<service>: <model>"
-  eval_command: "python3 -m inek3.ecg.run_eval --model ecg --seeds 0 --rows hf:HUmutI/inek3-ecg-eval@f42a2f5b4efd992cb5a6038188ad2b47acd5b8f4:test.jsonl --controls hf:HUmutI/inek3-ecg-eval@f42a2f5b4efd992cb5a6038188ad2b47acd5b8f4:test-controls.jsonl --prevalence inek3/ecg/prevalence-full-la-meas.json --part frozen --variant clean --answer-route user --reasoning-effort low --max-tokens 1536 --conditions image,blank,text_only --workers 32 --out /tmp/inek3-eval/ecg"      # ONE command that scores a model. We run it on the base model and on yours, 3 seeds.
-  eval_data: "HUmutI/inek3-ecg-eval at revision f42a2f5b4efd992cb5a6038188ad2b47acd5b8f4: test.jsonl (fold-10 rows, clean and photo), test-controls.jsonl (abstention controls) and their images"         # where your eval data is. Scores for the base model and yours go in result.baseline/.value
+  eval_command: "python3 -m inek3.ecg.run_eval --model ecg --seeds 0 --rows hf:inek3/inek3-ecg-eval@f42a2f5b4efd992cb5a6038188ad2b47acd5b8f4:test.jsonl --controls hf:inek3/inek3-ecg-eval@f42a2f5b4efd992cb5a6038188ad2b47acd5b8f4:test-controls.jsonl --prevalence inek3/ecg/prevalence-full-la-meas.json --part frozen --variant clean --answer-route user --reasoning-effort low --max-tokens 1536 --conditions image,blank,text_only --workers 32 --out /tmp/inek3-eval/ecg"      # ONE command that scores a model. We run it on the base model and on yours, 3 seeds.
+  eval_data: "inek3/inek3-ecg-eval at revision f42a2f5b4efd992cb5a6038188ad2b47acd5b8f4: test.jsonl (fold-10 rows, clean and photo), test-controls.jsonl (abstention controls) and their images"         # where your eval data is. Scores for the base model and yours go in result.baseline/.value
   post: ""              # FOR YOUR FINAL SUBMISSION: address of your post on X (https://x.com/<you>/status/<number>)
                         # about what you fine-tuned with Halo, with a link to your writeup
 
@@ -179,6 +179,6 @@ extra:           # for example {model: "openai/gpt-oss-20b", reference_row: "gpt
   dataset_revision: "97e8599e76938c3a43523067785bcfff44d832d1"
   eval_data_revision: "f42a2f5b4efd992cb5a6038188ad2b47acd5b8f4"
   vllm_image: "public.ecr.aws/whitecircle/halo:vllm-0.32.0-1.3.0"
-  vllm_launch: "bash inek3/ecg/serve.sh HUmutI/inek3-ecg-glimmer-lora"
+  vllm_launch: "bash inek3/ecg/serve.sh inek3/inek3-ecg-glimmer-lora"
   fresh_items_command: "bash inek3/ecg/fresh.sh <seed> 200 /tmp/inek3-fresh --pool fresh --measurement-lines --heart-rate-column HR_Ventr_Global"
   fresh_items_eval_command: "python3 -m inek3.ecg.run_eval --model ecg --seeds 0 --rows /tmp/inek3-fresh/items.jsonl --part fresh --variant clean --prevalence inek3/ecg/prevalence-full-la-meas.json --answer-route user --reasoning-effort low --max-tokens 1536 --conditions image,blank,text_only --workers 32 --out /tmp/inek3-fresh-eval/ecg"
