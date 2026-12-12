@@ -505,7 +505,7 @@
         ? `${q.answer_route}: the chat template opens the answer channel at once, so neither model writes reasoning first`
         : "free: each model may reason before it answers"],
       ["Decoding", `temperature ${q.temperature}, reasoning strength ${q.reasoning_effort}, up to ${q.max_tokens} tokens`],
-      ["Seed", q.seed != null ? `${q.seed}, the first of the evaluation's seeds. At temperature 0 it does not change the answer.` : "none"],
+      ["Seed", q.seed != null ? `${q.seed}, the first of the evaluation's seeds. At temperature 0 seeds 1 and 2 change few answers (S 0.865, 0.865, 0.866).` : "none"],
       ["Probabilities", q.top_logprobs ? `top ${q.top_logprobs} alternatives at each yes/no word, as in the evaluation` : "exact yes/no tokens"],
       ["System message", q.system_message == null ? "none, as in training" : q.system_message],
       ["Request contract", q.contract_sha],

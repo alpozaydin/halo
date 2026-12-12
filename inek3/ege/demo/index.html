@@ -69,7 +69,9 @@
     <aside class="examples" aria-labelledby="examples-h">
       <h2 id="examples-h">Examples</h2>
       <p class="examples-note" id="examples-note">Six PTB-XL test records (fold 10, never trained on), one per kind, drawn by a fixed seed, and two
-        controls. The answers are the ones our test run recorded for these exact images (<a href="#examples-how">how</a>).</p>
+        controls. The answers are the ones our test run recorded for these exact images (<a href="#examples-how">how</a>).
+        Some are wrong: on the <a href="?example=mi-16532">myocardial infarction record</a> our model gets the heart rate right
+        and misses the heart attack.</p>
       <ul class="example-list" id="example-list"></ul>
     </aside>
 
@@ -141,8 +143,8 @@
       <li><strong>Rhythm:</strong> balanced accuracy 0.55 → 0.96 (0.5 is guessing, 1.0 is perfect).</li>
       <li><strong>Diagnostic classes:</strong> balanced accuracy 0.54 → 0.77.</li>
       <li><strong>Heart rate:</strong> average error 22 → 0.6 beats per minute.</li>
-      <li><strong>Overall score:</strong> +31.7 points [95% interval +30.0, +33.5] over the base model (seed 0; seeds 0 to 2 give
-        +31.5 to +31.7). On 200 newly drawn test images, +28.7 [+22.4, +34.3].</li>
+      <li><strong>Overall score:</strong> +31.7 points [95% interval +30.0, +33.5] over the base model (seed 0, and +31.6 and +31.7
+        on seeds 1 and 2). On 200 newly drawn test images, +28.7 [+22.4, +34.3].</li>
       <li><strong>General skills:</strong> no clear drop at the default reasoning effort, small drops in knowledge and tool
         use at low effort.</li>
     </ul>
@@ -163,7 +165,7 @@
         person to check, never an autonomous decision.</p>
       <p><strong>Not a medical device.</strong> Not prospectively tested and not for clinical decisions. All PTB-XL records come from
         one German institution, recorded 1989–1996 on Schiller devices. The labels are the reference standard PTB-XL provides,
-        which contains known errors. Hosted readings send the image to a GPU server. The model itself can run locally.</p>
+        which contains known errors. A live reading, when a model server is connected, sends the image to a GPU server. The model itself can run locally.</p>
       <p><strong>Photos:</strong> the model learned part of its time scale from our image size. On real phone photos of printed
         ECGs it reads the heart rate too high almost every time (by 7 bpm at the median), and on another group's ECG images
         by about 21%. Fill the frame with the page, and check any rate it gives.</p>
@@ -179,7 +181,7 @@
     </section>
 
     <section id="team"><h3>Team</h3>
-      <p>Team inek[3]: Alp Özaydın (team lead), Ege Mert Balcık, Hüseyin Umut Işık, Ahmet Erdem Pamuk.</p>
+      <p>Team inek[3]: Alp Özaydın (team lead), Ege Mert Balçık, Hüseyin Umut Işık, Ahmet Erdem Pamuk.</p>
     </section>
   </article>
 
