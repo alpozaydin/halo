@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>ECG photo reader · Muse Glimmer 30B fine-tuned with Halo</title>
+  <title>ECG image reader · Muse Glimmer 30B fine-tuned with Halo</title>
   <meta name="description" content="Research demo and writeup: Muse Glimmer 30B fine-tuned with Halo to read photos of paper 12-lead ECGs. Not a medical device.">
   <link rel="stylesheet" href="style.css">
 </head>
@@ -16,7 +16,7 @@
 
   <header class="masthead">
     <div class="masthead-text">
-      <h1>Reading paper ECGs from a photo</h1>
+      <h1>Reading a 12-lead ECG from an image</h1>
       <p class="byline"><strong>Team lead:</strong> <a href="https://github.com/alpozaydin">@alpozaydin</a> · team inek[3] · White Circle Halo Competition, track ft-meta</p>
       <p class="lede">Muse Glimmer 30B, fine-tuned with Halo on rendered PTB-XL ECGs. Given a 12-lead ECG image, it first
         measures the heart rate, P waves, QRS duration and QRS axis. Then it answers nine yes/no statements and lists the
@@ -58,6 +58,7 @@
         <button class="btn btn-primary" id="read-btn" type="button" disabled>Read this ECG</button>
       </div>
       <p class="upload-hint" id="upload-hint" role="status" hidden></p>
+      <p class="recorded-note">Live reading is off. Pick an example: each one shows the answers both models gave to that exact image in our test run.</p>
       <p class="privacy">Photos: JPEG, PNG, WebP or HEIC where this browser opens it. Hold the phone straight above the
         page so the page fills the frame. In the team's tests the heart rate read too high when the page filled less of
         the picture.</p>
@@ -140,8 +141,8 @@
       <li><strong>Rhythm:</strong> balanced accuracy 0.55 → 0.96 (0.5 is guessing, 1.0 is perfect).</li>
       <li><strong>Diagnostic classes:</strong> balanced accuracy 0.54 → 0.77.</li>
       <li><strong>Heart rate:</strong> average error 22 → 0.6 beats per minute.</li>
-      <li><strong>Overall score:</strong> +31.7 points [95% interval +30.0, +33.5] over the base model, the same within
-        0.1 point over three seeds. On 200 newly drawn test images, +28.7 [+22.4, +34.3].</li>
+      <li><strong>Overall score:</strong> +31.7 points [95% interval +30.0, +33.5] over the base model (seed 0; seeds 0 to 2 give
+        +31.5 to +31.7). On 200 newly drawn test images, +28.7 [+22.4, +34.3].</li>
       <li><strong>General skills:</strong> no clear drop at the default reasoning effort, small drops in knowledge and tool
         use at low effort.</li>
     </ul>

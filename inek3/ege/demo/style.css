@@ -88,6 +88,9 @@ h3 { font-size: var(--t-base); margin: 0 0 0.3rem; }
 .btn:disabled { opacity: 0.5; cursor: not-allowed; }
 .only-touch { display: none; }
 @media (pointer: coarse) { .only-touch { display: inline-flex; } }
+.recorded-note { display: none; margin: 0.9rem 0 0; font-size: var(--t-sm); color: var(--ink-soft); max-width: var(--measure); }
+.recorded-only .recorded-note { display: block; }
+.recorded-only .actions, .recorded-only .privacy, .recorded-only .upload-hint, .recorded-only .sheet-hint { display: none; }
 .privacy { margin: 0.7rem 0 0; font-size: var(--t-sm); color: var(--ink-soft); max-width: var(--measure); }
 
 /* examples */

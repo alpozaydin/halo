@@ -32,7 +32,7 @@
   };
   const KIND = { clean: "Clean print", photo: "Photo style", hard: "Hard to read", blank: "No ECG" };
   const STATUS_TEXT = {
-    mock: "Example answers only. Uploads are off.",
+    mock: "Recorded answers. Live reading is off.",
     cold: "Model asleep. It starts when you add a photo.",
     starting: "Model starting on a GPU. This takes a few minutes.",
     warm: "Model ready",
@@ -323,7 +323,7 @@
     body.append(groupRow("Summary lines"));
     if (q.with_measurements === false) body.append(rateRow(base, ecg, ref, q));
     body.append(boxedRow(base, ecg, ref));
-    body.append(timeRow(base, ecg));
+    if (base.latency_ms != null || ecg.latency_ms != null) body.append(timeRow(base, ecg));
 
     $("tally").textContent = tally(base, ecg, truth);
     $("raw-base").textContent = base.content || "(empty)";
@@ -555,6 +555,11 @@
   }
 
   async function init() {
+    if (!LIVE) document.body.classList.add("recorded-only");
+    for (const a of document.querySelectorAll('a[href^="#todo"]')) {
+      const p = a.closest("p");
+      if (p && p.firstElementChild === a) p.hidden = true; else a.hidden = true;
+    }
     wire();
     try {
       data = params.get("data") === "stub" ? await load("stub_outputs.json")
@@ -567,6 +572,7 @@
     await checkHealth();
     if (FORCED && !(LIVE && FORCED === "down")) forceState(FORCED);
     else if (FORCED === "down") forceState("down");
+    else if (!LIVE) selectExample(data.gallery.find((g) => g.id === params.get("example")) || data.gallery[0], false);
   }
 
   init();
