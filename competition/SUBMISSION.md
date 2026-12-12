@@ -10,7 +10,7 @@ update this file in the same commit as the manifest, and state no number here th
 - Category (optimization tracks): not applicable, post-training track
 - Best-use tracks: modal, white-circle (what ran on each is in section 6 of the manifest and in the write-up's "Platforms used")
 - Team lead: @alpozaydin
-- Write-up: <!-- the address in writeup -->
+- Write-up: https://inek3-ecg-image-reader.static.hf.space/writeup.html
 - Post on X: <!-- the address in finetune.post -->
 - Trajectories: <!-- the entries of trajectories, or why there are none -->
 - Branch of the public fork that holds the final code: work

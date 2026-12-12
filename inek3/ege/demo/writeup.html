@@ -32,7 +32,7 @@
 <h1>Reading ECG images with Muse Glimmer 30B</h1>
 <p><em>Team inek[3] · Alp Özaydın, Ege Mert Balçık, Hüseyin Umut Işık, Ahmet Erdem Pamuk</em><br />
 <em>Team lead: @alpozaydin · Halo post-training track ft-meta</em><br />
-<em><mark class="tbd">TBD links: demo · adapter · training data · eval data · code</mark></em></p>
+<em><a href="https://huggingface.co/spaces/inek3/ecg-image-reader">Demo</a> · <a href="https://inek3-ecg-image-reader.static.hf.space/writeup.html">write-up</a> · <a href="https://huggingface.co/inek3/inek3-ecg-glimmer-lora">adapter</a> · <a href="https://huggingface.co/datasets/inek3/inek3-ecg-sft-v2">training data</a> · <a href="https://huggingface.co/datasets/inek3/inek3-ecg-eval">eval data</a> · <a href="https://github.com/alpozaydin/halo/tree/work">code</a></em></p>
 <h2>What changed</h2>
 <p>An electrocardiogram (ECG) records the heart's electrical activity. Can an open model read the trace when all a researcher has is a picture?</p>
 <p><strong>On clean images, our score rose from 0.549 to 0.865.</strong> We trained a small set of extra weights called a LoRA adapter for <code>meta-models/Muse-Glimmer-30B</code>. We used Halo and one B200 on Modal. The final run took about 9 hours and cost $66.87.</p>
@@ -469,7 +469,7 @@ HYP: no
 <li><strong>No clinical test.</strong> We have no prospective test of patient care, and no test showing that reframing a phone photo makes it reliable.</li>
 </ul>
 <h2>10. Reproduce the main result</h2>
-<p>Use our Halo fork (<mark class="tbd">TBD: repo link</mark>) from its root on one B200. The Hub names here are the ones in the current recipe. <mark class="tbd">TBD: the repos are private until we submit</mark></p>
+<p>Use our Halo fork (<a href="https://github.com/alpozaydin/halo/tree/work">alpozaydin/halo, branch work</a>) from its root on one B200. The Hub names here are the ones in the current recipe.</p>
 <p><strong>Serve.</strong> In <code>public.ecr.aws/whitecircle/halo:vllm-0.32.0-1.3.0</code>, start one server for both models. Leave it running.</p>
 <pre><code class="language-bash">bash inek3/ecg/serve.sh inek3/inek3-ecg-glimmer-lora
 </code></pre>
@@ -530,7 +530,7 @@ score_pair /tmp/inek3-fresh-eval 0 --rows /tmp/inek3-fresh/items.jsonl --part fr
 <tr>
 <td>Hugging Face</td>
 <td>Share weights, examples, training data and evaluation rows. Run the separate reward study on H200 Jobs</td>
-<td>26,491 training rows in two configurations and 6.6 GB of evaluation data <mark class="tbd">TBD: public ids, demo</mark>. $76.75 of Jobs credits</td>
+<td>26,491 training rows in two configurations and 6.6 GB of evaluation data. Ids: adapter <code>inek3/inek3-ecg-glimmer-lora</code>, training data <code>inek3/inek3-ecg-sft-v2</code>, evaluation data <code>inek3/inek3-ecg-eval</code>, and the <a href="https://huggingface.co/spaces/inek3/ecg-image-reader">demo</a>. $76.75 of Jobs credits</td>
 </tr>
 <tr>
 <td>OpenAI API</td>

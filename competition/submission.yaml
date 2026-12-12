@@ -121,7 +121,7 @@ finetune:
 # much, and why. A platform you don't disclose there can't count toward its partner's track.
 partner:
   used: "Modal let us share rendered ECGs, replay data and checkpoints across jobs (inek3/modal/ecg_pipeline.py). One B200 trained the submitted adapter in 535.7 minutes for $66.87. We also ran selection, general checks and evaluation there. In a separate experiment Modal Sandboxes isolated generated Python without network access (inek3/cardiolab/). Each main training arm ran 228 episodes. White Circle applied four policies to 1,433 nonempty replies in the chat audit (about $7.17, inek3/whitecircle/). Those policies missed conditional emergency advice. In the separate experiment a White Circle judge saw code output and supplied 8% of the reward (inek3/cardiolab/reward_v4.py). Calibration, training and audit used 270 message and 2,428 tool events. See the write-up appendix for the completion tradeoff. We also used OpenRouter for the initial base test and for Gemini 4 Carbon and Claude Opus 5.5 on development images (inek3/ecg/frontier.py)."
-  url: ""           # where to look at what you built, for example a demo
+  url: "https://huggingface.co/spaces/inek3/ecg-image-reader"           # where to look at what you built, for example a demo
   video: ""
 
 # ------------------------------------------------------------------------------------------------------------
@@ -157,7 +157,7 @@ builds_on:          # anyone else's published work you reused. You only get cred
   - "ECG-Image-Database (Reyna et al., Kaggle physionet/ecg-image-database, CC BY-ND 4.0): printed, scanned and photographed PTB-XL pages, used only to test. We publish scores and record ids, not the images"
   - "ECGBench (PULSE-ECG/ECGBench, no licence stated): PULSE's PTB-XL test images, used only to test. We publish ids, scores and scripts"
   - "LUDB 1.0.1 (PhysioNet, ODC-By 1.0): used only to test the adapters of the stage-2 RL side experiment"
-writeup: ""         # address of your writeup on your HuggingFace Space or on Lovable, open to anyone
+writeup: "https://inek3-ecg-image-reader.static.hf.space/writeup.html"         # address of your writeup on your HuggingFace Space or on Lovable, open to anyone
                     # without signing in. Required with final_review: true. Keep it online until results
                     # are out. Cover: what you did and why, method, results, how to
                     # reproduce, third-party materials, your team lead (Team lead: @your-github-handle), and
