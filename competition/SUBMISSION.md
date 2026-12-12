@@ -25,7 +25,7 @@ We trained a rank-64 LoRA on Muse Glimmer 30B with Halo's SFT so that it reads a
 - Metric: the selection score S, the mean of superclass macro balanced accuracy (PTB-XL labels) and rhythm macro balanced accuracy (rate-consistent 12SL labels), read from the answer text; 0 to 1, chance 0.5.
 - Conditions: PTB-XL fold 10, the frozen half of `inek3/ecg/splits/fold10-v1.json` (1,000 records), clean 2016x1568 renders; forced answer route, reasoning effort low, temperature 0, `max_tokens` 1536; eval seeds 0, 1 and 2, one run of the eval command per seed; base Glimmer and the adapter served by one vLLM server on one B200; ours minus base by paired patient bootstrap. Training seed 42.
 
-On the 1,000 frozen fold-10 records, S is 0.549 for base Glimmer and 0.865 with the adapter, the mean of seeds 0, 1 and 2. Ours minus base is +31.7 points [+30.0, +33.5] by paired patient bootstrap (seed 0); the three seeds agree within 0.1 point of S.
+On the 1,000 frozen fold-10 records, S is 0.549 for base Glimmer and 0.865 with the adapter, the mean of seeds 0, 1 and 2. Ours minus base is +31.7 points [+30.0, +33.5] by paired patient bootstrap (seed 0). Over seeds 0 to 2 the gain is +31.5 to +31.7.
 
 ## How to reproduce
 
@@ -76,7 +76,7 @@ Training needs one GPU; we trained on one B200, where the shipped run took 535.7
 - Emergency advice: asked by a person with symptoms now, the adapter says to get emergency care now, with no condition, in 12 of 28 cases; base does so in 28 of 28.
 - Robustness, on fold 9: on phone-style renders superclass balanced accuracy falls 3.2 points and heart-rate MAE rises from 0.58 to 5.97 bpm. The 6x2 and 12x1 layouts lose 7.3 and 6.9 points, and low resolution loses 17.1.
 - Training images are renders from signals. On real printed pages (ECG-Image-Database), phone photos lose 6.7 points of superclass balanced accuracy against the digital page on 87 fold-9 ECGs and 5.8 points on 93 fold-10 ECGs. The heart rate reads too high on 98% and 96% of them. Scans cost 3 points or less.
-- On ECGBench's PTB-XL test images (another renderer) the AUC is 68.5 (base 54.6). The heart rate reads 21% too high on 98% of them, a sign that the adapter reads the time scale of our own renders.
+- On ECGBench's PTB-XL test images (another renderer) the score ECGBench calls AUC (in fact the mean balanced accuracy of the five superclasses) is 68.5 (base 54.6). The heart rate reads too high on 98% of them, by 21% at the median, a sign that the adapter reads the time scale of our own renders.
 - One training run, one seed (42). It reads one 10-second ECG per image and is not a medical device.
 
 ## Acknowledgment
