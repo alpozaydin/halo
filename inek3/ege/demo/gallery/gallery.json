@@ -32,7 +32,12 @@
      "NORM"
     ],
     "heart_rate": 76,
-    "source": "PTB-XL 1.0.3 statements; heart rate PTB-XL+ 1.0.1 12SL"
+    "source": "PTB-XL 1.0.3 statements; heart rate and measurements PTB-XL+ 1.0.1 12SL",
+    "measurements": {
+     "p_waves": "present",
+     "qrs_duration_ms": 100,
+     "qrs_axis_deg": -20
+    }
    },
    "display": "gallery/display/14170-clean.jpg",
    "thumb": "gallery/thumb/14170-clean.jpg"
@@ -67,7 +72,12 @@
      "STTC"
     ],
     "heart_rate": 93,
-    "source": "PTB-XL 1.0.3 statements; heart rate PTB-XL+ 1.0.1 12SL"
+    "source": "PTB-XL 1.0.3 statements; heart rate and measurements PTB-XL+ 1.0.1 12SL",
+    "measurements": {
+     "p_waves": "absent",
+     "qrs_duration_ms": 110,
+     "qrs_axis_deg": 67
+    }
    },
    "display": "gallery/display/318-clean.jpg",
    "thumb": "gallery/thumb/318-clean.jpg"
@@ -101,7 +111,12 @@
      "MI"
     ],
     "heart_rate": 81,
-    "source": "PTB-XL 1.0.3 statements; heart rate PTB-XL+ 1.0.1 12SL"
+    "source": "PTB-XL 1.0.3 statements; heart rate and measurements PTB-XL+ 1.0.1 12SL",
+    "measurements": {
+     "p_waves": "present",
+     "qrs_duration_ms": 132,
+     "qrs_axis_deg": -15
+    }
    },
    "display": "gallery/display/14937-clean.jpg",
    "thumb": "gallery/thumb/14937-clean.jpg"
@@ -136,7 +151,12 @@
      "NORM"
     ],
     "heart_rate": 106,
-    "source": "PTB-XL 1.0.3 statements; heart rate PTB-XL+ 1.0.1 12SL"
+    "source": "PTB-XL 1.0.3 statements; heart rate and measurements PTB-XL+ 1.0.1 12SL",
+    "measurements": {
+     "p_waves": "present",
+     "qrs_duration_ms": 92,
+     "qrs_axis_deg": 52
+    }
    },
    "display": "gallery/display/892-photo.jpg",
    "thumb": "gallery/thumb/892-photo.jpg"
@@ -171,7 +191,12 @@
      "NORM"
     ],
     "heart_rate": 54,
-    "source": "PTB-XL 1.0.3 statements; heart rate PTB-XL+ 1.0.1 12SL"
+    "source": "PTB-XL 1.0.3 statements; heart rate and measurements PTB-XL+ 1.0.1 12SL",
+    "measurements": {
+     "p_waves": "present",
+     "qrs_duration_ms": 96,
+     "qrs_axis_deg": 37
+    }
    },
    "display": "gallery/display/5915-photo.jpg",
    "thumb": "gallery/thumb/5915-photo.jpg"
@@ -207,7 +232,12 @@
      "MI"
     ],
     "heart_rate": 56,
-    "source": "PTB-XL 1.0.3 statements; heart rate PTB-XL+ 1.0.1 12SL"
+    "source": "PTB-XL 1.0.3 statements; heart rate and measurements PTB-XL+ 1.0.1 12SL",
+    "measurements": {
+     "p_waves": "present",
+     "qrs_duration_ms": 126,
+     "qrs_axis_deg": -41
+    }
    },
    "display": "gallery/display/5826-photo.jpg",
    "thumb": "gallery/thumb/5826-photo.jpg"
@@ -246,7 +276,12 @@
      "MI"
     ],
     "heart_rate": 56,
-    "source": "PTB-XL 1.0.3 statements; heart rate PTB-XL+ 1.0.1 12SL"
+    "source": "PTB-XL 1.0.3 statements; heart rate and measurements PTB-XL+ 1.0.1 12SL",
+    "measurements": {
+     "p_waves": "present",
+     "qrs_duration_ms": 126,
+     "qrs_axis_deg": -41
+    }
    },
    "display": "gallery/display/5826-hard.jpg",
    "thumb": "gallery/thumb/5826-hard.jpg"

@@ -15,6 +15,11 @@ What it does (all seeded, all recorded in gallery/gallery.json):
 Run (venv with the ecg-image-kit deps, e.g. scratchpad/venv-eik):
   INEK3_ROOT=<patched checkout> python -I -B build_gallery.py --ptbxl <dir> --kit <ecg-image-kit> \
       --hr-csv <ptb-xl-plus 12sl_features.csv> --out ../gallery
+
+The reference also carries the 12SL measurements the answer's format (b) lines state (P waves, QRS duration, QRS
+axis; labels.load_measurements, rounded as report.measurement_lines rounds them). To add them to an existing
+gallery.json without rendering again (R10, Dec 11):
+  python -I -B build_gallery.py --add-measurements <12sl_features.csv> --out ../gallery
 """
 
 from __future__ import annotations
@@ -31,7 +36,7 @@ sys.path.insert(0, os.environ.get("INEK3_ROOT", "/Users/egemert/Developer/halo-c
 from PIL import Image, ImageEnhance, ImageFilter  # noqa: E402
 
 from inek3.ecg.build_dataset import build_row  # noqa: E402
-from inek3.ecg.labels import load_heart_rates, load_records  # noqa: E402
+from inek3.ecg.labels import load_heart_rates, load_measurements, load_records  # noqa: E402
 from inek3.ecg.render import IMAGE_SIZES, JPEG_QUALITY, RenderJob, render_all  # noqa: E402
 
 SELECT_SEED = 20261208
@@ -50,6 +55,30 @@ STRATA = [
     ("mi", "Myocardial infarction", "photo", lambda r: "MI" in r.superclasses and r.rhythms == {"SR"}),
 ]
 HARD_FROM = "mi"  # the degraded image starts from this stratum's photo render
+
+
+def measurement_ref(m: dict[str, float] | None) -> dict | None:
+    """The 12SL values of report.measurement_lines, rounded as it rounds them: P waves, QRS duration, QRS axis."""
+    if m is None:
+        return None
+    return {"p_waves": "present" if m["p_found"] else "absent", "qrs_duration_ms": round(m["qrs_ms"]),
+            "qrs_axis_deg": round(m["axis_deg"])}
+
+
+SOURCE = "PTB-XL 1.0.3 statements; heart rate and measurements PTB-XL+ 1.0.1 12SL"
+
+
+def add_measurements(csv: Path, out: Path) -> None:
+    """Add reference measurements to every gallery item with a reference; nothing else changes."""
+    meas = load_measurements(csv)
+    path = out / "gallery.json"
+    gallery = json.loads(path.read_text())
+    for it in gallery["items"]:
+        if it.get("reference") is not None:
+            it["reference"]["measurements"] = measurement_ref(meas.get(it["ecg_id"]))
+            it["reference"]["source"] = SOURCE
+            print(it["id"], it["reference"]["heart_rate"], it["reference"]["measurements"])
+    path.write_text(json.dumps(gallery, indent=1))
 
 
 def sha(path: Path) -> str:
@@ -85,15 +114,22 @@ def web_copies(src: Path, out: Path, stem: str) -> dict:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--ptbxl", type=Path, required=True)
-    ap.add_argument("--kit", type=Path, required=True)
-    ap.add_argument("--hr-csv", type=Path, required=True)
+    ap.add_argument("--ptbxl", type=Path)
+    ap.add_argument("--kit", type=Path)
+    ap.add_argument("--hr-csv", type=Path)
+    ap.add_argument("--add-measurements", type=Path, metavar="CSV", help="only add 12SL measurements to gallery.json")
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--workers", type=int, default=3)
     args = ap.parse_args()
     out = args.out.resolve()
+    if args.add_measurements:
+        add_measurements(args.add_measurements, out)
+        return
+    if not (args.ptbxl and args.kit and args.hr_csv):
+        ap.error("--ptbxl, --kit and --hr-csv are required to build the gallery")
 
     hr = load_heart_rates(args.hr_csv, HR_COLUMN)
+    meas = load_measurements(args.hr_csv)
     pool = [r for r in load_records(args.ptbxl, hr)
             if r.fold == 10 and r.superclasses and r.heart_rate is not None
             and (args.ptbxl / f"{r.record}.hea").exists()]
@@ -132,7 +168,8 @@ def main() -> None:
                        "seed": job.seed, "size": list(job.size)},
             "selection": {"stratum": sid, "candidates": n_cands, "seed": SELECT_SEED},
             "reference": {"rhythms": sorted(rec.rhythms), "superclasses": sorted(rec.superclasses),
-                          "heart_rate": round(rec.heart_rate), "source": "PTB-XL 1.0.3 statements; heart rate PTB-XL+ 1.0.1 12SL"},
+                          "heart_rate": round(rec.heart_rate), "measurements": measurement_ref(meas.get(rec.ecg_id)),
+                          "source": SOURCE},
             **web_copies(job.dest, out, f"{rec.ecg_id}-{variant}"),
         })
 
@@ -146,7 +183,8 @@ def main() -> None:
         "render": {"script": "photo render above, then tools/build_gallery.py degrade()", **params},
         "selection": {"stratum": f"degraded copy of {HARD_FROM}", "seed": SELECT_SEED},
         "reference": {"rhythms": sorted(hard_rec.rhythms), "superclasses": sorted(hard_rec.superclasses),
-                      "heart_rate": round(hard_rec.heart_rate), "source": "PTB-XL 1.0.3 statements; heart rate PTB-XL+ 1.0.1 12SL"},
+                      "heart_rate": round(hard_rec.heart_rate), "measurements": measurement_ref(meas.get(hard_rec.ecg_id)),
+                      "source": SOURCE},
         **web_copies(hard_dest, out, f"{hard_rec.ecg_id}-hard"),
     })
 

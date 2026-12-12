@@ -76,8 +76,8 @@ h3 { font-size: var(--t-base); margin: 0 0 0.3rem; }
 .sheet-empty { text-align: center; padding: 1.4rem; max-width: 28rem; background: rgba(255, 250, 251, 0.9); }
 .sheet-title { margin: 0; font-size: var(--t-lg); font-weight: 600; line-height: 1.2; }
 .sheet-hint { margin: 0.5rem 0 0; color: var(--ink-soft); }
-#preview { width: 100%; height: 100%; object-fit: contain; background: #fff; }
-.sheet-caption { position: absolute; left: 0; bottom: 0; margin: 0; padding: 0.25rem 0.6rem; font-size: var(--t-sm); background: rgba(253, 252, 251, 0.94); border-top-right-radius: 4px; color: var(--ink-soft); }
+#preview { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #fff; } /* a portrait upload shows whole, padded on white as the server pads it */
+.sheet-caption { position: absolute; left: 0; top: 0; margin: 0; padding: 0.25rem 0.6rem; border-bottom-right-radius: 4px; font-size: var(--t-sm); background: rgba(253, 252, 251, 0.94); color: var(--ink-soft); }
 
 /* buttons */
 .actions { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 0.9rem; align-items: center; }
@@ -88,6 +88,9 @@ h3 { font-size: var(--t-base); margin: 0 0 0.3rem; }
 .btn:disabled { opacity: 0.5; cursor: not-allowed; }
 .only-touch { display: none; }
 @media (pointer: coarse) { .only-touch { display: inline-flex; } }
+.recorded-note { display: none; margin: 0.9rem 0 0; font-size: var(--t-sm); color: var(--ink-soft); max-width: var(--measure); }
+.recorded-only .recorded-note { display: block; }
+.recorded-only .actions, .recorded-only .privacy, .recorded-only .upload-hint, .recorded-only .sheet-hint { display: none; }
 .privacy { margin: 0.7rem 0 0; font-size: var(--t-sm); color: var(--ink-soft); max-width: var(--measure); }
 
 /* examples */
@@ -193,3 +196,47 @@ tr.time th .name { font-size: var(--t-sm); }
   .boxed { font-size: var(--t-xs); }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+/* R10: measurement rows, the model's own "Unreadable:" line, upload turn hint */
+.word { font-weight: 700; font-size: var(--t-base); }
+.base .word { color: var(--graphite); }
+.ecg .word { color: var(--pen); }
+.ref .word { color: var(--ink); }
+.verdicts { display: grid; gap: 0.35rem; margin: 0.8rem 0 0.2rem; }
+.verdict { margin: 0; display: flex; flex-wrap: wrap; gap: 0.2rem 0.7rem; align-items: baseline; padding: 0.5rem 0.8rem; border: 1px solid var(--rule); border-left-width: 3px; border-radius: 4px; background: var(--card); max-width: 46rem; }
+.verdict.base { border-left-color: var(--graphite); }
+.verdict.ecg { border-left-color: var(--pen); }
+.verdict-who { font-size: var(--t-sm); font-weight: 600; color: var(--ink-soft); }
+.verdict.ecg .verdict-who { color: var(--pen); }
+.verdict-line { font-family: var(--num); font-size: var(--t-sm); color: var(--ink); }
+.upload-hint { margin: 0.7rem 0 0; padding: 0.4rem 0.7rem; border-left: 3px solid var(--amber); background: #fff8e8; font-size: var(--t-sm); color: var(--ink); max-width: var(--measure); }
+@media (max-width: 560px) {
+  .word { font-size: var(--t-sm); }
+  .verdict { padding: 0.45rem 0.6rem; }
+}
+
+/* Keep examples close to the comparison on wide screens. */
+@media (width > 860px) {
+  .example { grid-template-columns: 1fr 4fr; gap: 0.6rem; padding: 0.25rem; }
+  .example img { max-width: 4rem; }
+  .example-title { font-size: var(--t-sm); }
+}
+.key, .probs-src { color: var(--ink-soft); font-size: var(--t-sm); max-width: 46rem; }
+.key { margin: 0.4rem 0 0.8rem; }
+.callout { background: var(--rose-wash); padding: 0.7rem 0.8rem; }
+.tally { font-variant-numeric: tabular-nums; }
+.results { min-width: 0; max-width: 40rem; font-variant-numeric: tabular-nums; }
+.results caption { font-weight: 600; text-align: left; padding-bottom: 0.35rem; }
+.results tbody th { font-weight: 400; }
+.results strong { color: var(--pen); }
+.reading, .how dd, .raw-cols > div { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 560px) {
+  .compare { table-layout: fixed; }
+  .compare .name { display: block; font-size: var(--t-xs); }
+  .compare .q-col { width: 25%; }
+  .compare .m-ref { width: auto; }
+  .compare .ref .word, .compare .ref .num { font-size: var(--t-sm); }
+  .compare .pbar-track { display: none; }
+  .compare .pbar-v { font-size: var(--t-xs); }
+  .compare .pbar { margin-left: 0; }
+}

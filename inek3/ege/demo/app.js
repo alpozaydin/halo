@@ -4,6 +4,9 @@
 // Live uploads: endpoint from ?endpoint=... or the static Space variable ECG_ENDPOINT (window.huggingface.variables).
 // The GPU is woken only on intent (a file was chosen), never by a page view; gallery clicks never call the backend.
 // ?state=empty|waking|down|resting&example=<id> forces a state, for screenshots only.
+// The request is the eval's (answer format (b): measurement lines first; forced answer route; seed 0), so the
+// reading shows the measurement lines, the nine statements, the boxed classes, or the model's "Unreadable:" line.
+// Uploads: upload.js (EXIF orientation, which files to try, the Turn button's quarter turns).
 
 (() => {
   "use strict";
@@ -15,7 +18,11 @@
   const FORCED = params.get("state");
   const RETRY_EVERY_MS = 10000;
   const GIVE_UP_AFTER_MS = 8 * 60 * 1000;
-  const HR_TOLERANCE = 10; // bpm
+  // A heart rate is marked when it misses the reference by more than the IEC 60601-2-27 tolerance the team's cards
+  // use: 10% or 5 bpm, whichever is larger. P waves are marked when they differ. QRS duration and axis have no
+  // agreed tolerance, so they show the difference only.
+  const hrTolerance = (ref) => Math.max(5, 0.1 * ref);
+  const MAX_SIDE = 2400; // px: the upload is capped here before sending; the server resizes to 2016 x 1568
 
   const RHYTHMS = ["SR", "AFIB", "STACH", "SBRAD"];
   const SUPER = ["NORM", "MI", "STTC", "CD", "HYP"];
@@ -25,7 +32,7 @@
   };
   const KIND = { clean: "Clean print", photo: "Photo style", hard: "Hard to read", blank: "No ECG" };
   const STATUS_TEXT = {
-    mock: "Example answers only. Uploads are off.",
+    mock: "Recorded answers. Live reading is off.",
     cold: "Model asleep. It starts when you add a photo.",
     starting: "Model starting on a GPU. This takes a few minutes.",
     warm: "Model ready",
@@ -33,11 +40,11 @@
     down: "Model offline. The examples still work.",
   };
   const CALLOUT = {
-    hard: "This photo was blurred, darkened and cropped on purpose. The model has no way to say it cannot read an image: " +
-      "it was trained to always give nine answers. Treat both readings of an image like this as noise.",
-    blank: "There is no ECG on this page. Any answer here comes from the question alone. " +
-      "The evaluation runs the same blank-page check on every model.",
+    hard: "This page was deliberately degraded. Look for a refusal and check the raw text. There is no reference score for this control.",
+    blank: "There is no ECG here. Check whether each model explicitly declines. A list of negative answers is different from a refusal.",
   };
+  const PORTRAIT_HINT = "This photo is taller than it is wide. A 12-lead ECG page is wider than tall. " +
+    "If the page lies on its side, turn it upright with Turn 90\u00b0 before reading.";
 
   const $ = (id) => document.getElementById(id);
   const el = (tag, attrs = {}, ...kids) => {
@@ -52,8 +59,9 @@
   };
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+  const U = window.ECGUpload;
   let data = null;
-  let current = null; // {kind: "example", item} | {kind: "upload", dataUrl}
+  let current = null; // {kind: "example", item} | {kind: "upload", canvas, turns, dataUrl}
   let timer = null;
 
   // ---------------- backend ----------------
@@ -94,13 +102,15 @@
   }
 
   function altFor(item) {
-    if (item.kind === "blank") return "A blank white page with no ECG.";
-    const style = { clean: "Clean 12-lead ECG print", photo: "Photo-style 12-lead ECG print with creases and shading", hard: "Blurred, dark, cropped photo of a 12-lead ECG print" }[item.kind];
+    if (item.kind === "blank") return "A plain page of one colour, with no ECG.";
+    const style = { clean: "Clean 12-lead ECG print", photo: "Photo-style 12-lead ECG print with creases and shading", hard: "Degraded (shrunk, blurred, darkened or cropped) image of a 12-lead ECG print" }[item.kind];
     return `${style}, PTB-XL record ${item.ecg_id}.`;
   }
 
   function selectExample(item, focus) {
     current = { kind: "example", item };
+    $("rotate-btn").hidden = true;
+    $("upload-hint").hidden = true;
     document.querySelectorAll(".example").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.id === item.id)));
     showPreview(item.display, altFor(item), `${item.title}${item.ecg_id ? ` · PTB-XL ${item.ecg_id}` : ""}`);
     $("read-btn").disabled = true;
@@ -119,47 +129,86 @@
     $("sheet-caption").hidden = false;
   }
 
+  // A file that cannot be used leaves nothing behind: an earlier upload or example must not be read in its place.
+  function refuse(msg) {
+    current = null;
+    document.querySelectorAll(".example").forEach((b) => b.setAttribute("aria-pressed", "false"));
+    $("preview").hidden = true;
+    $("preview").removeAttribute("src");
+    $("sheet-caption").hidden = true;
+    $("sheet-empty").hidden = false;
+    $("rotate-btn").hidden = true;
+    $("upload-hint").hidden = true;
+    $("read-btn").disabled = true;
+    showError(msg);
+  }
+
   async function takeFile(file) {
     if (!file) return;
-    if (!/^image\/(jpeg|png)$/.test(file.type)) { showError("Use a JPEG or PNG photo of the ECG."); return; }
-    if (file.size > 25 * 1024 * 1024) { showError("That image is over 25 MB. Take the photo again at a lower resolution."); return; }
-    let dataUrl;
-    try { dataUrl = await downscale(file, 2400); } catch { showError("That image could not be opened. Try a JPEG or PNG."); return; }
-    current = { kind: "upload", dataUrl };
+    if (!U.looksLikeImage(file.name, file.type)) {
+      refuse("That file is not an image. Use a photo or scan of the ECG: JPEG, PNG, WebP or HEIC.");
+      return;
+    }
+    if (file.size > 25 * 1024 * 1024) { refuse("That image is over 25 MB. Take the photo again at a lower resolution."); return; }
+    let canvas;
+    try {
+      canvas = await uprightCanvas(file);
+    } catch {
+      refuse(U.isHeic(file.name, file.type)
+        ? "This browser cannot open HEIC photos. Open the page in Safari, or save the photo as JPEG " +
+          "(on an iPhone: Settings, Camera, Formats, Most Compatible) and upload it again."
+        : "That image could not be opened. Use a JPEG, PNG, WebP or HEIC photo.");
+      return;
+    }
+    current = { kind: "upload", canvas, turns: 0, dataUrl: null };
     document.querySelectorAll(".example").forEach((b) => b.setAttribute("aria-pressed", "false"));
-    showPreview(dataUrl, "Your uploaded image.", "Your image");
-    $("read-btn").disabled = !LIVE;
-    resetReading();
-    if (!LIVE) showError("Uploads are off in this preview: no model server is connected. The examples show stored answers.");
+    showUpload();
     wake();
   }
 
-  // Browsers apply EXIF rotation when drawing, so the pixels sent are upright. The server pads to 2016x1568.
-  function downscale(file, maxSide) {
+  // The file decoded and drawn upright, longer side at most MAX_SIDE, on white (transparent pixels become paper).
+  // Current browsers turn a JPEG by its EXIF tag when they decode it; if this one does not, the tag is applied here.
+  async function uprightCanvas(file) {
+    const img = await decode(file);
+    const auto = await U.browserAppliesOrientation();
+    const o = auto ? 1 : U.exifOrientation(await file.slice(0, 131072).arrayBuffer());
+    return U.drawUpright(img, img.naturalWidth, img.naturalHeight, o, MAX_SIDE);
+  }
+
+  function decode(file) {
     return new Promise((resolve, reject) => {
       const img = new Image();
-      img.onload = () => {
-        const s = Math.min(1, maxSide / Math.max(img.naturalWidth, img.naturalHeight));
-        const c = document.createElement("canvas");
-        c.width = Math.round(img.naturalWidth * s);
-        c.height = Math.round(img.naturalHeight * s);
-        const ctx = c.getContext("2d");
-        ctx.fillStyle = "#fff";
-        ctx.fillRect(0, 0, c.width, c.height);
-        ctx.drawImage(img, 0, 0, c.width, c.height);
-        URL.revokeObjectURL(img.src);
-        resolve(c.toDataURL("image/jpeg", 0.92));
-      };
-      img.onerror = reject;
-      img.src = URL.createObjectURL(file);
+      const url = URL.createObjectURL(file);
+      img.onload = () => { URL.revokeObjectURL(url); img.naturalWidth ? resolve(img) : reject(new Error("empty")); };
+      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("decode")); };
+      img.src = url;
     });
+  }
+
+  // Show the upload as it will be sent (after any quarter turns); a new image clears the last reading.
+  function showUpload() {
+    const c = U.turnCanvas(current.canvas, current.turns);
+    current.dataUrl = c.toDataURL("image/jpeg", 0.92);
+    showPreview(current.dataUrl, "Your uploaded image, as it will be sent.", current.turns ? `Your image, turned ${current.turns * 90}\u00b0` : "Your image");
+    $("rotate-btn").hidden = false;
+    $("upload-hint").textContent = PORTRAIT_HINT;
+    $("upload-hint").hidden = !(c.height > c.width * 1.05);
+    $("read-btn").disabled = !LIVE;
+    resetReading();
+    if (!LIVE) showError("Uploads are off. No model server is connected. The examples show stored answers.");
+  }
+
+  function turn() {
+    if (!current || current.kind !== "upload") return;
+    current.turns = (current.turns + 1) % 4;
+    showUpload();
   }
 
   // ---------------- reading states ----------------
   function resetReading() {
     clearInterval(timer);
     $("reading").dataset.state = "empty";
-    for (const id of ["reading-wait", "wait-why", "reading-error", "result", "mock-stamp", "stored-note", "callout"]) $(id).hidden = true;
+    for (const id of ["reading-wait", "wait-why", "reading-error", "result", "mock-stamp", "stored-note", "callout", "verdicts"]) $(id).hidden = true;
     $("reading-empty").hidden = false;
   }
 
@@ -240,57 +289,105 @@
     let note = "";
     if (resp.stored && resp.stored.generated_at) note = `Stored answers, generated ${resp.stored.generated_at} with ${resp.stored.adapter} on ${resp.stored.gpu}.`;
     else if (resp.stored && resp.stored.source) note = `Real request path, stub model server (${resp.stored.source}).`;
-    else if (resp.mock) note = "These invented answers exercise the page. Real answers replace them before judging.";
+    else if (resp.mock) note = "These invented answers exercise the page. They are for layout checks only.";
     $("stored-note").textContent = note;
     $("stored-note").hidden = !note;
     const kind = item && item.kind;
-    $("callout").textContent = CALLOUT[kind] || "";
-    $("callout").hidden = !CALLOUT[kind];
+    const recorded = item && !resp.mock && resp.stored && resp.stored.generated_at;
+    const exampleNotes = {
+      "mi-16532": "The fine-tuned model reads the rate exactly but writes NORM. Check MI and NORM together. The reference says myocardial infarction.",
+      "multi-10660": "The reference lists both MI and CD. The fine-tuned model finds MI and misses the conduction disturbance.",
+      "afib-15958": "Both models find atrial fibrillation. Check the heart rate and the diagnosis lines to see where they differ.",
+      "tachy-3246": "The fine-tuned model finds the fast rhythm but misses the MI label.",
+    };
+    const detail = CALLOUT[kind] || (recorded && exampleNotes[item.id]);
+    $("callout").textContent = detail || "";
+    $("callout").hidden = !detail;
 
     const ref = resp.reference;
     const truth = truthOf(ref);
     const base = resp.models.base, ecg = resp.models.ecg;
+    const q = resp.request || {};
     $("ref-head").hidden = !ref;
     document.querySelector(".compare").classList.toggle("no-ref", !ref);
+    renderVerdicts(base, ecg);
 
     const body = $("compare-body");
     body.replaceChildren();
+    if (q.with_measurements !== false) {
+      body.append(groupRow("Measurements"));
+      body.append(rateRow(base, ecg, ref, q));
+      body.append(pWaveRow(base, ecg, ref));
+      body.append(numberRow("QRS", "QRS duration, ms", "qrs_duration_ms", base, ecg, ref));
+      body.append(numberRow("Axis", "QRS axis, degrees", "qrs_axis_deg", base, ecg, ref));
+    }
     body.append(groupRow("Rhythm"));
     for (const n of RHYTHMS) body.append(statementRow(n, base, ecg, truth));
     body.append(groupRow("Diagnostic class"));
     for (const n of SUPER) body.append(statementRow(n, base, ecg, truth));
     body.append(groupRow("Summary lines"));
-    body.append(rateRow(base, ecg, ref, resp.request));
+    if (q.with_measurements === false) body.append(rateRow(base, ecg, ref, q));
     body.append(boxedRow(base, ecg, ref));
-    body.append(timeRow(base, ecg));
+    if (base.latency_ms != null || ecg.latency_ms != null) body.append(timeRow(base, ecg));
 
-    $("tally").textContent = truth ? tally(base, ecg, truth) : "No reference label for this image.";
+    $("tally").textContent = tally(base, ecg, truth);
     $("raw-base").textContent = base.content || "(empty)";
     $("raw-ecg").textContent = ecg.content || "(empty)";
-    $("reasoning-box").hidden = !base.reasoning;
-    $("reasoning-base").textContent = base.reasoning || "";
     renderHow(resp.request);
   }
 
+  const MODEL_LABEL = { base: "Base", ecg: "Fine-tuned" };
+
+  // The model's own "Unreadable: <cause>" line, shown as it wrote it, when it abstained.
+  function renderVerdicts(base, ecg) {
+    const box = $("verdicts");
+    box.replaceChildren();
+    for (const [key, m] of [["base", base], ["ecg", ecg]]) {
+      if (!m.abstained) continue;
+      box.append(el("p", { class: `verdict ${key}` },
+        el("span", { class: "verdict-who", text: `${MODEL_LABEL[key]} model` }),
+        el("span", { class: "visually-hidden", text: " answered " }),
+        el("span", { class: "verdict-line", text: m.abstain_line || "Unreadable:" })));
+    }
+    box.hidden = !box.childElementCount;
+  }
+
   function tally(base, ecg, truth) {
+    const abstainers = [["base", base], ["fine-tuned", ecg]].filter(([, m]) => m.abstained).map(([label]) => label);
+    const said = abstainers.length === 2 ? "Both models said the image is unreadable."
+      : abstainers.length ? `The ${abstainers[0]} model said the image is unreadable.` : "";
+    if (!truth) return ["No reference label for this image.", said].filter(Boolean).join(" ");
     const count = (m) => Object.keys(truth).filter((n) => m.statements[n] && m.statements[n].answer === truth[n]).length;
-    return `Statements matching the reference: base ${count(base)} of 9, fine-tuned ${count(ecg)} of 9.`;
+    const read = [["base", base], ["fine-tuned", ecg]].filter(([, m]) => !m.abstained).map(([label, m]) => `${label} ${count(m)} of 9`);
+    return [read.length ? `Correct statements · ${read.join(", ")}.` : "", said].filter(Boolean).join(" ");
   }
 
   function groupRow(label) {
     return el("tr", { class: "group" }, el("th", { scope: "rowgroup", colspan: "4", text: label }));
   }
 
+  function rowHead(code, name) {
+    return el("th", { scope: "row" }, el("span", { class: "code", text: code }), el("span", { class: "name", text: name }));
+  }
+
+  // A cell for a model that abstained: no line to show, said once in words for screen readers.
+  function abstainedCell(td) {
+    td.append(el("span", { class: "muted", "aria-hidden": "true", text: "–" }), el("span", { class: "visually-hidden", text: "The model declined to read this image" }));
+    return td;
+  }
+
   function statementRow(n, base, ecg, truth) {
-    const tr = el("tr", {}, el("th", { scope: "row" }, el("span", { class: "code", text: n }), el("span", { class: "name", text: NAMES[n] })));
-    tr.append(ynCell(base.statements[n], truth && truth[n], "base", "Base"));
-    tr.append(ynCell(ecg.statements[n], truth && truth[n], "ecg", "Fine-tuned"));
+    const tr = el("tr", {}, rowHead(n, NAMES[n]));
+    tr.append(ynCell(base, n, truth && truth[n], "base"));
+    tr.append(ynCell(ecg, n, truth && truth[n], "ecg"));
     if (truth) tr.append(el("td", { class: "ref", "data-label": "Reference" }, el("span", { class: "yn", text: truth[n] ? "yes" : "no" })));
     return tr;
   }
 
-  function ynCell(s, truth, cls, label) {
-    const td = el("td", { class: cls, "data-label": label });
+  function ynCell(m, n, truth, cls) {
+    const td = el("td", { class: cls, "data-label": MODEL_LABEL[cls] });
+    const s = m.statements[n];
+    if (m.abstained && (!s || s.answer == null)) return abstainedCell(td);
     if (!s || s.answer == null) { td.append(el("span", { class: "muted", text: "No line" })); return td; }
     const word = s.answer ? "yes" : "no";
     const miss = truth != null && s.answer !== truth;
@@ -306,31 +403,80 @@
     return td;
   }
 
+  const measure = (m, key) => (m.measurements ? m.measurements[key] : key === "heart_rate_bpm" ? m.heart_rate : null);
+  const refMeasure = (ref, key) => (ref && ref.measurements ? ref.measurements[key] : null);
+  const fmtNum = (v) => String(Math.round(v)).replace("-", "\u2212");
+
   function rateRow(base, ecg, ref, request) {
-    const tr = el("tr", {}, el("th", { scope: "row" }, el("span", { class: "code", text: "Rate" }), el("span", { class: "name", text: "Heart rate, bpm" })));
-    const asked = !request || request.with_heart_rate;
-    for (const [m, cls, label] of [[base, "base", "Base"], [ecg, "ecg", "Fine-tuned"]]) {
-      const td = el("td", { class: cls, "data-label": label });
+    const tr = el("tr", {}, rowHead("Rate", "Heart rate, bpm"));
+    const asked = !request || request.with_heart_rate !== false;
+    const refHr = ref && ref.heart_rate != null ? ref.heart_rate : null;
+    for (const [m, cls] of [[base, "base"], [ecg, "ecg"]]) {
+      const td = el("td", { class: cls, "data-label": MODEL_LABEL[cls] });
+      const v = measure(m, "heart_rate_bpm");
       if (!asked) td.append(el("span", { class: "muted", text: "Not asked" }));
-      else if (m.heart_rate == null) td.append(el("span", { class: "muted", text: "No line" }));
+      else if (v == null && m.abstained) abstainedCell(td);
+      else if (v == null) td.append(el("span", { class: "muted", text: "No line" }));
       else {
-        const off = ref && ref.heart_rate != null ? Math.abs(m.heart_rate - ref.heart_rate) : null;
-        const miss = off != null && off > HR_TOLERANCE;
-        td.append(el("span", { class: `num${miss ? " miss" : ""}`, text: String(Math.round(m.heart_rate)) }));
-        if (off != null) td.append(el("span", { class: `delta${miss ? " miss" : ""}`, text: off === 0 ? "exact" : `off by ${Math.round(off)}` }));
+        const off = refHr != null ? Math.abs(v - refHr) : null;
+        const miss = off != null && off > hrTolerance(refHr);
+        td.append(el("span", { class: `num${miss ? " miss" : ""}`, text: fmtNum(v) }));
+        if (off != null) td.append(el("span", { class: `delta${miss ? " miss" : ""}`, text: off === 0 ? "exact" : `off by ${Math.round(off)}${miss ? "" : ", within tolerance"}` }));
       }
       tr.append(td);
     }
-    if (ref) tr.append(el("td", { class: "ref", "data-label": "Reference" }, el("span", { class: "num", text: ref.heart_rate != null ? String(ref.heart_rate) : "—" })));
+    if (ref) tr.append(el("td", { class: "ref", "data-label": "Reference" }, el("span", { class: refHr != null ? "num" : "word", text: refHr != null ? fmtNum(refHr) : "Unavailable" })));
+    return tr;
+  }
+
+  function pWaveRow(base, ecg, ref) {
+    const tr = el("tr", {}, rowHead("P waves", "Present or absent"));
+    const want = refMeasure(ref, "p_waves");
+    for (const [m, cls] of [[base, "base"], [ecg, "ecg"]]) {
+      const td = el("td", { class: cls, "data-label": MODEL_LABEL[cls] });
+      const v = measure(m, "p_waves");
+      if (v == null && m.abstained) abstainedCell(td);
+      else if (v == null) td.append(el("span", { class: "muted", text: "No line" }));
+      else {
+        const miss = want != null && v !== want;
+        const word = el("span", { class: `word${miss ? " miss" : ""}`, text: v });
+        if (miss) word.append(el("span", { class: "visually-hidden", text: " (differs from reference)" }));
+        td.append(word);
+      }
+      tr.append(td);
+    }
+    if (ref) tr.append(el("td", { class: "ref", "data-label": "Reference" }, el("span", { class: "word", text: want || "Unavailable" })));
+    return tr;
+  }
+
+  function numberRow(code, name, key, base, ecg, ref) {
+    const tr = el("tr", {}, rowHead(code, name));
+    const want = refMeasure(ref, key);
+    for (const [m, cls] of [[base, "base"], [ecg, "ecg"]]) {
+      const td = el("td", { class: cls, "data-label": MODEL_LABEL[cls] });
+      const v = measure(m, key);
+      if (v == null && m.abstained) abstainedCell(td);
+      else if (v == null) td.append(el("span", { class: "muted", text: "No line" }));
+      else {
+        td.append(el("span", { class: "num", text: fmtNum(v) }));
+        if (want != null) {
+          const off = Math.abs(v - want);
+          td.append(el("span", { class: "delta", text: off === 0 ? "exact" : `off by ${Math.round(off)}` }));
+        }
+      }
+      tr.append(td);
+    }
+    if (ref) tr.append(el("td", { class: "ref", "data-label": "Reference" }, el("span", { class: want != null ? "num" : "word", text: want != null ? fmtNum(want) : "Unavailable" })));
     return tr;
   }
 
   function boxedRow(base, ecg, ref) {
-    const tr = el("tr", {}, el("th", { scope: "row" }, el("span", { class: "code", text: "Boxed" }), el("span", { class: "name", text: "Classes present" })));
+    const tr = el("tr", {}, rowHead("Boxed", "Classes present"));
     const refSet = ref ? SUPER.filter((c) => (ref.superclasses || []).includes(c)) : null;
-    for (const [m, cls, label] of [[base, "base", "Base"], [ecg, "ecg", "Fine-tuned"]]) {
-      const td = el("td", { class: cls, "data-label": label });
-      if (!m.boxed) td.append(el("span", { class: "muted", text: m.complete ? "—" : "Incomplete answer" }));
+    for (const [m, cls] of [[base, "base"], [ecg, "ecg"]]) {
+      const td = el("td", { class: cls, "data-label": MODEL_LABEL[cls] });
+      if (m.abstained) td.append(el("span", { class: "boxed", text: m.boxed == null ? "–" : m.boxed.join(", ") || "empty" }));
+      else if (!m.boxed) td.append(el("span", { class: "muted", text: m.complete ? "–" : "Incomplete answer" }));
       else {
         const same = refSet && m.boxed.join() === refSet.join();
         td.append(el("span", { class: `boxed${refSet && !same ? " miss" : ""}`, text: m.boxed.join(", ") || "none" }));
@@ -343,8 +489,8 @@
 
   function timeRow(base, ecg) {
     const tr = el("tr", { class: "time" }, el("th", { scope: "row" }, el("span", { class: "name", text: "Time to answer" })));
-    for (const [m, cls, label] of [[base, "base", "Base"], [ecg, "ecg", "Fine-tuned"]]) {
-      tr.append(el("td", { class: cls, "data-label": label }, el("span", { class: "lat", text: m.latency_ms != null ? `${(m.latency_ms / 1000).toFixed(1)} s` : "" })));
+    for (const [m, cls] of [[base, "base"], [ecg, "ecg"]]) {
+      tr.append(el("td", { class: cls, "data-label": MODEL_LABEL[cls] }, el("span", { class: "lat", text: m.latency_ms != null ? `${(m.latency_ms / 1000).toFixed(1)} s` : "" })));
     }
     if (!document.querySelector(".compare").classList.contains("no-ref")) tr.append(el("td", { class: "ref" }));
     return tr;
@@ -355,9 +501,17 @@
     dl.replaceChildren();
     if (!q) return;
     const rows = [
-      ["Models", `${q.base_model} as is and with our LoRA${q.adapter ? ` (${q.adapter})` : ""}`],
-      ["Image", `resized to ${q.image_size.join(" × ")} px, the training size`],
+      ["Models", `${q.base_model} as is and with our LoRA${q.adapter ? ` (${q.adapter.replace(/@$/, "")})` : ""}`],
+      ["Image", `resized to ${q.image_size.join(" \u00d7 ")} px, the training size. Uploads are turned upright and padded on white to that shape first.`],
+      ["Answer format", q.with_measurements
+        ? "measurements first (heart rate, P waves, QRS duration, QRS axis), then the nine statements, then the classes"
+        : "the nine statements, then the classes"],
+      ["Answer route", q.answer_route
+        ? `${q.answer_route}: the chat template opens the answer channel at once, so neither model writes reasoning first`
+        : "free: each model may reason before it answers"],
       ["Decoding", `temperature ${q.temperature}, reasoning strength ${q.reasoning_effort}, up to ${q.max_tokens} tokens`],
+      ["Seed", q.seed != null ? `${q.seed}, the first of the evaluation's seeds. At temperature 0 seeds 1 and 2 change few answers (S 0.865, 0.865, 0.866).` : "none"],
+      ["Probabilities", q.top_logprobs ? `top ${q.top_logprobs} alternatives at each yes/no word, as in the evaluation` : "exact yes/no tokens"],
       ["System message", q.system_message == null ? "none, as in training" : q.system_message],
       ["Request contract", q.contract_sha],
     ];
@@ -368,6 +522,7 @@
   // ---------------- wiring ----------------
   function wire() {
     $("read-btn").addEventListener("click", read);
+    $("rotate-btn").addEventListener("click", turn);
     $("upload-btn").addEventListener("click", () => $("file-input").click());
     $("camera-btn").addEventListener("click", () => $("camera-input").click());
     $("file-input").addEventListener("change", (e) => takeFile(e.target.files[0]));
@@ -385,7 +540,7 @@
   function forceState(state) {
     const ex = data.gallery.find((g) => g.id === params.get("example")) || data.gallery[0];
     if (state === "waking") {
-      current = { kind: "upload", dataUrl: ex.display };
+      current = { kind: "upload", canvas: null, turns: 0, dataUrl: ex.display };
       showPreview(ex.display, "Your uploaded image.", "Your image");
       setStatus("starting");
       showWait("Starting the model on a GPU…", performance.now() - 74000, true);
@@ -405,6 +560,11 @@
   }
 
   async function init() {
+    if (!LIVE) document.body.classList.add("recorded-only");
+    for (const a of document.querySelectorAll('a[href^="#todo"]')) {
+      const p = a.closest("p");
+      if (p && p.firstElementChild === a) p.hidden = true; else a.hidden = true;
+    }
     wire();
     try {
       data = params.get("data") === "stub" ? await load("stub_outputs.json")
@@ -417,6 +577,7 @@
     await checkHealth();
     if (FORCED && !(LIVE && FORCED === "down")) forceState(FORCED);
     else if (FORCED === "down") forceState("down");
+    else if (!LIVE) selectExample(data.gallery.find((g) => g.id === params.get("example")) || data.gallery[0], false);
   }
 
   init();

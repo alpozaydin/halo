@@ -12,9 +12,16 @@ if [ ! -f "$HERE/contract/stored_outputs.json" ] && [ "$ALLOW_MOCK" != "--allow-
   exit 1
 fi
 mkdir -p "$OUT/contract" "$OUT/gallery"
-cp "$HERE/index.html" "$HERE/app.js" "$HERE/style.css" "$OUT/"
+cp "$HERE/index.html" "$HERE/app.js" "$HERE/upload.js" "$HERE/style.css" "$OUT/"
 cp "$HERE/space/README.md" "$OUT/README.md"
 cp -R "$HERE/gallery/display" "$HERE/gallery/thumb" "$OUT/gallery/"
+# The full write-up page and its figures (built by tools/build_writeup_page.py). The demo links to it.
+if [ ! -f "$HERE/writeup.html" ] || [ ! -d "$HERE/writeup" ]; then
+  echo "error: writeup.html or writeup/ is missing. Run tools/build_writeup_page.py first." >&2
+  exit 1
+fi
+cp "$HERE/writeup.html" "$OUT/"
+cp -R "$HERE/writeup" "$OUT/"
 if [ -f "$HERE/contract/stored_outputs.json" ]; then
   cp "$HERE/contract/stored_outputs.json" "$OUT/contract/"
 else
