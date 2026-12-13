@@ -82,4 +82,4 @@ The submitted run took 535.7 minutes on one B200 and read the same rows from loc
 - Rules read and accepted by: @alpozaydin, 2026-12-07
 - Rules read and accepted by: @egemertbalcik, 2026-12-08
 - Rules read and accepted by: @HUmutI, 2026-12-09
-- Rules read and accepted by: @ahmeterdempmk, <!-- date, filled in by Ahmet after he reads the Terms and the README -->
+- Rules read and accepted by: @ahmeterdempmk, 2026-12-13

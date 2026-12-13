@@ -4,7 +4,8 @@ The source is the team repo's writeup/blog.md and its figures (inek3-halo, folde
 
     uv run --no-project --with markdown python tools/build_blog_page.py <inek3-halo>/writeup
 
-Placeholders of the form [[TBD ...]] stop the build. The full technical report is report.html (build_writeup_page.py).
+With --report it builds the full technical report, report.html, from draft.md in the same layout.
+Placeholders of the form [[TBD ...]] stop the build.
 """
 import argparse
 import html
@@ -15,11 +16,15 @@ from pathlib import Path
 import markdown
 
 ap = argparse.ArgumentParser()
-ap.add_argument("src", type=Path, help="folder that holds blog.md and fig*.png")
+ap.add_argument("src", type=Path, help="folder that holds blog.md, draft.md and fig*.png")
+ap.add_argument("--report", action="store_true", help="build report.html from draft.md instead of writeup.html from blog.md")
 args = ap.parse_args()
+SOURCE, OUT = ("draft.md", "report.html") if args.report else ("blog.md", "writeup.html")
 
 here = Path(__file__).resolve().parent.parent
-text = (args.src / "blog.md").read_text()
+text = (args.src / SOURCE).read_text()
+# The report links figures by bare file name. The page serves them from writeup/.
+text = re.sub(r"\]\((fig\d-[a-z0-9-]+\.(?:png|jpg))\)", r"](writeup/\1)", text)
 tbd = re.findall(r"\[\[TBD[^\]]*\]\]", text)
 if tbd:
     raise SystemExit(f"{len(tbd)} placeholders left, for example {tbd[0]}.")
@@ -87,6 +92,8 @@ RULES = [
                 "width: calc(100% + 2 * var(--x))", "margin-left: calc(-1 * var(--x))"]),
     ("figcaption", ["max-width: 44rem", "margin-left: var(--x)"]),
     ("figure img", ["width: 100%", "height: auto", f"border: 1px solid {LINE}", "background: #fff",
+                    "border-radius: 4px"]),
+    ("main p img", ["max-width: 100%", "height: auto", f"border: 1px solid {LINE}", "background: #fff",
                     "border-radius: 4px"]),
     ("figcaption", ["font-size: 16px", f"color: {INK}", "line-height: 1.5", "margin-top: 0.6rem"]),
     ("figcaption b", [f"color: {INK}"]),
@@ -161,6 +168,8 @@ def toc_items(tokens):
 
 
 toc = "\n".join(toc_items(md.toc_tokens))
+FOOTER = ('<a href="writeup.html">Short write-up</a> · <a href="index.html">Recorded examples</a>' if args.report
+          else '<a href="index.html">Recorded examples</a> · <a href="report.html">Full technical report</a>')
 # Marks the section being read. Written without statement separators on purpose (JS inserts them).
 SCRIPT = """
     const links = Array.from(document.querySelectorAll('nav.toc a'))
@@ -184,7 +193,7 @@ page = f"""<!doctype html>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{html.escape(title)}</title>
-  <meta name="description" content="Team inek[3]: Muse Glimmer 30B fine-tuned with Halo to read 12-lead ECG images. Not a medical device.">
+  <meta name="description" content="Team inek[3]: Muse Glimmer 30B fine-tuned with Halo to interpret 12-lead ECG images. Not a medical device.">
   <style>
 {css}
   </style>
@@ -197,12 +206,12 @@ page = f"""<!doctype html>
   </ol></nav>
   <main>
 {body}
-    <footer><a href="index.html">Demo</a> · <a href="report.html">Full technical report</a></footer>
+    <footer>{FOOTER}</footer>
   </main>
   </div>
   <script>{SCRIPT}  </script>
 </body>
 </html>
 """
-(here / "writeup.html").write_text(page)
-print(f"writeup.html: {len(text.split())} words, {len(figs)} figures")
+(here / OUT).write_text(page)
+print(f"{OUT}: {len(text.split())} words, {len(figs)} figures")

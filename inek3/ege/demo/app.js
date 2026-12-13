@@ -30,20 +30,20 @@
     SR: "Sinus rhythm", AFIB: "Atrial fibrillation", STACH: "Sinus tachycardia", SBRAD: "Sinus bradycardia",
     NORM: "Normal ECG", MI: "Myocardial infarction", STTC: "ST/T change", CD: "Conduction disturbance", HYP: "Hypertrophy",
   };
-  const KIND = { clean: "Clean print", photo: "Simulated photograph", hard: "Hard to interpret", blank: "No ECG" };
+  const KIND = { clean: "Clean image", photo: "Simulated photograph", hard: "Hard to interpret", blank: "No ECG" };
   const STATUS_TEXT = {
     mock: "Recorded outputs. Live interpretation is off.",
-    cold: "Model asleep. It starts when you add a photograph.",
+    cold: "Model asleep. It starts when you add an image.",
     starting: "Model starting on a GPU. This takes a few minutes.",
     warm: "Model ready",
     resting: "Model resting for today. The examples still work.",
     down: "Model offline. The examples still work.",
   };
   const CALLOUT = {
-    hard: "This image was deliberately degraded. Look for an abstention and check the raw text. There is no reference score for this control.",
+    hard: "This image was deliberately degraded. Look for an abstention and check the raw outputs. There is no reference score for this control.",
     blank: "There is no ECG here. Check whether each model explicitly abstains. A list of negative outputs is different from an abstention.",
   };
-  const PORTRAIT_HINT = "This photograph is taller than it is wide. A 12-lead ECG image is wider than tall. " +
+  const PORTRAIT_HINT = "This image is taller than it is wide. A 12-lead ECG image is wider than tall. " +
     "If the image lies on its side, turn it upright with Turn 90\u00b0 before interpreting.";
 
   const $ = (id) => document.getElementById(id);
@@ -103,7 +103,7 @@
 
   function altFor(item) {
     if (item.kind === "blank") return "A plain image of one colour, with no ECG.";
-    const style = { clean: "Clean 12-lead ECG print", photo: "Simulated smartphone photograph of a 12-lead ECG print with creases and shading", hard: "Degraded (downscaled, blurred, darkened or cropped) image of a 12-lead ECG print" }[item.kind];
+    const style = { clean: "Clean 12-lead ECG image", photo: "Simulated smartphone photograph of a 12-lead ECG printout with creases and shading", hard: "Degraded (downscaled, blurred, darkened or cropped) 12-lead ECG image" }[item.kind];
     return `${style}, PTB-XL record ${item.ecg_id}.`;
   }
 
@@ -266,7 +266,7 @@
         throw new Error("Too many interpretations from your connection. Wait a minute and try again.");
       }
       if (r.status === 422) throw new Error("The server could not open that image. Use a JPEG or PNG under 8 MB.");
-      if (!r.ok) throw new Error(`The model server answered ${r.status}. Try again, or open an example.`);
+      if (!r.ok) throw new Error(`The model server returned ${r.status}. Try again, or open an example.`);
       setStatus("warm");
       return r.json();
     }
@@ -289,16 +289,16 @@
     let note = "";
     if (resp.stored && resp.stored.generated_at) note = `Stored outputs, generated ${resp.stored.generated_at} with ${resp.stored.adapter} on ${resp.stored.gpu}.`;
     else if (resp.stored && resp.stored.source) note = `Real request path, stub model server (${resp.stored.source}).`;
-    else if (resp.mock) note = "These invented outputs exercise the page. They are for layout checks only.";
+    else if (resp.mock) note = "These placeholder outputs exercise the page. They are for layout checks only.";
     $("stored-note").textContent = note;
     $("stored-note").hidden = !note;
     const kind = item && item.kind;
     const recorded = item && !resp.mock && resp.stored && resp.stored.generated_at;
     const exampleNotes = {
-      "mi-16532": "The fine-tuned model reports the heart rate exactly but writes NORM. Check MI and NORM together. The reference says myocardial infarction.",
-      "multi-10660": "The reference lists both MI and CD. The fine-tuned model detects MI and misses the conduction disturbance.",
-      "afib-15958": "Both models detect atrial fibrillation. Check the heart rate and the diagnosis lines to see where they differ.",
-      "tachy-3246": "The fine-tuned model detects sinus tachycardia but misses the MI label.",
+      "mi-16532": "Glimmer-ECG reports the heart rate exactly but classifies the ECG as normal (NORM). Check MI and NORM together. The reference label is myocardial infarction.",
+      "multi-10660": "The reference lists both MI and CD. Glimmer-ECG detects MI and misses the conduction disturbance.",
+      "afib-15958": "Both models detect atrial fibrillation. Check the heart-rate estimates and the diagnosis lines to see where they differ.",
+      "tachy-3246": "Glimmer-ECG detects sinus tachycardia but misses the MI label.",
     };
     const detail = CALLOUT[kind] || (recorded && exampleNotes[item.id]);
     $("callout").textContent = detail || "";
@@ -354,8 +354,8 @@
 
   function tally(base, ecg, truth) {
     const abstainers = [["base", base], ["fine-tuned", ecg]].filter(([, m]) => m.abstained).map(([label]) => label);
-    const said = abstainers.length === 2 ? "Both models said the image is unreadable."
-      : abstainers.length ? `The ${abstainers[0]} model said the image is unreadable.` : "";
+    const said = abstainers.length === 2 ? "Both models abstained because the image is unreadable."
+      : abstainers.length ? `The ${abstainers[0]} model abstained because the image is unreadable.` : "";
     if (!truth) return ["No reference label for this image.", said].filter(Boolean).join(" ");
     const count = (m) => Object.keys(truth).filter((n) => m.statements[n] && m.statements[n].answer === truth[n]).length;
     const read = [["base", base], ["fine-tuned", ecg]].filter(([, m]) => !m.abstained).map(([label, m]) => `${label} ${count(m)} of 9`);
@@ -488,7 +488,7 @@
   }
 
   function timeRow(base, ecg) {
-    const tr = el("tr", { class: "time" }, el("th", { scope: "row" }, el("span", { class: "name", text: "Time to answer" })));
+    const tr = el("tr", { class: "time" }, el("th", { scope: "row" }, el("span", { class: "name", text: "Time to interpret" })));
     for (const [m, cls] of [[base, "base"], [ecg, "ecg"]]) {
       tr.append(el("td", { class: cls, "data-label": MODEL_LABEL[cls] }, el("span", { class: "lat", text: m.latency_ms != null ? `${(m.latency_ms / 1000).toFixed(1)} s` : "" })));
     }
@@ -501,9 +501,9 @@
     dl.replaceChildren();
     if (!q) return;
     const rows = [
-      ["Models", `${q.base_model} as is and with our LoRA${q.adapter ? ` (${q.adapter.replace(/@$/, "")})` : ""}`],
+      ["Models", `${q.base_model} as is and with Glimmer-ECG, our LoRA adapter${q.adapter ? ` (${q.adapter.replace(/@$/, "")})` : ""}`],
       ["Image", `resized to ${q.image_size.join(" \u00d7 ")} px, the training size. Uploads are turned upright and padded on white to that shape first.`],
-      ["Answer format", q.with_measurements
+      ["Output format", q.with_measurements
         ? "measurements first (heart rate, P waves, QRS duration, QRS axis), then the nine statements, then the classes"
         : "the nine statements, then the classes"],
       ["Answer route", q.answer_route

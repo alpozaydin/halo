@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>ECG image interpreter · Muse Glimmer 30B fine-tuned with Halo</title>
+  <title>Glimmer-ECG · Muse Glimmer 30B fine-tuned with Halo</title>
   <meta name="description" content="Compare recorded ECG answers from Muse Glimmer 30B before and after training with Halo. Research only.">
   <link rel="stylesheet" href="style.css">
 </head>
@@ -11,15 +11,15 @@
   <a class="skip" href="#reading">Skip to the interpretation</a>
   <p class="notice" role="note">
     <strong>Research only. This is not a medical device.</strong>
-    The model misses some findings and often overestimates heart rate on smartphone photographs. Never use it to decide anyone’s care.
+    The model misses some findings and often overestimates heart rate on smartphone photographs. Never use it to decide anyone's care.
   </p>
 
   <header class="masthead">
     <div class="masthead-text">
-      <h1>Can a model interpret an ECG image?</h1>
-      <p class="byline">Team inek[3] · Led by <a href="https://github.com/alpozaydin">@alpozaydin</a> · White Circle Halo Competition · ft-meta</p>
-      <p class="lede">Compare Muse Glimmer 30B before and after training with Halo.
-        Choose a 12-lead electrocardiogram (ECG) to see both outputs beside the reference labels.</p>
+      <h1>Can a model interpret ECG images?</h1>
+      <p class="byline"><b>Team inek[3]:</b> Alp Özaydın, Ege Mert Balçık, Hüseyin Umut Işık, Ahmet Erdem Pamuk<br><b>Team lead:</b> <a href="https://github.com/alpozaydin">@alpozaydin</a><br>Halo competition, track ft-meta</p>
+      <p class="lede">Compare Muse Glimmer 30B (the open base model) with Glimmer-ECG (our LoRA adapter, fine-tuned with Halo).
+        Choose a 12-lead electrocardiogram (ECG) image to see both outputs beside the reference labels.</p>
       <p class="links-top">
         <a href="#reading">See the outputs</a>
         <a href="demos.html">Live demos</a>
@@ -73,7 +73,7 @@
     <section class="reading" id="reading" aria-labelledby="reading-h" data-state="empty" tabindex="-1">
       <div class="reading-head">
         <h2 id="reading-h">Compare outputs</h2>
-        <p class="stamp" id="mock-stamp" hidden>Preview only. These outputs are invented.</p>
+        <p class="stamp" id="mock-stamp" hidden>Preview only. These are placeholder outputs.</p>
         <p class="stored-note" id="stored-note" hidden></p>
       </div>
 
@@ -92,11 +92,11 @@
       <div id="result" hidden>
         <div class="verdicts" id="verdicts" hidden></div>
         <p class="tally" id="tally" aria-live="polite"></p>
-        <p class="key">A wavy underline marks a disagreement with the reference or a rate outside the tolerance below.
-          Percentages show how likely the model was to write “yes”. They do not estimate a patient’s risk.</p>
+        <p class="key">A wavy underline marks a disagreement with the reference or a heart-rate estimate outside the tolerance below.
+          Percentages show how likely the model was to write "yes". They do not estimate a patient's risk.</p>
         <div class="table-wrap">
           <table class="compare">
-            <caption class="visually-hidden">Each output line with the base model's output, the fine-tuned model's output and the reference</caption>
+            <caption class="visually-hidden">Each output line with base Glimmer's output, Glimmer-ECG's output and the reference</caption>
             <thead>
               <tr>
                 <th scope="col" class="q-col">Line</th>
@@ -109,8 +109,8 @@
           </table>
         </div>
         <p class="probs-src">The tally counts correct yes/no lines on this page. The study score averages across labels.
-          We mark rate errors above 5 beats per minute or 10% of the reference, whichever is larger.
-          Only heart rate is scored among the measurements. “Unavailable” means the gallery has no reference for that field.</p>
+          We mark heart-rate errors above 5 bpm or 10% of the reference, whichever is larger.
+          Only heart rate is scored among the measurements. "Unavailable" means the gallery has no reference for that field.</p>
 
         <div class="more">
           <details>
@@ -132,7 +132,7 @@
 
   <!-- ===================== Write-up summary ===================== -->
   <article class="writeup" id="writeup" aria-labelledby="writeup-h">
-    <h2 id="writeup-h">How well did it work?</h2>
+    <h2 id="writeup-h">How well it works</h2>
     <p>The test used 1,000 clean PTB-XL images from 874 patients outside training.
       Each label gets equal credit for detecting positives and ruling out negatives. We average this balanced accuracy across
       rhythms and across diagnosis groups, then give the two groups equal weight.</p>
@@ -149,25 +149,25 @@
     <p>At seed 0, the gain was <strong>31.7 points</strong> on the fixed test (95% interval +30.0 to +33.5)
       and <strong>28.7 points</strong> on the fresh draw (+22.4 to +34.3).
       Both use the same source and rendering software.</p>
-    <p>On the fixed test at seed 0, the adapter scored 0.962 for rhythm using our rate rule on 950 records.
-      With the original PTB-XL rhythm labels it scored 0.889. Diagnosis scored 0.768.
+    <p>On the fixed test at seed 0, Glimmer-ECG scored 0.962 for rhythm using our rate rule on 950 records.
+      With the original PTB-XL rhythm labels it scored 0.889, and diagnosis scored 0.768. Its heart-rate error was 0.56 bpm. On diagnosis, Glimmer-ECG matched GPT-6.2 Astra (0.760) and Gemini 4 Carbon (0.756) and beat Claude Opus 5.5 (0.699, an exploratory run).
       For myocardial infarction the fraction of positive cases detected was just <strong>0.48</strong>.</p>
-    <p><a href="writeup.html" data-slot="writeup-url">Read the write-up</a>, or the <a href="report.html">full report</a> with methods, failure cases and commands</p>
+    <p><a href="writeup.html" data-slot="writeup-url">Read the write-up</a>, or the <a href="report.html">full report</a> with methods, failure cases and commands.</p>
 
     <section id="examples-how"><h3>How we chose the examples</h3>
-      <p>We drew six clean examples from the fixed test by label, using a fixed seed before reading either output.
+      <p>We drew six clean examples from the fixed test by label, using a fixed seed before inspecting either output.
         We excluded records marked for pacemakers. We also included an image we downscaled and blurred and a blank image.
         These are selected examples, so their mix does not reflect how common each finding is.</p>
       <p>The previews show smaller copies. The recorded outputs came from the full test images at seed 0 and temperature 0.
-        PTB-XL supplies diagnosis labels. We use the 12SL program’s rate from PTB-XL+ and adjust sinus rhythm labels
-        where the rate and 12SL agree. Expand “Raw outputs” or “How this was asked” to check the models’ exact words and prompt.</p>
+        PTB-XL supplies diagnosis labels. We use the 12SL program's heart-rate measurement from PTB-XL+ and adjust sinus rhythm labels
+        where the heart rate and 12SL agree. Expand "Raw outputs" or "How this was asked" to check each model's exact output and prompt.</p>
     </section>
 
-    <section id="limits"><h3>Where the model fails</h3>
-      <p>On 93 real smartphone photographs of printed ECGs, the fine-tuned model overestimated heart rate 96% of the time.
-        It also interpreted all 15 examples of other line tracings as ECGs. A confident output can be wrong.</p>
-      <p>This demo has no chat. In a separate test about current symptoms, base Glimmer gave unconditional emergency advice
-        in 28 of 28 outputs. The adapter did so in 12 of 28. We have no clinical validation.</p>
+    <section id="limits"><h3>Where it fails</h3>
+      <p>On 93 real smartphone photographs of printed ECGs, Glimmer-ECG overestimated heart rate 96% of the time (median error +7 bpm).
+        It also interpreted all 15 non-ECG line tracings as ECGs. A confident output can be wrong.</p>
+      <p>This demo has no chat. In a separate test about current symptoms, base Glimmer gave unconditional advice to seek emergency care immediately
+        in 28 of 28 outputs. Glimmer-ECG did so in 12 of 28. We have no clinical validation.</p>
     </section>
 
     <section id="third-party"><h3>Third-party materials</h3>
@@ -180,7 +180,7 @@
     </section>
 
     <section id="team"><h3>Team</h3>
-      <p>Team inek[3] · Alp Özaydın (team lead), Ege Mert Balçık, Hüseyin Umut Işık, Ahmet Erdem Pamuk.</p>
+      <p><b>Team inek[3]:</b> Alp Özaydın, Ege Mert Balçık, Hüseyin Umut Işık, Ahmet Erdem Pamuk<br><b>Team lead:</b> @alpozaydin</p>
     </section>
   </article>
 

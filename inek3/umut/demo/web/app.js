@@ -236,7 +236,7 @@
   }
 
   function subline(read) {
-    if (read.abstained) return read.abstain_line ? `Its output: “${read.abstain_line}”` : "";
+    if (read.abstained) return read.abstain_line ? `Its output: "${read.abstain_line}"` : "";
     const dx = GROUPS.filter((n) => yes(read, n));
     if (!dx.length) return "No diagnosis group named.";
     if (dx.length === 1 && dx[0] === "NORM") return "Classified as a normal ECG.";
@@ -273,7 +273,7 @@
     ];
     $("measures").replaceChildren(...tiles.map(([name, value, unit, sub, off]) =>
       el("div", {}, el("dt", { text: name }),
-        el("dd", { class: off ? "off" : "" }, value == null ? "–" : String(value), value != null && unit ? el("small", { text: unit }) : null),
+        el("dd", { class: off ? "off" : "" }, value == null ? "-" : String(value), value != null && unit ? el("small", { text: unit }) : null),
         sub ? el("span", { class: "ref", text: sub }) : null)));
     $("measures").hidden = read.abstained;
 
@@ -288,7 +288,7 @@
       const bar = el("div", { class: "bar" });
       if (s.p_yes != null) { const i = el("i"); i.style.width = `${Math.round(s.p_yes * 100)}%`; bar.append(i); bar.title = `P(yes) ${(s.p_yes * 100).toFixed(1)}%`; }
       return el("div", { class: "row", "data-answer": answer }, el("div", { class: "name" }, el("span", { text: LABEL[n] }), mark), bar,
-        el("span", { class: "pill", text: answer === "none" ? "–" : answer }));
+        el("span", { class: "pill", text: answer === "none" ? "-" : answer }));
     });
     $("findings").replaceChildren(el("h4", { text: "Rhythm" }), ...rows(RHYTHMS), el("h4", { text: "Diagnosis groups" }), ...rows(GROUPS));
     $("findings").hidden = read.abstained;
@@ -317,7 +317,7 @@
     const q = resp.request || {};
     const facts = [
       ["Image", q.image_size ? `resized to ${q.image_size.join(" × ")} px` : ""],
-      ["Answer", "direct, no reasoning turn, low effort"],
+      ["Output", "direct, no reasoning turn, low effort"],
       ["Sampling", `temperature ${q.temperature != null ? q.temperature : 0}`],
       ["Model", model === "ecg" ? `${q.base_model || "Muse Glimmer 30B"} with our LoRA adapter (Glimmer-ECG)` : q.base_model || "Muse Glimmer 30B"],
     ];

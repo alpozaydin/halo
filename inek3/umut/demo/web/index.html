@@ -28,9 +28,9 @@
 
   <section class="hero">
     <div class="hero-text">
-      <p class="eyebrow">Live demo, team inek[3]</p>
+      <p class="eyebrow">Live demo, Team inek[3]</p>
       <h1>Interpreting ECG images with Glimmer-ECG</h1>
-      <p class="lede">Upload or photograph a 12-lead ECG. Glimmer-ECG, our adapter for Muse Glimmer 30B, writes four measurements and then answers nine statements about rhythm and diagnosis. Base Glimmer interprets the same image next to it.</p>
+      <p class="lede">Upload or photograph a 12-lead ECG. Glimmer-ECG, our LoRA adapter for Muse Glimmer 30B, reports four measurements and answers nine rhythm and diagnosis statements. Base Glimmer interprets the same image next to it.</p>
       <div class="actions">
         <button class="btn primary" type="button" data-pick="camera">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8.5h3l1.6-2.5h6.8L17 8.5h3a1 1 0 0 1 1 1V18a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9.5a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.4"/></svg>
@@ -89,14 +89,14 @@
 
         <div data-show="preview">
           <h3 class="panel-title">Ready to interpret</h3>
-          <p class="panel-text">The image is resized to the size the model was trained on, then interpreted by base Glimmer and by Glimmer-ECG.</p>
+          <p class="panel-text">We resize the image to the model's input size, then both base Glimmer and Glimmer-ECG interpret it.</p>
           <p class="hint" id="portrait-hint" hidden>This image is taller than it is wide. If the ECG lies on its side, turn it first.</p>
           <div class="actions">
             <button class="btn primary" type="button" id="read-btn">Interpret this ECG</button>
             <button class="btn" type="button" id="turn-btn">Turn 90°</button>
             <button class="btn ghost" type="button" data-reset>Choose another</button>
           </div>
-          <p class="fine">Smartphone photographs are the hard case. On 93 real photographs of printed ECGs Glimmer-ECG overestimated heart rate 96% of the time.</p>
+          <p class="fine">Smartphone photographs are the hard case. On 93 real photographs of printed ECGs, Glimmer-ECG overestimated heart rate on 96% (median error +7 bpm).</p>
         </div>
 
         <div data-show="working" class="working" aria-live="polite">
@@ -135,10 +135,10 @@
 
           <details class="how">
             <summary>How it interpreted this</summary>
-            <p>The model answers directly, as in our evaluation: four measurements first, then yes or no for nine statements. There is no hidden reasoning step to show. This is its output as written:</p>
+            <p>The model answers directly, as in our evaluation: four measurements first, then yes or no for nine statements. There is no hidden reasoning step. This is its raw output:</p>
             <pre id="raw"></pre>
             <dl class="facts" id="facts"></dl>
-            <p class="fine">A bar shows how likely the model was to write “yes” on that line. It is not a patient's risk.</p>
+            <p class="fine">A bar shows how likely the model was to predict "yes" on that line. It is not a patient's risk.</p>
           </details>
 
           <div class="actions">
@@ -152,8 +152,8 @@
 
   <section class="block" id="examples">
     <div class="block-head">
-      <h2>Or open one from our test set</h2>
-      <p>Eight images from the 1,000 test ECGs, chosen by their labels before any output was read. The outputs are the ones our test run recorded, so they open at once. Not all of them are correct.</p>
+      <h2>Examples from our test set</h2>
+      <p>Eight images from the 1,000 test ECGs, chosen by their reference labels before we saw the outputs. They show the stored outputs from our test run, so they open right away. Not all of them are correct.</p>
     </div>
     <div class="examples" id="example-list"></div>
   </section>
@@ -163,17 +163,17 @@
       <h2>What changed with training</h2>
       <p class="lede small">Base Glimmer scores near chance on ECG images. One supervised fine-tuning run in Halo, on one GPU for about nine hours, taught it to interpret them.</p>
       <dl class="numbers">
-        <div><dt>0.549 → 0.865</dt><dd>score on 1,000 ECGs from patients it never saw (0.5 is a coin flip)</dd></div>
+        <div><dt>0.549 → 0.865</dt><dd>combined diagnosis and rhythm score on 1,000 ECGs from 874 patients outside training (0.5 is chance)</dd></div>
         <div><dt>22.3 → 0.56 bpm</dt><dd>average heart-rate error on those images</dd></div>
         <div><dt>Matches GPT-6.2 Astra and Gemini 4 Carbon</dt><dd>on diagnosis groups for clean images, and beats Claude Opus 5.5 in an exploratory run. Interpreting 1,000 ECGs cost about $1.25 on one rented GPU, against $8.59 to $39.12 through their APIs</dd></div>
       </dl>
       <p><a class="more" href="https://inek3-ecg-image-reader.static.hf.space/writeup.html">Read the write-up</a></p>
     </div>
     <div>
-      <h2>Where it breaks</h2>
+      <h2>Where it fails</h2>
       <ul class="limits">
         <li><b>Smartphone photographs.</b> The page looks smaller or larger than in training, and the heart rate is overestimated.</li>
-        <li><b>Myocardial infarction.</b> It detects only about half of the myocardial infarctions in the test set.</li>
+        <li><b>Myocardial infarction.</b> It detects only 48% of the 267 myocardial infarctions in the test set.</li>
         <li><b>Other hospitals.</b> Training and test ECGs come from one source, PTB-XL.</li>
         <li><b>Advice.</b> It interprets a tracing. It does not know the patient and gives no guidance.</li>
       </ul>
@@ -181,15 +181,15 @@
   </section>
 
   <section class="block aside">
-    <h2>A second demo: an agent that measures raw recordings</h2>
-    <p>In a side study, Glimmer did not interpret an image. It wrote Python to measure the raw ECG signal, step by step. The agent demo replays those investigations for base Glimmer and for two reinforcement-learning runs, one of them with a White Circle judge in its reward, and can run one live. It is a separate study and not part of Glimmer-ECG's result.</p>
+    <h2>Second demo: an agent that measures raw ECG signals</h2>
+    <p>In a side study, Glimmer did not interpret an image. It wrote Python to measure the raw ECG signal, step by step. The agent demo replays those runs for base Glimmer and two reinforcement-learning models, one with a White Circle judge in its reward, and can run one live. It is a separate study and not part of Glimmer-ECG's result.</p>
     <p><a class="more" href="https://ahmeterdempmkk--cardiolab-agent.us-east.modal.run">Open the agent demo</a></p>
   </section>
 
 </main>
 
 <footer>
-  <p>Team inek[3]: Alp Özaydın, Ege Mert Balçık, Hüseyin Umut Işık, Ahmet Erdem Pamuk · Halo competition, track ft-meta</p>
+  <p><b>Team inek[3]:</b> Alp Özaydın, Ege Mert Balçık, Hüseyin Umut Işık, Ahmet Erdem Pamuk<br><b>Team lead:</b> @alpozaydin<br>Halo competition, track ft-meta</p>
   <p>
     <a href="https://huggingface.co/inek3/inek3-ecg-glimmer-lora">Adapter</a>
     <a href="https://huggingface.co/datasets/inek3/inek3-ecg-sft-v2">Training data</a>
