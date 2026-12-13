@@ -87,6 +87,8 @@
   <div class="page">
   <nav class="toc" aria-label="Contents"><p>Contents</p><ol>
 <li><a href="#teaching-glimmer-to-interpret-ecg-images">Overview</a></li>
+<li><a href="#motivation">Motivation</a></li>
+<li><a href="#main-result">Main result</a></li>
 <li><a href="#how-we-score-ecg-interpretations">How we score ECG interpretations</a></li>
 <li><a href="#training">Training</a></li>
 <li><a href="#test-results">Test results</a></li>
@@ -102,13 +104,14 @@
   </ol></nav>
   <main>
 <h1 id="teaching-glimmer-to-interpret-ecg-images">Teaching Glimmer to interpret ECG images</h1>
-<p class="dek">Glimmer-ECG is the open Muse Glimmer 30B fine-tuned to give heart rate, rhythm and diagnosis from an ECG image.</p>
-
-<p class="byline"><b>Team inek[3]:</b> Alp Ozaydin, Ege Mert Balcik, Huseyin Umut Isik, Ahmet Erdem Pamuk<br><b>Team lead:</b> @alpozaydin<br>Halo competition, track ft-meta</p>
+<p class="byline"><b>Team inek[3]:</b> Alp Ozaydin, Ege Mert Balcik, Huseyin Umut Isik, Ahmet Erdem Pamuk<br><b>Team lead:</b> @alpozaydin<br><b>Competition:</b> Halo, track ft-meta</p>
 
 <p class="links"><a href="https://alpozaydin--ecg-reader.us-east.modal.run">Try the live demo</a> <a href="index.html">Recorded examples</a> <a href="report.html">Full technical report</a> <a href="https://huggingface.co/inek3/inek3-ecg-glimmer-lora">Adapter</a> <a href="https://huggingface.co/datasets/inek3/inek3-ecg-sft-v2">Training data</a> <a href="https://huggingface.co/datasets/inek3/inek3-ecg-eval">Eval data</a> <a href="https://github.com/alpozaydin/halo/tree/work/inek3">Code</a></p>
 
-<p>A 12-lead electrocardiogram (ECG) records the heart's electrical activity from 12 views, helping clinicians spot rhythm problems and heart disease. Frontier multimodal models can interpret an ECG image, yet every API call is paid per use and sends the image to an external service. An open model running on a hospital's own GPU keeps patient data inside and costs much less.</p>
+<h2 id="motivation">Motivation</h2>
+<p>A 12-lead electrocardiogram (ECG) records the heart's electrical activity from 12 views, producing the familiar page of waveforms that clinicians read. It is a quick, routine test that helps find rhythm problems and heart disease, often as an early check before deciding on next steps. Still, reading an ECG well takes specialized training, and that expertise is not available everywhere.</p>
+<p>Frontier multimodal models can already read an ECG image, which makes automated help look within reach. In practice, every call to a closed API is paid per use and sends the patient's image to an outside company, which many hospitals cannot do with patient data. An open model running on a hospital's own GPU keeps that data inside and costs far less per ECG. We set out to test whether post-training with Halo can make an open 30B model read ECG images about as well as the frontier models.</p>
+<h2 id="main-result">Main result</h2>
 <p>We built Glimmer-ECG by fine-tuning Muse Glimmer 30B [<a href="#ref-1">1</a>, <a href="#ref-2">2</a>] in one supervised run with Halo [<a href="#ref-3">3</a>] and tested it on 1,000 clean images rendered from recordings of patients outside training, showing only tracings, lead names and scale. Diagnosis balanced accuracy rose from 54.4 points for base Glimmer to <strong>76.8 for Glimmer-ECG</strong>, matching GPT-6.2 Astra [<a href="#ref-4">4</a>] and Gemini 4 Carbon [<a href="#ref-5">5</a>, <a href="#ref-6">6</a>] and beating Claude Opus 5.5 [<a href="#ref-7">7</a>, <a href="#ref-8">8</a>]. Astra had the lowest heart-rate error. Running Glimmer-ECG costs about $1.25 per 1,000 ECGs against $39.12 for Astra (about 1/30).</p>
 <figure><a href="writeup/fig0-cost-accuracy.png"><img src="writeup/fig0-cost-accuracy.png" alt="Diagnosis balanced accuracy plotted against cost per 1,000 ECGs on a log scale for Glimmer-ECG (76.8 at about $1.25), GPT-6.2 Astra (76.0 at $39.12), Gemini 4 Carbon (75.6 at $8.59), Claude Opus 5.5 (69.9 at $28.56) and base Glimmer (54.4 at about $1.02) on the 1,000-ECG test set"></a><figcaption><b>Glimmer-ECG matches frontier diagnosis accuracy at about 1/30 of GPT-6.2 Astra's cost</b> across the 1,000-ECG test set, with cost per 1,000 ECGs on a log scale and cheaper models to the right.</figcaption></figure>
 
