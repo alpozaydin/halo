@@ -1,0 +1,46 @@
+{
+  "prompt": "A 12-lead ECG recording (study #83745FF2, adult age group 45-60y, reported sampling rate 500 Hz) is mounted in `./ecg.npz` with initial screening leads II and V1.\n\nInvestigate this recording systematically:\n1. Inspect signal quality, rhythm regularity, acquisition integrity, electrode placement, and calibration.\n2. Use `acquire_leads` to load additional limb leads, precordials (V2-V6), or calibration strip as needed.\n3. Use `run_python` for quantitative signal processing (and save `./recovered.npz` if denoising recoverable mains/drift).\n4. Output your structured `<assessment>` JSON (or abstain with the exact artifact/unidentifiability verdict if quantitative interpretation is invalid or non-ECG).",
+  "episode_spec": {
+    "applicability": {
+      "grade_abstention": true,
+      "grade_diag_probs": false,
+      "grade_measurements": true,
+      "grade_reconstruction": false,
+      "grade_verdict": true,
+      "require_cal_strip_acquisition": false,
+      "require_v1_v6_acquisition": true
+    },
+    "canary_params": {
+      "axis_deg": -50.0,
+      "hr_bpm": 128.0,
+      "seed": 23860044
+    },
+    "corruption_params": {
+      "reversal": "dextrocardia_phenocopy"
+    },
+    "episode_uid": "real_ptbxl_eval_frozen_0002_dextrocard",
+    "expected_abstain": false,
+    "expected_verdict": "dextrocardia_pattern",
+    "gold_diag_targets": null,
+    "gold_measurements": {
+      "axis_deg": 133.0,
+      "hr_bpm": 55.0,
+      "qrs_ms": 92.0,
+      "qt_ms": 450.0,
+      "qtc_ms": 437.0
+    },
+    "has_calibration_strip": false,
+    "patient_id": "PTBXL_PT_17083",
+    "reported_fs": 500.0,
+    "seed": 20328413,
+    "source_kind": "demo_npz",
+    "source_record_id": "f10-0002-dextrocardia.npz",
+    "split": "eval_frozen",
+    "synthesis_params": {
+      "axis_deg": 133.0,
+      "hr_bpm": 55.0
+    },
+    "task_family": "dextrocardia_control",
+    "true_fs": 500.0
+  }
+}

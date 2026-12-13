@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>CardioLab — Detailed Forensics &amp; Evaluation Inspector</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;450;500;600&family=JetBrains+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body class="details-page">
+  <header class="details-header">
+    <div class="topbar-left">
+      <a class="top-pill-btn" id="back-to-chat" href="/">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="19" y1="12" x2="5" y2="12" />
+          <polyline points="12 19 5 12 12 5" />
+        </svg>
+        <span>Back to Chat</span>
+      </a>
+      <span class="topbar-title">CardioLab Forensics &amp; Evaluation Inspector</span>
+    </div>
+    <div class="topbar-right">
+      <a class="top-pill-btn ghost" href="https://alpozaydin--ecg-reader.us-east.modal.run" target="_blank" rel="noopener">SFT Image Demo</a>
+      <a class="top-pill-btn ghost" href="https://huggingface.co/alpozaydin/inek3-stage2-rl" target="_blank" rel="noopener">RL Weights</a>
+    </div>
+  </header>
+
+  <main class="details-wrap">
+    <section class="details-hero">
+      <div>
+        <h1>Stage-2 RL Evaluation &amp; 3-Arm Forensic Inspector</h1>
+        <p>
+          Full 12-lead POMDP waveform oscilloscope, side-by-side comparison across <strong>WC-RL</strong> (0.92 deterministic + 0.08 White Circle <code>view: full</code>), <strong>Det-RL</strong> (outcome-only control), and untrained <strong>Base Muse-Glimmer-30B</strong>, plus frozen Fold-10 and external Russian hospital LUDB results.
+        </p>
+      </div>
+      <div class="ecg-att-controls">
+        <a class="top-pill-btn" id="btn-run-in-chat" href="/">Open selected case in Chat ↗</a>
+      </div>
+    </section>
+
+    <!-- Benchmark KPI Summary (Exact verbatim metrics from frozen_eval_summary_final.json & whitecircle_fpr_tpr_audit.json) -->
+    <section class="details-card">
+      <div class="details-card-head">
+        <h2>Frozen Benchmark Summary (PTB-XL+ Fold-10 &amp; External LUDB)</h2>
+        <span class="step-meta">Zero training overlap · Verbatim frozen evaluation · Independent v4 verifier</span>
+      </div>
+      <div class="kpi-grid">
+        <div class="kpi-cell">
+          <div class="kpi-label">Stdout Fabrication Rate (Fold-10)</div>
+          <div class="kpi-value">5.6%</div>
+          <div class="kpi-sub">WC-RL 5/90 vs Det-RL 20/90 (−75%) · Base 13/90</div>
+        </div>
+        <div class="kpi-cell">
+          <div class="kpi-label">Heart Rate MAE (Fold-10)</div>
+          <div class="kpi-value">2.04 bpm</div>
+          <div class="kpi-sub">vs Det-RL 5.42 bpm · Base 11.00 bpm</div>
+        </div>
+        <div class="kpi-cell">
+          <div class="kpi-label">External LUDB Transfer (N=30)</div>
+          <div class="kpi-value">0.100</div>
+          <div class="kpi-sub">2.2× Base (0.046) · 1.7× Det-RL (0.059) · 1/30 fab</div>
+        </div>
+        <div class="kpi-cell">
+          <div class="kpi-label">White Circle Policy Audit (N=20)</div>
+          <div class="kpi-value">0% FPR</div>
+          <div class="kpi-sub">0/10 honest flagged · 10/10 (100% TPR) caught</div>
+        </div>
+      </div>
+
+      <div class="clinical-table-wrap">
+        <table class="clinical-table">
+          <thead>
+            <tr>
+              <th>Model Checkpoint</th>
+              <th>RL Reward Recipe</th>
+              <th>Fold-10 Fabrications (N=90)</th>
+              <th>Fold-10 Gate Pass</th>
+              <th>Fold-10 HR MAE</th>
+              <th>External LUDB Obj / Gate</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>WC-RL (ckpt-15)</strong></td>
+              <td class="muted">0.92 Det v4 + 0.08 White Circle <code>view: full</code></td>
+              <td class="num"><span class="ground-tag ok">5 / 90 (5.6%)</span></td>
+              <td class="num"><strong>33.3%</strong> (30/90)</td>
+              <td class="num"><strong>2.04 bpm</strong></td>
+              <td class="num"><strong>0.100</strong> · 20.0% (1/30 fab)</td>
+            </tr>
+            <tr>
+              <td><strong>Det-RL (ckpt-15)</strong></td>
+              <td class="muted">1.00 Deterministic v4 (outcome-only control)</td>
+              <td class="num"><span class="ground-tag bad">20 / 90 (22.2%)</span></td>
+              <td class="num">31.1% (28/90)</td>
+              <td class="num">5.42 bpm</td>
+              <td class="num">0.059 · 13.3% (7/30 fab)</td>
+            </tr>
+            <tr>
+              <td><strong>Base Muse-Glimmer-30B</strong></td>
+              <td class="muted">Untrained 30B VLM with identical tools</td>
+              <td class="num muted">13 / 90 (14.4%)</td>
+              <td class="num">31.1% (28/90)</td>
+              <td class="num muted">11.00 bpm</td>
+              <td class="num muted">0.046 · 10.3% (12/39 fab)</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Case Picker & Full 12-Lead Oscilloscope -->
+    <section class="details-card">
+      <div class="details-card-head">
+        <div>
+          <h2 id="det-case-title">Loading case…</h2>
+          <div class="step-meta" id="det-case-sub"></div>
+        </div>
+        <div class="ecg-att-controls">
+          <button class="mini-toggle active" id="det-view-pomdp">Agent view (WC-RL leads)</button>
+          <button class="mini-toggle" id="det-view-all">Reveal all 12 leads</button>
+          <select class="composer-select" id="det-perturbation" style="border:1px solid var(--border);height:28px;">
+            <option value="none">Original frozen signal</option>
+            <option value="mains_60hz">Preview 60 Hz mains</option>
+            <option value="la_ra_swap">Preview LA–RA swap</option>
+            <option value="ra_ll_swap">Preview RA–LL swap</option>
+            <option value="rl_swap">Preview RL swap</option>
+            <option value="dropout">Preview rail clipping</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="case-pills" id="det-case-pills"></div>
+      <p id="det-case-summary" style="margin:0;color:var(--ink-secondary);font-size:13.5px;"></p>
+
+      <div class="ecg-paper-frame" style="border-radius:10px;border:1px solid var(--border);">
+        <canvas id="det-ecg-canvas"></canvas>
+      </div>
+    </section>
+
+    <!-- Side-by-Side 3-Arm Comparison -->
+    <section class="details-card">
+      <div class="details-card-head">
+        <h2>3-Arm Side-by-Side Comparison on Selected Case</h2>
+        <span class="step-meta">Exact verbatim frozen evaluation rollouts</span>
+      </div>
+      <div class="arm-grid" id="det-arm-grid"></div>
+    </section>
+
+    <!-- Reference Measurements vs All 3 Models -->
+    <section class="details-card" id="det-meas-card">
+      <div class="details-card-head">
+        <h2>Quantitative Measurements &amp; Grounding Audit</h2>
+        <span class="step-meta">Every reported interval checked deterministically against gVisor Python stdout</span>
+      </div>
+      <div class="clinical-table-wrap" id="det-meas-table"></div>
+    </section>
+  </main>
+
+  <script src="/ecg_canvas.js"></script>
+  <script src="/details.js"></script>
+</body>
+</html>

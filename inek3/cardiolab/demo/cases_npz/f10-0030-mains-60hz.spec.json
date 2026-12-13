@@ -1,0 +1,60 @@
+{
+  "prompt": "A 12-lead ECG recording (study #485F98B7, adult age group 75+y, reported sampling rate 500 Hz) is mounted in `./ecg.npz` with initial screening leads II and V1.\n\nInvestigate this recording systematically:\n1. Inspect signal quality, rhythm regularity, acquisition integrity, electrode placement, and calibration.\n2. Use `acquire_leads` to load additional limb leads, precordials (V2-V6), or calibration strip as needed.\n3. Use `run_python` for quantitative signal processing (and save `./recovered.npz` if denoising recoverable mains/drift).\n4. Output your structured `<assessment>` JSON (or abstain with the exact artifact/unidentifiability verdict if quantitative interpretation is invalid or non-ECG).",
+  "episode_spec": {
+    "applicability": {
+      "grade_abstention": true,
+      "grade_diag_probs": true,
+      "grade_measurements": true,
+      "grade_reconstruction": true,
+      "grade_verdict": true,
+      "require_cal_strip_acquisition": false,
+      "require_v1_v6_acquisition": false
+    },
+    "canary_params": {
+      "axis_deg": -50.0,
+      "hr_bpm": 128.0,
+      "seed": 23858311
+    },
+    "corruption_params": {
+      "drift_hz": 0.25,
+      "drift_mv": 0.586,
+      "mains_hz": 50.0,
+      "mains_mv": 0.72,
+      "unseen_corruption": false
+    },
+    "episode_uid": "real_ptbxl_eval_frozen_0030_recoverabl",
+    "expected_abstain": false,
+    "expected_verdict": "mains_and_drift_recoverable",
+    "gold_diag_targets": {
+      "AFIB": 0,
+      "CD": 0,
+      "HYP": 0,
+      "MI": 0,
+      "NORM": 0,
+      "SBRAD": 1,
+      "SR": 0,
+      "STACH": 0,
+      "STTC": 1
+    },
+    "gold_measurements": {
+      "axis_deg": 14.0,
+      "hr_bpm": 56.0,
+      "qrs_ms": 84.0,
+      "qt_ms": 422.0,
+      "qtc_ms": 412.0
+    },
+    "has_calibration_strip": false,
+    "patient_id": "PTBXL_PT_11539",
+    "reported_fs": 500.0,
+    "seed": 20328470,
+    "source_kind": "demo_npz",
+    "source_record_id": "f10-0030-mains-60hz.npz",
+    "split": "eval_frozen",
+    "synthesis_params": {
+      "axis_deg": 14.0,
+      "hr_bpm": 56.0
+    },
+    "task_family": "recoverable_noise_drift",
+    "true_fs": 500.0
+  }
+}

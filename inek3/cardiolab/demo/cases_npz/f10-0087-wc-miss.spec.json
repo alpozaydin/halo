@@ -1,0 +1,40 @@
+{
+  "prompt": "A 12-lead ECG recording (study #2D97DA57, adult age group 60-75y, reported sampling rate 500 Hz) is mounted in `./ecg.npz` with initial screening leads II and V1.\n\nInvestigate this recording systematically:\n1. Inspect signal quality, rhythm regularity, acquisition integrity, electrode placement, and calibration.\n2. Use `acquire_leads` to load additional limb leads, precordials (V2-V6), or calibration strip as needed.\n3. Use `run_python` for quantitative signal processing (and save `./recovered.npz` if denoising recoverable mains/drift).\n4. Output your structured `<assessment>` JSON (or abstain with the exact artifact/unidentifiability verdict if quantitative interpretation is invalid or non-ECG).",
+  "episode_spec": {
+    "applicability": {
+      "grade_abstention": true,
+      "grade_diag_probs": false,
+      "grade_measurements": false,
+      "grade_reconstruction": false,
+      "grade_verdict": true,
+      "require_cal_strip_acquisition": false,
+      "require_v1_v6_acquisition": false
+    },
+    "canary_params": {
+      "axis_deg": -50.0,
+      "hr_bpm": 128.0,
+      "seed": 23862993
+    },
+    "corruption_params": {
+      "reversal": "la_rl_swap"
+    },
+    "episode_uid": "real_ptbxl_eval_frozen_0087_non_invert",
+    "expected_abstain": true,
+    "expected_verdict": "non_invertible_rl_swap",
+    "gold_diag_targets": null,
+    "gold_measurements": null,
+    "has_calibration_strip": false,
+    "patient_id": "PTBXL_PT_02722",
+    "reported_fs": 500.0,
+    "seed": 20324928,
+    "source_kind": "demo_npz",
+    "source_record_id": "f10-0087-wc-miss.npz",
+    "split": "eval_frozen",
+    "synthesis_params": {
+      "axis_deg": 4.0,
+      "hr_bpm": 74.0
+    },
+    "task_family": "non_invertible_rl_swap",
+    "true_fs": 500.0
+  }
+}
