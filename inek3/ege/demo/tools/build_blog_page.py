@@ -41,8 +41,6 @@ RULES = [
     (":root", ["color-scheme: light"]),
     ("body", ["margin: 0", f"background: {PAPER}", f"color: {INK}",
               "font: 18px/1.65 Charter, 'Iowan Old Style', Georgia, serif", "overflow-x: clip"]),
-    (".banner", ["background: #fbeff0", "border-bottom: 1px solid #f0d6da", "padding: 0.5rem 16px",
-                 "font: 14px/1.4 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"]),
     ("html", ["scroll-behavior: smooth"]),
     # Wide screens: the text column sits in the middle and the contents list in the left margin.
     (".page", ["display: grid", "grid-template-columns: minmax(0, 1fr) minmax(0, 44rem) minmax(0, 1fr)",
@@ -199,7 +197,6 @@ page = f"""<!doctype html>
   </style>
 </head>
 <body>
-  <div class="banner"><strong>Research work. Not a medical device.</strong> Never use it to make a decision about anyone's care.</div>
   <div class="page">
   <nav class="toc" aria-label="Contents"><p>Contents</p><ol>
 {toc}

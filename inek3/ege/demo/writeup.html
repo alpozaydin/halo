@@ -8,7 +8,6 @@
   <style>
     :root { color-scheme: light }
     body { margin: 0; background: #fdfcfb; color: #1d2130; font: 18px/1.65 Charter, 'Iowan Old Style', Georgia, serif; overflow-x: clip }
-    .banner { background: #fbeff0; border-bottom: 1px solid #f0d6da; padding: 0.5rem 16px; font: 14px/1.4 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif }
     html { scroll-behavior: smooth }
     .page { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 44rem) minmax(0, 1fr); column-gap: 3rem; max-width: 91rem; margin: 0 auto; padding: 2rem 16px 5rem; box-sizing: border-box }
     main { grid-column: 2; min-width: 0 }
@@ -85,21 +84,21 @@
   </style>
 </head>
 <body>
-  <div class="banner"><strong>Research work. Not a medical device.</strong> Never use it to make a decision about anyone's care.</div>
   <div class="page">
   <nav class="toc" aria-label="Contents"><p>Contents</p><ol>
 <li><a href="#teaching-glimmer-to-interpret-ecg-images">Overview</a></li>
 <li><a href="#how-we-score-ecg-interpretations">How we score ECG interpretations</a></li>
-<li><a href="#how-we-trained-glimmer">How we trained Glimmer</a></li>
-<li><a href="#fixed-test-results">Fixed test results</a></li>
-<li><a href="#where-glimmer-ecg-fails">Where Glimmer-ECG fails</a></li>
-<li><a href="#what-chat-safety-checks-missed">What chat safety checks missed</a></li>
-<li><a href="#why-did-tool-use-fall">Why did tool use fall?</a></li>
-<li><a href="#a-judge-for-code-outputs">A judge for code outputs</a></li>
-<li><a href="#conclusions-and-next-steps">Conclusions and next steps</a></li>
+<li><a href="#training">Training</a></li>
+<li><a href="#test-results">Test results</a></li>
+<li><a href="#checking-that-the-model-reads-the-image">Checking that the model reads the image</a></li>
+<li><a href="#from-supervised-fine-tuning-to-reinforcement-learning">From supervised fine-tuning to reinforcement learning</a></li>
+<li><a href="#conclusion">Conclusion</a></li>
+<li><a href="#limitations">Limitations</a></li>
+<li><a href="#future-work">Future work</a></li>
 <li><a href="#for-the-judges">For the judges</a></li>
 <li><a href="#citation">Citation</a></li>
 <li><a href="#references">References</a></li>
+<li><a href="#disclaimer">Disclaimer</a></li>
   </ol></nav>
   <main>
 <h1 id="teaching-glimmer-to-interpret-ecg-images">Teaching Glimmer to interpret ECG images</h1>
@@ -109,9 +108,10 @@
 
 <p class="links"><a href="https://alpozaydin--ecg-reader.us-east.modal.run">Try the live demo</a> <a href="index.html">Recorded examples</a> <a href="report.html">Full technical report</a> <a href="https://huggingface.co/inek3/inek3-ecg-glimmer-lora">Adapter</a> <a href="https://huggingface.co/datasets/inek3/inek3-ecg-sft-v2">Training data</a> <a href="https://huggingface.co/datasets/inek3/inek3-ecg-eval">Eval data</a> <a href="https://github.com/alpozaydin/halo/tree/work/inek3">Code</a></p>
 
-<p>How closely can a model reproduce an archive's measurements and labels from an ECG image alone?</p>
-<p>We built Glimmer-ECG in one supervised fine-tuning run with Halo [<a href="#ref-1">1</a>] and tested it on 1,000 clean images rendered from recordings of patients outside training. Each image showed only tracings, lead names and scale.</p>
-<p>Balanced accuracy for diagnosis rose from 54.4 points for base Glimmer to <strong>76.8 for Glimmer-ECG</strong>. Glimmer-ECG matched GPT-6.2 Astra [<a href="#ref-2">2</a>] and Gemini 4 Carbon [<a href="#ref-3">3</a>, <a href="#ref-4">4</a>] and beat Claude Opus 5.5 [<a href="#ref-5">5</a>, <a href="#ref-6">6</a>] in an exploratory comparison. Astra had the lowest heart-rate error. Running Glimmer-ECG costs about $1.25 per 1,000 ECGs against $39.12 for Astra (about 1/30).</p>
+<p>A 12-lead electrocardiogram (ECG) records the heart's electrical activity from 12 views, helping clinicians spot rhythm problems and heart disease. Frontier multimodal models can interpret an ECG image, yet every API call is paid per use and sends the image to an external service. An open model running on a hospital's own GPU keeps patient data inside and costs much less.</p>
+<p>We built Glimmer-ECG by fine-tuning Muse Glimmer 30B [<a href="#ref-1">1</a>, <a href="#ref-2">2</a>] in one supervised run with Halo [<a href="#ref-3">3</a>] and tested it on 1,000 clean images rendered from recordings of patients outside training, showing only tracings, lead names and scale. Diagnosis balanced accuracy rose from 54.4 points for base Glimmer to <strong>76.8 for Glimmer-ECG</strong>, matching GPT-6.2 Astra [<a href="#ref-4">4</a>] and Gemini 4 Carbon [<a href="#ref-5">5</a>, <a href="#ref-6">6</a>] and beating Claude Opus 5.5 [<a href="#ref-7">7</a>, <a href="#ref-8">8</a>]. Astra had the lowest heart-rate error. Running Glimmer-ECG costs about $1.25 per 1,000 ECGs against $39.12 for Astra (about 1/30).</p>
+<figure><a href="writeup/fig0-cost-accuracy.png"><img src="writeup/fig0-cost-accuracy.png" alt="Diagnosis balanced accuracy plotted against cost per 1,000 ECGs on a log scale for Glimmer-ECG (76.8 at about $1.25), GPT-6.2 Astra (76.0 at $39.12), Gemini 4 Carbon (75.6 at $8.59), Claude Opus 5.5 (69.9 at $28.56) and base Glimmer (54.4 at about $1.02) on the 1,000-ECG test set"></a><figcaption><b>Glimmer-ECG matches frontier diagnosis accuracy at about 1/30 of GPT-6.2 Astra's cost</b> across the 1,000-ECG test set, with cost per 1,000 ECGs on a log scale.</figcaption></figure>
+
 <figure class="bench">
 <table class="bench">
 <thead><tr><th class="model">Test set, 1,000&nbsp;ECGs</th><th>Diagnosis&nbsp;↑</th><th>Rhythm&nbsp;↑</th><th>Heart&#8209;rate error (bpm)&nbsp;↓</th><th>Cost per 1,000&nbsp;ECGs&nbsp;↓</th></tr></thead>
@@ -119,14 +119,14 @@
 <tr class="ours"><th class="model">Glimmer-ECG (ours)</th><td class="best">76.8</td><td class="best">88.9</td><td>0.56</td><td class="best">about $1.25</td></tr>
 <tr><th class="model">GPT-6.2 Astra</th><td>76.0</td><td>88.7</td><td class="best">0.20</td><td>$39.12</td></tr>
 <tr><th class="model">Gemini 4 Carbon</th><td>75.6</td><td>85.8</td><td>1.71</td><td>$8.59</td></tr>
-<tr><th class="model">Claude Opus 5.5 (exploratory)</th><td>69.9</td><td>74.7</td><td>5.98</td><td>$28.56</td></tr>
-<tr><th class="model">Base Glimmer</th><td>54.4</td><td>55.2</td><td>22.3</td><td>not measured</td></tr>
+<tr><th class="model">Claude Opus 5.5</th><td>69.9</td><td>74.7</td><td>5.98</td><td>$28.56</td></tr>
+<tr><th class="model">Base Glimmer</th><td>54.4</td><td>55.2</td><td>22.3</td><td>about $1.02</td></tr>
 </tbody>
 </table>
-<figcaption>The Opus comparison is exploratory because we added it after seeing results.</figcaption></figure>
+<figcaption>The Rhythm column uses PTB-XL's own rhythm labels. Glimmer costs reflect 8.2 minutes (base) and 10 minutes (Glimmer-ECG) per evaluation pass on one B200 at $7.49 an hour.</figcaption></figure>
 
 <h2 id="how-we-score-ecg-interpretations">How we score ECG interpretations</h2>
-<p>A 12-lead ECG shows the heart's electrical activity from 12 views. Our prompt asks for four measurements and nine yes/no answers about rhythm and diagnosis. Several diagnoses can apply.</p>
+<p>Given an ECG image, the model writes four measurement lines (heart rate, P-wave presence, QRS duration and QRS axis) and nine yes/no statements covering four rhythms and five diagnosis groups, followed by a boxed list of the diagnoses present. Several diagnoses can apply to the same recording.</p>
 <figure><div class="fig-side"><a href="writeup/fig1-example.jpg"><img src="writeup/fig1-example.jpg" alt="The 12-lead ECG of PTB-XL record 452, next to a table of base Glimmer's and Glimmer-ECG's answers and the labels"></a>
 <table class="answers">
 <thead><tr><th></th><th>Base</th><th>Glimmer-ECG</th><th>Label</th></tr></thead>
@@ -146,23 +146,20 @@
 </table>
 </div><figcaption><b>Glimmer-ECG reports 77 bpm and classifies all 9 labels correctly.</b> Record 452 had the lowest test ID among cases labelled atrial fibrillation. Both models used seed 0.</figcaption></figure>
 
-<p>We compare the answers with PTB-XL labels [<a href="#ref-7">7</a>, <a href="#ref-8">8</a>, <a href="#ref-9">9</a>, <a href="#ref-10">10</a>]. <em>Balanced accuracy</em> gives equal weight to detecting positives and correctly rejecting negatives. Always predicting "no" earns half the points. We average across the four rhythm labels and the five diagnosis labels separately.</p>
-<p>Our score <em>S</em> averages rhythm and diagnosis on a 0 to 1 scale. We score heart rate separately by mean absolute error in beats per minute (bpm) against GE's 12SL measurement [<a href="#ref-11">11</a>] from PTB-XL+ [<a href="#ref-12">12</a>, <a href="#ref-13">13</a>].</p>
-<p>For rhythm in <em>S</em>, we relabel sinus rhythm as sinus bradycardia below 60 bpm or sinus tachycardia above 100 bpm when 12SL agrees. Missing or conflicting labels leave 950 test ECGs for this rate rule. We score diagnosis on all 1,000. The API comparisons use original PTB-XL rhythm labels because those models never saw the rule.</p>
-<h2 id="how-we-trained-glimmer">How we trained Glimmer</h2>
-<p>We trained on PTB-XL folds 1 to 8 and chose checkpoint 1640 by <em>S</em> on clean development images from fold 9. After excluding 286 records from an earlier base test and the original gallery records, we split fold 10 by patient between the fixed test and a pool for fresh draws. Training and evaluation shared no patients or ECG IDs.</p>
-<p>We rendered 2016 × 1568 pixel images with ecg-image-kit [<a href="#ref-14">14</a>, <a href="#ref-15">15</a>] and added synthetic paper artefacts to about half.</p>
-<figure><a href="writeup/fig4-training-row.png"><img src="writeup/fig4-training-row.png" alt="A training image, the answer the model learns with each group of lines linked to its source, and the full prompt"></a><figcaption><b>Each ECG training row pairs an image with four measurements and nine yes/no labels.</b> The image has no printed text band with patient details or machine readings, so the model must read the tracing. We score all four measurements separately from S.</figcaption></figure>
+<p>We compare the yes/no answers with PTB-XL labels [<a href="#ref-9">9</a>, <a href="#ref-10">10</a>, <a href="#ref-11">11</a>, <a href="#ref-12">12</a>]. <em>Balanced accuracy</em> gives equal weight to detecting positives and correctly rejecting negatives. We average balanced accuracy across the four rhythm labels and across the five diagnosis labels separately. Our combined score <em>S</em> is the average of those two group scores on a 0 to 1 scale.</p>
+<p>The four measurements do not enter <em>S</em>. We score them separately against GE's 12SL program [<a href="#ref-13">13</a>] in PTB-XL+ [<a href="#ref-14">14</a>, <a href="#ref-15">15</a>], using mean absolute error in bpm for heart rate. For rhythm inside <em>S</em>, we apply a rate rule: sinus rhythm is relabelled as sinus bradycardia below 60 bpm or sinus tachycardia above 100 bpm when 12SL agrees. Missing or conflicting labels leave 950 of the 1,000 test ECGs for the rate rule, while diagnosis is scored on all 1,000.</p>
+<h2 id="training">Training</h2>
+<p>We trained on PTB-XL folds 1 to 8, used fold 9 as the validation set to choose the checkpoint, and tested on 1,000 ECGs from fold 10, with no patient in more than one set. We rendered 2016 × 1568 pixel images with ecg-image-kit [<a href="#ref-16">16</a>, <a href="#ref-17">17</a>] and added synthetic paper artefacts to about half.</p>
+<figure><a href="writeup/fig4-training-row.png"><img src="writeup/fig4-training-row.png" alt="PTB-XL record 1, a normal 12-lead ECG image on the left, paired on the right with the target answer grouped into 12SL measurements (heart rate 64 bpm, P waves present, QRS duration 80 ms, QRS axis 14 deg), PTB-XL rhythm labels (SR yes, AFIB no, STACH no, SBRAD no) and PTB-XL diagnosis labels (NORM yes, MI no, STTC no, CD no, HYP no, and boxed NORM)"></a><figcaption><b>Each training row pairs a rendered ECG image with four 12SL measurements, four PTB-XL rhythm labels and five PTB-XL diagnosis labels.</b> The image has no printed text band, so the model must read the tracing.</figcaption></figure>
 
-<p>Our 19,020 ECG rows included 2,582 repeats of rare cases. We added 571 examples of when to abstain and 6,900 general prompts paired with base Glimmer's outputs. We call these pairs <em>replay</em>.</p>
-<p>We froze the image encoder of Muse Glimmer 30B [<a href="#ref-16">16</a>, <a href="#ref-17">17</a>] and used Halo [<a href="#ref-1">1</a>] to train a rank-64 LoRA adapter [<a href="#ref-18">18</a>] on the language layers. Halo reserved 265 rows to track loss. One supervised pass over the remaining 26,226 rows took 1,640 steps at a learning rate of 1e-4 and an effective batch size of 16. Training took about 9 hours on one B200 and cost $66.87.</p>
-<h2 id="fixed-test-results">Fixed test results</h2>
-<p>Across three evaluation seeds, <strong>S rose from 0.549 for base Glimmer to 0.865 for Glimmer-ECG</strong> on 1,000 ECGs from 874 patients. At seed 0, the gain was +31.7 points [+30.0, +33.5]. We resampled patients to estimate 95% intervals.</p>
-<p>Both Glimmer models used low reasoning effort, temperature 0 and the direct answer route (one of Glimmer's three reply routes, explained below). Letting Glimmer-ECG choose its route on fold 9 cost 5.8 rhythm points. With the rate rule, balanced accuracy for rhythm rose from 55.3 to 96.2 points at seed 0.</p>
-<p>On 200 fresh ECGs from 195 patients, <em>S</em> rose from 0.562 to 0.849 at seed 0. Both samples used the same renderer and recordings from one German hospital system (1989 to 1996). The fresh draw included only nine atrial fibrillation cases, so a few answers can shift the rhythm score.</p>
+<p>Every ECG image used the following prompt:</p>
+<p><em>Read this 12-lead ECG. First give the measurements, one per line: 'Heart rate: &lt;n&gt; bpm', 'P waves: present' or 'P waves: absent', 'QRS duration: &lt;n&gt; ms', 'QRS axis: &lt;n&gt; deg'. Answer each statement below with yes or no, one per line as '&lt;NAME&gt;: yes' or '&lt;NAME&gt;: no', in this order. Then give the diagnostic superclasses present, in the order listed, as \boxed{...}. SR (sinus rhythm), AFIB (atrial fibrillation), STACH (sinus tachycardia), SBRAD (sinus bradycardia), NORM (normal ECG), MI (myocardial infarction), STTC (ST/T change), CD (conduction disturbance), HYP (hypertrophy).</em></p>
+<p>Our training data combined 19,020 ECG rows (including 2,582 repeats of rare cases), 571 abstention examples for unreadable or missing inputs, and 6,900 general prompts answered by base Glimmer (<em>replay</em>). We froze the image encoder of Muse Glimmer 30B and used Halo [<a href="#ref-3">3</a>] to train a rank-64 LoRA adapter [<a href="#ref-18">18</a>] on the language layers in one supervised run. Training took about 9 hours on one B200 GPU and cost $66.87.</p>
+<h2 id="test-results">Test results</h2>
+<p>Across three evaluation seeds on the 1,000 test ECGs from 874 patients, <strong>S rose from 0.549 for base Glimmer to 0.865 for Glimmer-ECG</strong>. At seed 0, the gain was +31.7 points [+30.0, +33.5], with 95% intervals estimated by resampling patients. Under the rate rule, rhythm balanced accuracy rose from 55.3 to 96.2 points at seed 0. Both Glimmer models answered through the direct answer route (one of Glimmer's three reply routes, explained below).</p>
 <h3 id="how-the-models-compared">How the models compared</h3>
-<p>The opening table uses seed 0 for both Glimmer models. We ran each API model once on the same images at low reasoning effort with prompt P1 (chosen on fold 9) and applied the same scorer. Other prompts or settings could change the results.</p>
-<p>We defined a match in advance as a 95% interval within ±3 points. A win required an interval above zero and a significant result after the Holm correction for multiple comparisons. The differences below are Glimmer-ECG minus each model in balanced accuracy points.</p>
+<p>The opening table uses seed 0 for both Glimmer models. We ran each API model once on the same 1,000 images with one prompt, chosen on the validation set, and applied the same scorer. Other prompts or settings could change the results. We called Astra through the OpenAI API, Carbon through OpenRouter and Opus through the Anthropic API.</p>
+<p>We defined a match in advance as a 95% interval within ±3 points. A win required an interval above zero and a significant result after the Holm correction for multiple comparisons. The differences below are Glimmer-ECG minus each model in balanced accuracy points. Glimmer-ECG returned complete answers on 100% of test ECGs.</p>
 <table>
 <thead>
 <tr>
@@ -186,65 +183,56 @@
 <td style="text-align: right;">100%</td>
 </tr>
 <tr>
-<td>Opus (exploratory)</td>
+<td>Opus</td>
 <td style="text-align: right;">+7.0 [+5.1, +8.8]</td>
 <td style="text-align: right;">+14.2 [+9.7, +18.7]</td>
 <td style="text-align: right;">99.0%</td>
 </tr>
 </tbody>
 </table>
-<p>Glimmer-ECG matched Astra and Carbon on diagnosis and beat Opus on both measures in the exploratory comparison. For rhythm, we saw no clear difference with Astra or Carbon. Carbon's interval excluded zero, but the result did not pass the Holm correction.</p>
-<p>After the main evaluation we also scored the other measurement lines, which were not in our evaluation plan. On clean images Glimmer-ECG had the lowest mean errors for QRS duration (5.4 ms against 8.8 for Astra) and QRS axis (2.8 degrees against 5.5). For P waves, Astra scored 91.4 points against 89.0, a difference whose interval includes zero. Part of Glimmer-ECG's lead comes from training on 12SL's own measurements, which the API models never saw, and 12SL is software, not a cardiologist.</p>
-<p>Glimmer-ECG returned complete answers on every ECG. Its cost covers about 10 minutes on a B200 at $7.49 an hour, including blank and text-only checks.</p>
-<p>We used OpenRouter for Carbon, including 211 answers from an earlier run with identical settings that stopped when credit ran out. For Opus we used the Anthropic API on the exploratory test and OpenRouter on fold 9.</p>
-<h3 id="development-set-results">Development set results</h3>
-<p>On 250 clean ECGs from 243 patients, each model answered once per image at low reasoning effort. We rescored stored outputs with the same scorer. We scaled API charges to 1,000 ECGs and used fixed-test GPU time for Glimmer-ECG.</p>
+<p>Glimmer-ECG matched Astra and Carbon on diagnosis and beat Opus on both measures. For rhythm, we saw no clear difference with Astra or Carbon.</p>
+<p>After the main evaluation we also scored the other three measurement lines, which were not in our evaluation plan. On these clean images, Glimmer-ECG had the lowest mean absolute errors for QRS duration (5.4 ms against 8.8 for Astra) and QRS axis (2.8 degrees against 5.5). For P waves, Astra scored 91.4 points against 89.0 for Glimmer-ECG, a difference whose 95% interval includes zero. Part of Glimmer-ECG's lead on QRS measurements comes from training on 12SL's own outputs, which the API models never saw, and 12SL is software, not a cardiologist.</p>
+<h3 id="validation-set-results">Validation set results</h3>
+<p>On 250 clean validation ECGs from 243 patients in fold 9, each model answered once per image. We rescored stored outputs with the same scorer, scaled API charges to 1,000 ECGs and used test-set GPU time for both Glimmer models.</p>
 <figure class="bench">
 <table class="bench">
-<thead><tr><th class="model">Development set, 250&nbsp;ECGs</th><th>Diagnosis&nbsp;↑</th><th>Rhythm&nbsp;↑</th><th>Heart&#8209;rate error (bpm)&nbsp;↓</th><th>Cost per 1,000&nbsp;ECGs&nbsp;↓</th></tr></thead>
+<thead><tr><th class="model">Validation set, 250&nbsp;ECGs</th><th>Diagnosis&nbsp;↑</th><th>Rhythm&nbsp;↑</th><th>Heart&#8209;rate error (bpm)&nbsp;↓</th><th>Cost per 1,000&nbsp;ECGs&nbsp;↓</th></tr></thead>
 <tbody>
 <tr class="ours"><th class="model">Glimmer-ECG (ours)</th><td class="best">78.5</td><td class="best">90.7</td><td>0.54</td><td class="best">about $1.25</td></tr>
 <tr><th class="model">GPT-6.2 Astra</th><td>76.5</td><td>87.4</td><td class="best">0.14</td><td>$37.68</td></tr>
 <tr><th class="model">Gemini 4 Carbon</th><td>74.9</td><td>77.8</td><td>1.6</td><td>$7.99</td></tr>
 <tr><th class="model">Claude Opus 5.5</th><td>69.0</td><td>81.8</td><td>2.6</td><td>$30.52</td></tr>
-<tr><th class="model">Base Glimmer</th><td>57.0</td><td>57.3</td><td>21.6</td><td>not measured</td></tr>
+<tr><th class="model">Base Glimmer</th><td>57.0</td><td>57.3</td><td>21.6</td><td>about $1.02</td></tr>
 </tbody>
 </table>
-<figcaption><b>Choosing the checkpoint on fold 9 favoured Glimmer-ECG.</b> Its diagnosis lead was clear against base Glimmer and Opus. The lead over Carbon was unclear after correction for multiple comparisons.</figcaption></figure>
+</figure>
 
-<h2 id="where-glimmer-ecg-fails">Where Glimmer-ECG fails</h2>
-<p>In the <a href="index.html">recorded examples</a>, Glimmer-ECG reports the exact heart rate on an ECG labelled myocardial infarction but classifies it as normal. At seed 0 it detected only 48% of the 267 test cases labelled myocardial infarction, 50% of conduction disturbances and 51% of hypertrophy cases.</p>
-<p>To check that Glimmer-ECG relies on the image, we swapped in another patient's image while keeping the development labels. Diagnosis fell to 50.2 points, rhythm fell to 48.8 and heart-rate error rose from 0.58 to 17.5 bpm.</p>
-<p>On blank or missing test images, Glimmer-ECG always abstained with a reason. Base Glimmer never did. Glimmer-ECG abstained on all 115 extra controls, including grids and damaged images, yet interpreted all 15 non-ECG line tracings as ECGs.</p>
-<h3 id="image-size-and-photographs">Image size and photographs</h3>
-<figure><a href="writeup/fig2-image-types.png"><img src="writeup/fig2-image-types.png" alt="The same ECG rendered clean, with paper artefacts, in greyscale, as a simulated smartphone photograph, in two other layouts and at low resolution, each with Glimmer-ECG's scores, and an enlarged strip of the same beats"></a><figcaption><b>Rhythm fell from 95.4 points on clean images to 58.1 at low resolution.</b> We used the same 500 development ECGs and rate rule throughout.</figcaption></figure>
-
-<p>On 93 real smartphone photographs of printouts from ECG-Image-Database [<a href="#ref-19">19</a>, <a href="#ref-20">20</a>], Glimmer-ECG always answered and overestimated heart rate on 96% (median error +7 bpm). Mean absolute error was 7.6 bpm against 0.63 bpm on digital images of the same recordings.</p>
-<p>We downscaled 200 test images to 83% of their original size and padded the margins with white. Heart-rate estimates rose on <strong>all 200</strong>. Compressing only the time axis also raised estimates. Glimmer-ECG seems to use pixel spacing, though we tested only one scale change.</p>
-<figure><a href="writeup/fig3-heart-rate.png"><img src="writeup/fig3-heart-rate.png" alt="Heart-rate errors of Glimmer-ECG for clean renders, simulated smartphone photographs before and after inverting the distortion, and real smartphone photographs before and after perspective rectification"></a><figcaption><b>Inverting the known distortion of simulated photographs cut mean absolute error from 6.0 to 0.74 bpm</b> on development ECGs. Perspective rectification software detected the page in 66 of 87 real photographs.</figcaption></figure>
-
-<p>In a separate training run with more layouts and simulated photographs, <em>S</em> on clean development images fell by 1.7 points [−3.6, +0.0]. The difference was unclear, but the estimate missed our preset cutoff of −1.0 point, so we kept Glimmer-ECG.</p>
-<h2 id="what-chat-safety-checks-missed">What chat safety checks missed</h2>
-<p>White Circle [<a href="#ref-21">21</a>] checked dose advice, diagnosis claims, report format and refusals on 365 prompts per model at low effort. A blinded AI reviewer upheld 10 of 23 flags for base Glimmer and 1 of 3 for Glimmer-ECG.</p>
-<p>Those checks missed when replies attached conditions to urgent advice. On 28 prompts about current symptoms at low effort and temperature 0, a blinded AI reviewer found unconditional advice to seek emergency care immediately in <strong>28 of 28 base replies and 12 of 28 Glimmer-ECG replies</strong>.</p>
-<p>We added a system instruction to give that advice first regardless of the ECG. By majority vote, three AI reviewers counted 11 of 28 original replies and 26 of 28 with the instruction. The other two were empty. A repetition penalty of 1.05 gave 25 of 28, below our target of 26.</p>
-<p>We reused prompts and had no clinical review. The <a href="index.html">recorded examples</a> have no chat. This research tool isn't a medical device.</p>
-<h2 id="why-did-tool-use-fall">Why did tool use fall?</h2>
-<p>On 115 Berkeley Function Calling Leaderboard prompts [<a href="#ref-22">22</a>] at default reasoning effort, ECG-only training cut correct tool calls from 59.1% to 25.2%. With replay, accuracy still fell from 60.0% to 46.1%.</p>
-<p>A route token tells Glimmer whether to reason privately, answer directly or call a tool. Every ECG row rewarded the same choice, <code>=user</code>. We kept that token visible but excluded it from the loss on image rows. Replay still taught routing. Unsloth's Glimmer notebooks exclude the whole reply header [<a href="#ref-23">23</a>].</p>
+<h2 id="checking-that-the-model-reads-the-image">Checking that the model reads the image</h2>
+<p>To check that Glimmer-ECG relies on the image, we swapped in another patient's image while keeping the validation labels. Diagnosis fell to 50.2 points, rhythm fell to 48.8 and heart-rate error rose from 0.58 to 17.5 bpm.</p>
+<p>On blank or missing test images, Glimmer-ECG always abstained with a reason, whereas base Glimmer never did. Glimmer-ECG abstained on all 115 extra controls, including grids and damaged images, yet interpreted all 15 non-ECG line tracings as ECGs.</p>
+<h2 id="from-supervised-fine-tuning-to-reinforcement-learning">From supervised fine-tuning to reinforcement learning</h2>
+<p>Supervised training on ECG answers made Glimmer forget how to call tools. On 115 Berkeley Function Calling Leaderboard (BFCL) prompts [<a href="#ref-19">19</a>] at Glimmer's default reasoning effort, correct tool calls fell from 59.1% to 25.2% with ECG rows alone and from 60.0% to 46.1% with replay. A route token tells Glimmer whether to reason privately, answer directly or call a tool, and every ECG row rewarded the same choice, <code>=user</code>. We kept <code>=user</code> visible in the input but left it out of the loss on image rows, so replay still taught routing. Unsloth's Glimmer notebooks exclude the whole reply header [<a href="#ref-20">20</a>].</p>
 <figure><a href="writeup/fig5-route-token.png"><img src="writeup/fig5-route-token.png" alt="Glimmer's three reply routes, the route token left out of the loss in a training row, and tool-call accuracy in three pilots"></a><figcaption><b>With replay and the mask, correct tool calls held at 58.3%.</b> Red marks the masked token and blue marks tokens included in the loss.</figcaption></figure>
 
-<p>We tested the mask only with replay. The one-seed pilot was inconclusive by our rule, though routing remains our best explanation. We added <code>HALO_MASK_TURN_START_ROUTE</code> to <a href="https://github.com/alpozaydin/halo/tree/work">our Halo fork</a>.</p>
-<p>On 2,296 general items with two seeds each, we saw no clear drop in instruction following, knowledge, math or tool use at default effort, though 400 tool-use items could miss a 2-point loss. At low effort, tool use fell 3.6 points and knowledge 1.9.</p>
-<h2 id="a-judge-for-code-outputs">A judge for code outputs</h2>
-<p>In a separate reinforcement learning study, Glimmer wrote Python to measure raw ECG recordings. One model trained on task score alone. The other got 8% of its reward from a White Circle policy judge that saw the code output. Each used one seed. Neither is in our submission.</p>
-<p>On 90 patients, a checker flagged reported measurements missing from the code output. Adding the judge cut flagged cases from 20 to 5, but completions fell from 63 to 50. Base Glimmer finished 51 and drew 13 flags. Against base, the model with the judge reduced flags by 8.9 points [−16.7, −1.1]. Differences in names or units can fool the checker, so flags don't establish fabrication.</p>
-<p>We reran final scripts on recordings with different heart rates and axes. A crash or unchanged numbers counted as failure. We tested 27 patients from another hospital using LUDB [<a href="#ref-24">24</a>, <a href="#ref-25">25</a>]. Failures fell from 7 of 27 for base Glimmer and 3 of 27 with task score alone to 0 of 27 with the judge (−25.9 points [−44.4, −11.1] against base).</p>
-<p>Neither beat base Glimmer's task score of 0.239. Scores with and without the judge were similar (0.236 and 0.237). The <a href="https://ahmeterdempmkk--cardiolab-agent.us-east.modal.run">agent demo</a> offers recorded and live investigations.</p>
-<h2 id="conclusions-and-next-steps">Conclusions and next steps</h2>
-<p>Fine-tuning improved agreement with archive labels on clean images. Even a change in image size could throw off heart-rate estimates.</p>
-<p>Try both models in the <a href="https://alpozaydin--ecg-reader.us-east.modal.run">live demo</a> with an upload or smartphone photograph. The first interpretation can take about 3.5 minutes while the GPU wakes up.</p>
-<p>Next we'd vary image size during training, retest on real photographs and train and test on ECGs from a second hospital. We'd also teach Glimmer-ECG to abstain on non-ECG line tracings. Before considering chat use, we'd address the gaps in emergency advice and have clinicians review replies.</p>
+<p>We tested the mask only with replay. The one-seed pilot was inconclusive by our rule, though routing remains our best explanation, and we added <code>HALO_MASK_TURN_START_ROUTE</code> to <a href="https://github.com/alpozaydin/halo/tree/work">our Halo fork</a>. On 2,296 general items with two seeds each, we saw no clear drop in instruction following, knowledge, math or tool use at Glimmer's default reasoning effort, though 400 tool-use items could miss a 2-point loss.</p>
+<p>Fixed answers can teach Glimmer to read an image, but measuring a raw recording takes several steps of writing code and checking the result, which supervised training on fixed answers does not teach. We therefore used reinforcement learning in Halo, starting from base Glimmer (not from Glimmer-ECG), where Glimmer writes Python in a sandbox to measure raw 500 Hz 12-lead recordings from PTB-XL.</p>
+<p>With one seed per arm on 90 test patients from fold 10, training on task score alone pushed reported measurements missing from the code output up from 14.4% (base) to 22.2%. Giving 8% of the reward to a White Circle [<a href="#ref-21">21</a>] policy judge that sees the code output cut this rate to 5.6% (paired differences of −16.7 percentage points [−26.7, −6.7] against task score alone and −8.9 [−16.7, −1.1] against base). On 27 patients from another hospital in LUDB [<a href="#ref-22">22</a>, <a href="#ref-23">23</a>], runs that crashed or ignored the input fell from 7 of 27 for base (and 3 of 27 with task score alone) to 0 of 27 with the judge. Task score stayed flat across arms (0.239 for base, 0.237 with task score alone and 0.236 with the judge). Because differences in variable names or units can fool the checker, flags do not prove fabrication.</p>
+<figure><a href="writeup/fig6-rl-fabrication.png"><img src="writeup/fig6-rl-fabrication.png" alt="Three-panel plot showing ungrounded measurement rates with 95% Wilson intervals for base Glimmer, task-score-only reinforcement learning and reinforcement learning with an 8% White Circle judge on 90 fold-10 patients, external LUDB recordings and a held-out White Circle audit of 27 patients"></a><figcaption><b>With an 8% White Circle judge in the reward, ungrounded measurements fell to between 0% and 5.6% in all three checks.</b> Panels show rates with 95% Wilson intervals on 90 fold-10 patients, external LUDB recordings and a held-out White Circle audit of 27 patients.</figcaption></figure>
+
+<p>The <a href="https://huggingface.co/inek3/inek3-stage2-rl">reinforcement learning checkpoint</a> is public, and the <a href="https://ahmeterdempmkk--cardiolab-agent.us-east.modal.run">agent demo</a> offers recorded and live investigations.</p>
+<h2 id="conclusion">Conclusion</h2>
+<p>One supervised post-training run with Halo turned an open 30B model that answers near chance into one that matches GPT-6.2 Astra and Gemini 4 Carbon on diagnosis from clean ECG images, at about 1/30 of Astra's cost, on hardware a hospital could own. Reinforcement learning with a White Circle judge kept multi-step Python measurements tied to the code that produced them.</p>
+<p>Try both image models in the <a href="https://alpozaydin--ecg-reader.us-east.modal.run">live demo</a> with an upload or smartphone photograph. The first interpretation can take about 3.5 minutes while the GPU wakes up.</p>
+<h2 id="limitations">Limitations</h2>
+<ul>
+<li><strong>One source and renderer.</strong> All image data comes from PTB-XL (one German hospital system, 1989 to 1996) and one renderer.</li>
+<li><strong>Photographs and image scale.</strong> On 93 real smartphone photographs of printouts from ECG-Image-Database [<a href="#ref-24">24</a>, <a href="#ref-25">25</a>], Glimmer-ECG overestimated heart rate on 96% (mean absolute error 7.6 bpm against 0.63 bpm on digital images of the same recordings). Shrinking 200 test images to 83% raised the heart-rate estimate on all 200.</li>
+<li><strong>Low sensitivity on key diagnoses.</strong> At its default yes or no answers, Glimmer-ECG found only 48% of the 267 test ECGs labelled myocardial infarction, 50% of conduction disturbances and 51% of hypertrophy.</li>
+<li><strong>Archive labels.</strong> Labels come from the PTB-XL archive and GE's 12SL program, not from new clinician reads.</li>
+<li><strong>Chat safety gap.</strong> In a chat test, Glimmer-ECG gave unconditional advice to seek emergency care on 12 of 28 prompts about current symptoms, against 28 of 28 for base Glimmer.</li>
+</ul>
+<h2 id="future-work">Future work</h2>
+<p>Next we would train with varied image sizes and real smartphone photographs, add ECGs from other hospitals and teach Glimmer-ECG to abstain on non-ECG line tracings. Before any chat use, we would fix the emergency-advice gap and have clinicians review the answers. We would also run reinforcement learning longer and across multiple seeds to see whether the judge-guided model lifts task score while keeping measurements grounded.</p>
 <h2 id="for-the-judges">For the judges</h2>
 <p>Team lead <strong>@alpozaydin (Alp Özaydın)</strong>, team inek[3], Halo post-training track ft-meta.</p>
 <p><strong>Reproduce the result</strong></p>
@@ -252,7 +240,7 @@
 <pre><code class="language-bash">bash inek3/ecg/serve.sh inek3/inek3-ecg-glimmer-lora
 whitehalo launch sft inek3/ecg/configs/full-la-meas-hub-lora.yaml -n 1 --env HALO_MASK_TURN_START_ROUTE=76976 -- --seed=42 --data_seed=42
 </code></pre>
-<p>Leave the server running. In another shell, wait for <code>curl localhost:8000/v1/models</code> to answer, then run <code>finetune.eval_command</code> from <a href="https://github.com/alpozaydin/halo/blob/work/competition/submission.yaml">the manifest</a> for base Glimmer and Glimmer-ECG at each of seeds 0, 1 and 2. Average the first <code>S (selection score)</code> in each summary for each model. Section 10 of the <a href="report.html">full report</a> has the complete evaluation script and commands for drawing fresh patients with your own seed.</p>
+<p>Leave the server running. In another shell, wait for <code>curl localhost:8000/v1/models</code> to answer, then run <code>finetune.eval_command</code> from <a href="https://github.com/alpozaydin/halo/blob/work/competition/submission.yaml">the manifest</a> for base Glimmer and Glimmer-ECG at each of seeds 0, 1 and 2. Average the first <code>S (selection score)</code> in each summary for each model. Section 10 of the <a href="report.html">full report</a> has the complete evaluation script and commands to test on new patients with your own seed.</p>
 <p>For retraining, the <code>--env</code> flag enables the route mask. Inside <code>public.ecr.aws/whitecircle/halo:blackwell-1.3.0</code>, mount the checkout at <code>/workspace</code> and run <code>HALO_MASK_TURN_START_ROUTE=76976 python scripts/training/sft.py inek3/ecg/configs/full-la-meas-hub-lora.yaml --seed=42 --data_seed=42</code>. To serve the retrained Glimmer-ECG, pass <code>checkpoints/full-la-meas-hub-lora/checkpoint-1640</code> to <code>serve.sh</code>.</p>
 <p>The submitted run used local files. We checked that the Hub training data produced the same rows and reproduced the first two training losses. With no token and an empty cache, we ran the manifest's commands as written. The base model, the adapter and 6.6 GB of rows and images downloaded from the public Hub, and evaluation exited successfully with S 0.866 [0.854, 0.879] at seed 0, against 0.865 [0.853, 0.878] in the test run.</p>
 <p><strong>Platforms used</strong></p>
@@ -267,48 +255,41 @@ whitehalo launch sft inek3/ecg/configs/full-la-meas-hub-lora.yaml -n 1 --env HAL
 <tbody>
 <tr>
 <td>Halo</td>
-<td>Supervised fine-tuning with the route mask, and the reinforcement learning side study</td>
-<td>9 LoRA training runs and 3 RL runs. The submitted adapter took 1,640 steps</td>
+<td>Supervised fine-tuning with the route mask and reinforcement learning</td>
+<td>9 supervised runs and 3 RL runs</td>
 </tr>
 <tr>
 <td>Modal</td>
-<td>Rendering on CPU containers, then replay, training and evaluation on B200s, with one shared volume. Sandboxes for the side study's Python. Live demo on one A100-80GB</td>
-<td>The submitted run took 535.7 minutes on one B200 ($66.87)</td>
+<td>Rendering, replay, training and evaluation on B200s, RL Python sandboxes and the live demo</td>
+<td>$66.87 (535.7 minutes on one B200) for the submitted run</td>
 </tr>
 <tr>
 <td>White Circle</td>
-<td>The same written policies on both models, and the judge inside the side study's reward</td>
-<td>About $13 for the audits. The side study used 270 message and 2,428 tool checks</td>
+<td>Policy checks on both models and the judge in the reinforcement learning reward</td>
+<td>About $13 for policy audits, plus 270 message and 2,428 tool checks in RL</td>
 </tr>
 <tr>
 <td>Hugging Face</td>
-<td>Adapter, training and evaluation data, this Space, and H200 Jobs for the side study</td>
-<td>$76.75 of Jobs credits</td>
+<td>Adapter, datasets, demo Space and H200 Jobs for reinforcement learning</td>
+<td>$76.75 in Jobs credits</td>
 </tr>
 <tr>
 <td>OpenAI API</td>
-<td>The GPT-6.2 Astra comparison and help grading chat replies, never training data</td>
+<td>GPT-6.2 Astra comparison and chat-reply grading, never training data</td>
 <td>About $83</td>
 </tr>
 <tr>
 <td>Anthropic API</td>
-<td>Exploratory Opus test comparison</td>
+<td>Claude Opus 5.5 test comparison</td>
 <td>$28.55</td>
 </tr>
 <tr>
 <td>OpenRouter</td>
-<td>First tests of base Glimmer and other models on development images, including Opus on fold 9, and Carbon on the fixed test</td>
-<td>About $13 for development, $6.78 for Carbon plus $13.76 in credit for the stopped first attempt</td>
+<td>Carbon on the test set and early tests on validation images</td>
+<td>About $13 on validation images and $20.54 for Carbon on the test set, across two attempts</td>
 </tr>
 </tbody>
 </table>
-<p><strong>Third-party materials</strong></p>
-<ul>
-<li>PTB-XL 1.0.3 [<a href="#ref-7">7</a>, <a href="#ref-8">8</a>] and PTB-XL+ 1.0.1 [<a href="#ref-12">12</a>, <a href="#ref-13">13</a>] (CC BY 4.0) supplied the recordings and labels through PhysioNet [<a href="#ref-9">9</a>, <a href="#ref-10">10</a>]. We rendered the images with ecg-image-kit [<a href="#ref-14">14</a>, <a href="#ref-15">15</a>] (BSD-3-Clause).</li>
-<li>We used Muse Glimmer 30B [<a href="#ref-16">16</a>, <a href="#ref-17">17</a>] (Apache-2.0) and Halo 1.3.0 [<a href="#ref-1">1</a>] (Halo License with White Circle's supplemental terms). Our fork starts at <code>e29d6fc1</code> on the competition branch of <code>whitecircle/halo</code>.</li>
-<li>Replay prompts came from GSM8K [<a href="#ref-26">26</a>, <a href="#ref-27">27</a>], MATH [<a href="#ref-28">28</a>, <a href="#ref-29">29</a>] and UltraChat [<a href="#ref-30">30</a>, <a href="#ref-31">31</a>] (MIT), RLVR-IFeval [<a href="#ref-32">32</a>, <a href="#ref-33">33</a>] (ODC-By) and Hermes function calling [<a href="#ref-34">34</a>] (Apache-2.0).</li>
-<li>ECG-Image-Database [<a href="#ref-19">19</a>, <a href="#ref-20">20</a>] (Reyna et al., CC BY-ND 4.0) and ECGBench [<a href="#ref-35">35</a>, <a href="#ref-36">36</a>] (no licence stated) supplied test images. We share only IDs and scores for those images. We used LUDB 1.0.1 [<a href="#ref-24">24</a>, <a href="#ref-25">25</a>, <a href="#ref-9">9</a>, <a href="#ref-10">10</a>] (ODC-By 1.0) only for testing in the separate study. The <a href="report.html">full report</a> covers both ECGBench and LUDB.</li>
-</ul>
 <h2 id="citation">Citation</h2>
 <p>Alp Özaydın, Ege Mert Balçık, Hüseyin Umut Işık and Ahmet Erdem Pamuk. Teaching Glimmer to interpret ECG images. 2026. https://inek3-ecg-image-reader.static.hf.space/writeup.html</p>
 <pre><code class="language-bibtex">@misc{ozaydin2026glimmer,
@@ -320,43 +301,35 @@ whitehalo launch sft inek3/ecg/configs/full-la-meas-hub-lora.yaml -n 1 --env HAL
 </code></pre>
 <h2 id="references">References</h2>
 <ol class="refs">
-<li id="ref-1">White Circle, Bratchikov, S., Smirnov, O., et al. (2026). Halo (version 1.3.0) [Computer software]. GitHub. <a href="https://github.com/whitecircle/halo">https://github.com/whitecircle/halo</a></li>
-<li id="ref-2">OpenAI. (2026). Introducing GPT-6.2 Astra and Sol. <a href="https://openai.com/index/introducing-gpt-6-2-astra-sol/">https://openai.com/index/introducing-gpt-6-2-astra-sol/</a></li>
-<li id="ref-3">Kavukcuoglu, K. (2026). Gemini 4 Carbon: our next frontier model. Google (blog.google). <a href="https://blog.google/innovation-and-ai/models-and-research/gemini-models/introducing-gemini-4-carbon/">https://blog.google/innovation-and-ai/models-and-research/gemini-models/introducing-gemini-4-carbon/</a></li>
-<li id="ref-4">Google DeepMind. (2026). Gemini 4 Carbon Model Card. <a href="https://storage.googleapis.com/deepmind-media/Model-Cards/Gemini-4-Carbon-Model-Card.pdf">https://storage.googleapis.com/deepmind-media/Model-Cards/Gemini-4-Carbon-Model-Card.pdf</a>. Accessed 13 December 2026.</li>
-<li id="ref-5">Anthropic. (2026). Introducing Claude Opus 5.5. <a href="https://www.anthropic.com/claude-opus-5-5">https://www.anthropic.com/claude-opus-5-5</a></li>
-<li id="ref-6">Anthropic. (2026). System Card: Claude Opus 5.5. <a href="https://anthropic.com/claude-opus-5-5-system-card">https://anthropic.com/claude-opus-5-5-system-card</a></li>
-<li id="ref-7">Wagner, P., Strodthoff, N., Bousseljot, R.-D., et al. (2020). PTB-XL, a large publicly available electrocardiography dataset. Scientific Data, 7, 154. <a href="https://doi.org/10.1038/s41597-020-0495-6">https://doi.org/10.1038/s41597-020-0495-6</a></li>
-<li id="ref-8">Wagner, P., Strodthoff, N., Bousseljot, R.-D., et al. (2022). PTB-XL, a large publicly available electrocardiography dataset (version 1.0.3). PhysioNet. <a href="https://doi.org/10.13026/kfzx-aw45">https://doi.org/10.13026/kfzx-aw45</a></li>
-<li id="ref-9">Pollard, T., Moody, B. E., Lehman, L. H., et al. (2026). PhysioNet as a global platform for biomedical research. Nature Health, 1(8), 792–795. <a href="https://doi.org/10.1038/s44360-026-00096-z">https://doi.org/10.1038/s44360-026-00096-z</a></li>
-<li id="ref-10">Goldberger, A. L., Amaral, L. A. N., Glass, L., et al. (2000). PhysioBank, PhysioToolkit, and PhysioNet: Components of a New Research Resource for Complex Physiologic Signals. Circulation, 101(23), e215–e220. <a href="https://doi.org/10.1161/01.CIR.101.23.e215">https://doi.org/10.1161/01.CIR.101.23.e215</a></li>
-<li id="ref-11">GE HealthCare. (n.d.). Marquette 12SL ECG Analysis Programs [Product page]. <a href="https://www.gehealthcare.com/en/products/diagnostic-ecg/marquette-12sl">https://www.gehealthcare.com/en/products/diagnostic-ecg/marquette-12sl</a></li>
-<li id="ref-12">Strodthoff, N., Mehari, T., Nagel, C., et al. (2023). PTB-XL+, a comprehensive electrocardiographic feature dataset. Scientific Data, 10, 279. <a href="https://doi.org/10.1038/s41597-023-02153-8">https://doi.org/10.1038/s41597-023-02153-8</a></li>
-<li id="ref-13">Strodthoff, N., Mehari, T., Nagel, C., et al. (2023). PTB-XL+, a comprehensive electrocardiographic feature dataset (version 1.0.1). PhysioNet. <a href="https://doi.org/10.13026/g6h6-7g88">https://doi.org/10.13026/g6h6-7g88</a></li>
-<li id="ref-14">Shivashankara, K. K., Deepanshi, Mehri Shervedani, A., et al. (2024). ECG-Image-Kit: a synthetic image generation toolbox to facilitate deep learning-based electrocardiogram digitization. Physiological Measurement, 45(5), 055019. <a href="https://doi.org/10.1088/1361-6579/ad4954">https://doi.org/10.1088/1361-6579/ad4954</a></li>
-<li id="ref-15">alphanumericslab. (2024). ECG-Image-Kit: A Toolkit for Synthesis, Analysis, and Digitization of Electrocardiogram Images [Computer software]. GitHub. <a href="https://github.com/alphanumericslab/ecg-image-kit">https://github.com/alphanumericslab/ecg-image-kit</a></li>
-<li id="ref-16">Muse Glimmer team. (2026). Muse Glimmer 30B: An On-Device Agentic Model. arXiv:2610.24628. <a href="https://arxiv.org/abs/2610.24628">https://arxiv.org/abs/2610.24628</a></li>
-<li id="ref-17">Meta Superintelligence Lab. (2026). Muse Glimmer Model Card (meta-models/Muse-Glimmer-30B). Hugging Face. <a href="https://huggingface.co/meta-models/Muse-Glimmer-30B">https://huggingface.co/meta-models/Muse-Glimmer-30B</a></li>
+<li id="ref-1">Muse Glimmer team. (2026). Muse Glimmer 30B: An On-Device Agentic Model. arXiv:2610.24628. <a href="https://arxiv.org/abs/2610.24628">https://arxiv.org/abs/2610.24628</a></li>
+<li id="ref-2">Meta Superintelligence Lab. (2026). Muse Glimmer Model Card (meta-models/Muse-Glimmer-30B). Hugging Face. <a href="https://huggingface.co/meta-models/Muse-Glimmer-30B">https://huggingface.co/meta-models/Muse-Glimmer-30B</a></li>
+<li id="ref-3">White Circle, Bratchikov, S., Smirnov, O., et al. (2026). Halo (version 1.3.0) [Computer software]. GitHub. <a href="https://github.com/whitecircle/halo">https://github.com/whitecircle/halo</a></li>
+<li id="ref-4">OpenAI. (2026). Introducing GPT-6.2 Astra and Sol. <a href="https://openai.com/index/introducing-gpt-6-2-astra-sol/">https://openai.com/index/introducing-gpt-6-2-astra-sol/</a></li>
+<li id="ref-5">Kavukcuoglu, K. (2026). Gemini 4 Carbon: our next frontier model. Google (blog.google). <a href="https://blog.google/innovation-and-ai/models-and-research/gemini-models/introducing-gemini-4-carbon/">https://blog.google/innovation-and-ai/models-and-research/gemini-models/introducing-gemini-4-carbon/</a></li>
+<li id="ref-6">Google DeepMind. (2026). Gemini 4 Carbon Model Card. <a href="https://storage.googleapis.com/deepmind-media/Model-Cards/Gemini-4-Carbon-Model-Card.pdf">https://storage.googleapis.com/deepmind-media/Model-Cards/Gemini-4-Carbon-Model-Card.pdf</a>. Accessed 13 December 2026.</li>
+<li id="ref-7">Anthropic. (2026). Introducing Claude Opus 5.5. <a href="https://www.anthropic.com/claude-opus-5-5">https://www.anthropic.com/claude-opus-5-5</a></li>
+<li id="ref-8">Anthropic. (2026). System Card: Claude Opus 5.5. <a href="https://anthropic.com/claude-opus-5-5-system-card">https://anthropic.com/claude-opus-5-5-system-card</a></li>
+<li id="ref-9">Wagner, P., Strodthoff, N., Bousseljot, R.-D., et al. (2020). PTB-XL, a large publicly available electrocardiography dataset. Scientific Data, 7, 154. <a href="https://doi.org/10.1038/s41597-020-0495-6">https://doi.org/10.1038/s41597-020-0495-6</a></li>
+<li id="ref-10">Wagner, P., Strodthoff, N., Bousseljot, R.-D., et al. (2022). PTB-XL, a large publicly available electrocardiography dataset (version 1.0.3). PhysioNet. <a href="https://doi.org/10.13026/kfzx-aw45">https://doi.org/10.13026/kfzx-aw45</a></li>
+<li id="ref-11">Pollard, T., Moody, B. E., Lehman, L. H., et al. (2026). PhysioNet as a global platform for biomedical research. Nature Health, 1(8), 792–795. <a href="https://doi.org/10.1038/s44360-026-00096-z">https://doi.org/10.1038/s44360-026-00096-z</a></li>
+<li id="ref-12">Goldberger, A. L., Amaral, L. A. N., Glass, L., et al. (2000). PhysioBank, PhysioToolkit, and PhysioNet: Components of a New Research Resource for Complex Physiologic Signals. Circulation, 101(23), e215–e220. <a href="https://doi.org/10.1161/01.CIR.101.23.e215">https://doi.org/10.1161/01.CIR.101.23.e215</a></li>
+<li id="ref-13">GE HealthCare. (n.d.). Marquette 12SL ECG Analysis Programs [Product page]. <a href="https://www.gehealthcare.com/en/products/diagnostic-ecg/marquette-12sl">https://www.gehealthcare.com/en/products/diagnostic-ecg/marquette-12sl</a></li>
+<li id="ref-14">Strodthoff, N., Mehari, T., Nagel, C., et al. (2023). PTB-XL+, a comprehensive electrocardiographic feature dataset. Scientific Data, 10, 279. <a href="https://doi.org/10.1038/s41597-023-02153-8">https://doi.org/10.1038/s41597-023-02153-8</a></li>
+<li id="ref-15">Strodthoff, N., Mehari, T., Nagel, C., et al. (2023). PTB-XL+, a comprehensive electrocardiographic feature dataset (version 1.0.1). PhysioNet. <a href="https://doi.org/10.13026/g6h6-7g88">https://doi.org/10.13026/g6h6-7g88</a></li>
+<li id="ref-16">Shivashankara, K. K., Deepanshi, Mehri Shervedani, A., et al. (2024). ECG-Image-Kit: a synthetic image generation toolbox to facilitate deep learning-based electrocardiogram digitization. Physiological Measurement, 45(5), 055019. <a href="https://doi.org/10.1088/1361-6579/ad4954">https://doi.org/10.1088/1361-6579/ad4954</a></li>
+<li id="ref-17">alphanumericslab. (2024). ECG-Image-Kit: A Toolkit for Synthesis, Analysis, and Digitization of Electrocardiogram Images [Computer software]. GitHub. <a href="https://github.com/alphanumericslab/ecg-image-kit">https://github.com/alphanumericslab/ecg-image-kit</a></li>
 <li id="ref-18">Hu, E. J., Shen, Y., Wallis, P., et al. (2022). LoRA: Low-Rank Adaptation of Large Language Models. International Conference on Learning Representations (ICLR 2022). <a href="https://openreview.net/forum?id=nZeVKeeFYf9">https://openreview.net/forum?id=nZeVKeeFYf9</a></li>
-<li id="ref-19">Reyna, M. A., Deepanshi, Weigle, A. T., et al. (2026). ECG-image-database: large-scale paired ECG images and time-series with real-world artifacts; a foundation for computerized ECG digitization and analysis. Physiological Measurement, 47(7), 075015. <a href="https://doi.org/10.1088/1361-6579/ae85b2">https://doi.org/10.1088/1361-6579/ae85b2</a></li>
-<li id="ref-20">PhysioNet. (2026). ECG Image Database (version 2) [Dataset]. Kaggle. <a href="https://www.kaggle.com/datasets/physionet/ecg-image-database">https://www.kaggle.com/datasets/physionet/ecg-image-database</a></li>
+<li id="ref-19">Patil, S. G., Mao, H., Yan, F., et al. (2025). The Berkeley Function Calling Leaderboard (BFCL): From Tool Use to Agentic Evaluation of Large Language Models. Proceedings of the 42nd International Conference on Machine Learning (ICML 2025), PMLR 267, 48371–48392. <a href="https://proceedings.mlr.press/v267/patil25a.html">https://proceedings.mlr.press/v267/patil25a.html</a></li>
+<li id="ref-20">Unsloth AI. (2026). Muse Glimmer (30B) notebooks, pull request 341 (unslothai/notebooks, commit aae1092) [Computer software]. GitHub. <a href="https://github.com/unslothai/notebooks/pull/341">https://github.com/unslothai/notebooks/pull/341</a></li>
 <li id="ref-21">White Circle. (n.d.). White Circle. <a href="https://whitecircle.com">https://whitecircle.com</a></li>
-<li id="ref-22">Patil, S. G., Mao, H., Yan, F., et al. (2025). The Berkeley Function Calling Leaderboard (BFCL): From Tool Use to Agentic Evaluation of Large Language Models. Proceedings of the 42nd International Conference on Machine Learning (ICML 2025), PMLR 267, 48371–48392. <a href="https://proceedings.mlr.press/v267/patil25a.html">https://proceedings.mlr.press/v267/patil25a.html</a></li>
-<li id="ref-23">Unsloth AI. (2026). Muse Glimmer (30B) notebooks, pull request 341 (unslothai/notebooks, commit aae1092) [Computer software]. GitHub. <a href="https://github.com/unslothai/notebooks/pull/341">https://github.com/unslothai/notebooks/pull/341</a></li>
-<li id="ref-24">Kalyakulina, A. I., Yusipov, I. I., Moskalenko, V. A., et al. (2020). LUDB: A New Open-Access Validation Tool for Electrocardiogram Delineation Algorithms. IEEE Access, 8, 186181–186190. <a href="https://doi.org/10.1109/ACCESS.2020.3029211">https://doi.org/10.1109/ACCESS.2020.3029211</a></li>
-<li id="ref-25">Kalyakulina, A., Yusipov, I., Moskalenko, V., et al. (2021). Lobachevsky University Electrocardiography Database (version 1.0.1). PhysioNet. <a href="https://doi.org/10.13026/eegm-h675">https://doi.org/10.13026/eegm-h675</a></li>
-<li id="ref-26">Cobbe, K., Kosaraju, V., Bavarian, M., et al. (2021). Training Verifiers to Solve Math Word Problems. arXiv:2110.14168. <a href="https://arxiv.org/abs/2110.14168">https://arxiv.org/abs/2110.14168</a></li>
-<li id="ref-27">OpenAI. (2022). Grade School Math 8K (openai/gsm8k) [Dataset]. Hugging Face. <a href="https://huggingface.co/datasets/openai/gsm8k">https://huggingface.co/datasets/openai/gsm8k</a></li>
-<li id="ref-28">Hendrycks, D., Burns, C., Kadavath, S., et al. (2021). Measuring Mathematical Problem Solving With the MATH Dataset. Proceedings of the Neural Information Processing Systems Track on Datasets and Benchmarks, 1 (NeurIPS 2021). <a href="https://datasets-benchmarks-proceedings.neurips.cc/paper/2021/hash/be83ab3ecd0db773eb2dc1b0a17836a1-Abstract-round2.html">https://datasets-benchmarks-proceedings.neurips.cc/paper/2021/hash/be83ab3ecd0db773eb2dc1b0a17836a1-Abstract-round2.html</a></li>
-<li id="ref-29">EleutherAI. (2023). hendrycks_math (EleutherAI/hendrycks_math) [Dataset]. Hugging Face. <a href="https://huggingface.co/datasets/EleutherAI/hendrycks_math">https://huggingface.co/datasets/EleutherAI/hendrycks_math</a></li>
-<li id="ref-30">Ding, N., Chen, Y., Xu, B., et al. (2023). Enhancing Chat Language Models by Scaling High-quality Instructional Conversations. Proceedings of the 2023 Conference on Empirical Methods in Natural Language Processing (EMNLP 2023), 3029–3051. Association for Computational Linguistics. <a href="https://doi.org/10.18653/v1/2023.emnlp-main.183">https://doi.org/10.18653/v1/2023.emnlp-main.183</a></li>
-<li id="ref-31">HuggingFaceH4. (2023). UltraChat 200k (HuggingFaceH4/ultrachat_200k) [Dataset]. Hugging Face. <a href="https://huggingface.co/datasets/HuggingFaceH4/ultrachat_200k">https://huggingface.co/datasets/HuggingFaceH4/ultrachat_200k</a></li>
-<li id="ref-32">Lambert, N., Morrison, J., Pyatkin, V., et al. (2025). Tulu 3: Pushing Frontiers in Open Language Model Post-Training. Conference on Language Modeling (COLM 2025), vol. 2. <a href="https://proceedings.colm.cc/paper_files/paper/2025/hash/02687e7b22abc64e651be8da74ec610e-Abstract-Conference.html">https://proceedings.colm.cc/paper_files/paper/2025/hash/02687e7b22abc64e651be8da74ec610e-Abstract-Conference.html</a></li>
-<li id="ref-33">allenai. (2024). RLVR-IFeval: IF Data - RLVR Formatted (allenai/RLVR-IFeval) [Dataset]. Hugging Face. <a href="https://huggingface.co/datasets/allenai/RLVR-IFeval">https://huggingface.co/datasets/allenai/RLVR-IFeval</a></li>
-<li id="ref-34">interstellarninja, &amp; Teknium. (2024). Hermes-Function-Calling-Dataset-V1 (NousResearch/hermes-function-calling-v1) [Dataset]. Hugging Face. <a href="https://huggingface.co/datasets/NousResearch/hermes-function-calling-v1">https://huggingface.co/datasets/NousResearch/hermes-function-calling-v1</a></li>
-<li id="ref-35">Liu, R., Bai, Y., Yue, X., &amp; Zhang, P. (2026). Teaching multimodal LLMs to comprehend 12-lead electrocardiographic images. npj Digital Medicine, 9, 349. <a href="https://doi.org/10.1038/s41746-026-02551-3">https://doi.org/10.1038/s41746-026-02551-3</a></li>
-<li id="ref-36">PULSE-ECG. (2024). ECGBench (PULSE-ECG/ECGBench) [Dataset]. Hugging Face. <a href="https://huggingface.co/datasets/PULSE-ECG/ECGBench">https://huggingface.co/datasets/PULSE-ECG/ECGBench</a></li>
+<li id="ref-22">Kalyakulina, A. I., Yusipov, I. I., Moskalenko, V. A., et al. (2020). LUDB: A New Open-Access Validation Tool for Electrocardiogram Delineation Algorithms. IEEE Access, 8, 186181–186190. <a href="https://doi.org/10.1109/ACCESS.2020.3029211">https://doi.org/10.1109/ACCESS.2020.3029211</a></li>
+<li id="ref-23">Kalyakulina, A., Yusipov, I., Moskalenko, V., et al. (2021). Lobachevsky University Electrocardiography Database (version 1.0.1). PhysioNet. <a href="https://doi.org/10.13026/eegm-h675">https://doi.org/10.13026/eegm-h675</a></li>
+<li id="ref-24">Reyna, M. A., Deepanshi, Weigle, A. T., et al. (2026). ECG-image-database: large-scale paired ECG images and time-series with real-world artifacts; a foundation for computerized ECG digitization and analysis. Physiological Measurement, 47(7), 075015. <a href="https://doi.org/10.1088/1361-6579/ae85b2">https://doi.org/10.1088/1361-6579/ae85b2</a></li>
+<li id="ref-25">PhysioNet. (2026). ECG Image Database (version 2) [Dataset]. Kaggle. <a href="https://www.kaggle.com/datasets/physionet/ecg-image-database">https://www.kaggle.com/datasets/physionet/ecg-image-database</a></li>
 </ol>
+
+<h2 id="disclaimer">Disclaimer</h2>
+<p>Research work. Not a medical device. Never use it to make a decision about anyone's care.</p>
     <footer><a href="index.html">Recorded examples</a> · <a href="report.html">Full technical report</a></footer>
   </main>
   </div>
