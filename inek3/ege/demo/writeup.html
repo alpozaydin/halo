@@ -104,21 +104,21 @@
   </ol></nav>
   <main>
 <h1 id="teaching-glimmer-to-interpret-ecg-images">Teaching Glimmer to interpret ECG images</h1>
-<p class="byline"><b>Team inek[3]:</b> Alp Ozaydin, Ege Mert Balcik, Huseyin Umut Isik, Ahmet Erdem Pamuk<br><b>Team lead:</b> @alpozaydin<br><b>Competition:</b> Halo, track ft-meta</p>
+<p class="byline"><b>Team inek[3]:</b> Alp Ozaydin, Ege Mert Balcik, Huseyin Umut Isik, Ahmet Erdem Pamuk<br><b>Team lead:</b> @alpozaydin<br><b>Competition:</b> Halo, ft-meta track</p>
 
 <p class="links"><a href="https://alpozaydin--ecg-reader.us-east.modal.run">Try the live demo</a> <a href="index.html">Recorded examples</a> <a href="report.html">Full technical report</a> <a href="https://huggingface.co/inek3/inek3-ecg-glimmer-lora">Adapter</a> <a href="https://huggingface.co/datasets/inek3/inek3-ecg-sft-v2">Training data</a> <a href="https://huggingface.co/datasets/inek3/inek3-ecg-eval">Eval data</a> <a href="https://github.com/alpozaydin/halo/tree/work/inek3">Code</a></p>
 
 <h2 id="motivation">Motivation</h2>
-<p>An electrocardiogram (ECG) is a recording of the heart's electrical activity, taken with electrodes on the skin. The standard clinical ECG has 12 leads, meaning 12 views of the same heartbeat, printed as the familiar page of waveforms that clinicians read. It is a quick, routine test that helps find rhythm problems and heart disease, often as an early check before deciding on next steps. Still, reading one well takes specialized training that is not available everywhere.</p>
-<p>Frontier multimodal models can read ECGs, but using their APIs sends each patient's ECG image to an outside company. An ECG is health data about a person. Health data is among the most protected kinds of personal data (for example under the EU's GDPR), so many hospitals are not allowed or willing to send it outside their walls. An open model running on a hospital's own GPU keeps the image inside the hospital.</p>
-<p>Cost is the other big difference. In our test of 1,000 ECG images, reading them through APIs cost $39.12 with GPT-6.2 Astra and $28.56 with Claude Opus 5.5, while our open model read them in about 10 minutes on one rented GPU for about $1.25. We test whether post-training with Halo can make an open 30B model read ECG images about as well as the frontier models.</p>
+<p>An electrocardiogram (ECG) is a recording of the heart's electrical activity, taken with electrodes on the skin. The standard clinical ECG has 12 leads, meaning 12 views of the same heartbeat, printed as the familiar page of waveforms that clinicians read. It is a quick, routine test that helps find rhythm problems and heart disease, often as an early check before deciding on next steps. Still, reading an ECG well takes years of specialist training, and cardiologists are not available in every clinic or at every hour. As a result, ECGs are often read first by doctors who are not specialists, and a reliable automated reader could help them.</p>
+<p>Frontier multimodal models can already read ECG images, but they have two main problems when a hospital uses them through an API. The first is privacy: each patient's ECG image goes to an outside company. Health data is strictly protected (for example under the EU's GDPR), so many hospitals cannot or will not send it out. An open model on the hospital's own GPU keeps the image inside.</p>
+<p>The second problem is price. In our test of 1,000 ECG images, the APIs cost $39.12 with GPT-6.2 Astra and $28.56 with Claude Opus 5.5, while our open model read the same images in about 10 minutes on one rented GPU for about $1.25. Our goal is to test whether post-training with Halo can make an open 30B model read ECG images about as well as the frontier models.</p>
 <h2 id="main-result">Main result</h2>
-<p>We built an end-to-end post-training recipe on Muse Glimmer 30B [<a href="#ref-1">1</a>, <a href="#ref-2">2</a>] with Halo [<a href="#ref-3">3</a>]. Supervised fine-tuning produced Glimmer-ECG, which reads ECG images. Separately, reinforcement learning from base Glimmer with a White Circle [<a href="#ref-21">21</a>] judge in the reward trained a code-writing ECG agent to measure raw recordings with Python and report only code-supported numbers, cutting unsupported reports on held-out test patients from 22.2% (task score alone) to 5.6%. All image results below are for Glimmer-ECG. On 1,000 clean images rendered from recordings of patients outside training, showing only tracings, lead names and scale, diagnosis balanced accuracy rose from 54.4 points for base Glimmer to <strong>76.8 for Glimmer-ECG</strong>, matching GPT-6.2 Astra [<a href="#ref-4">4</a>] and Gemini 4 Carbon [<a href="#ref-5">5</a>, <a href="#ref-6">6</a>] and beating Claude Opus 5.5 [<a href="#ref-7">7</a>, <a href="#ref-8">8</a>]. Astra had the lowest heart-rate error. Running Glimmer-ECG costs about $1.25 per 1,000 ECGs against $39.12 for Astra (about 1/30).</p>
+<p>We built an end-to-end post-training recipe on Muse Glimmer 30B [<a href="#ref-1">1</a>, <a href="#ref-2">2</a>] with Halo [<a href="#ref-3">3</a>] and used supervised fine-tuning to produce Glimmer-ECG, which interprets ECG images: it reports heart rate, rhythm and diagnoses. In a second stage, reinforcement learning with a White Circle [<a href="#ref-21">21</a>] judge in the reward trained a separate code-writing ECG agent, starting from base Glimmer, that measures raw recordings with Python, cutting unsupported reports on held-out test patients from 22.2% (task score alone) to 5.6%. All image results below are for Glimmer-ECG. On 1,000 clean images rendered from recordings of patients outside training, showing only tracings, lead names and scale, diagnosis balanced accuracy rose from 54.4 points for base Glimmer to <strong>76.8 for Glimmer-ECG</strong>, matching GPT-6.2 Astra [<a href="#ref-4">4</a>] and Gemini 4 Carbon [<a href="#ref-5">5</a>, <a href="#ref-6">6</a>] and beating Claude Opus 5.5 [<a href="#ref-7">7</a>, <a href="#ref-8">8</a>]. Astra had the lowest heart-rate error. Running Glimmer-ECG costs about $1.25 per 1,000 ECGs against $39.12 for Astra (about 1/30).</p>
 <figure><a href="writeup/fig0-cost-accuracy.png"><img src="writeup/fig0-cost-accuracy.png" alt="Diagnosis balanced accuracy plotted against cost per 1,000 ECGs on a log scale for Glimmer-ECG (76.8 at about $1.25), GPT-6.2 Astra (76.0 at $39.12), Gemini 4 Carbon (75.6 at $8.59), Claude Opus 5.5 (69.9 at $28.56) and base Glimmer (54.4 at about $1.02) on the 1,000-ECG test set"></a><figcaption><b>Figure 1.</b> <b>Glimmer-ECG matches frontier diagnosis accuracy at about 1/30 of GPT-6.2 Astra's cost</b> on the 1,000-ECG test set.</figcaption></figure>
 
 <figure class="bench">
 <table class="bench">
-<thead><tr><th class="model"></th><th>Diagnosis&nbsp;↑</th><th>Rhythm&nbsp;↑</th><th>Heart&#8209;rate error (bpm)&nbsp;↓</th><th>Cost per 1,000&nbsp;ECGs&nbsp;↓</th></tr></thead>
+<thead><tr><th class="model"></th><th>Diagnosis&nbsp;↑</th><th>Rhythm&nbsp;↑</th><th>HR&nbsp;error&nbsp;↓</th><th>Cost&nbsp;↓</th></tr></thead>
 <tbody>
 <tr class="ours"><th class="model">Glimmer-ECG (ours)</th><td class="best">76.8</td><td class="best">88.9</td><td>0.56</td><td class="best">about $1.25</td></tr>
 <tr><th class="model">GPT-6.2 Astra</th><td>76.0</td><td>88.7</td><td class="best">0.20</td><td>$39.12</td></tr>
@@ -127,7 +127,7 @@
 <tr><th class="model">Base Glimmer</th><td>54.4</td><td>55.2</td><td>22.3</td><td>about $1.02</td></tr>
 </tbody>
 </table>
-<figcaption><b>Table 1.</b> Results on the 1,000-ECG test set. The Rhythm column uses PTB-XL's own rhythm labels. Glimmer costs reflect 8.2 minutes (base) and 10 minutes (Glimmer-ECG) per evaluation pass on one B200 at $7.49 an hour.</figcaption></figure>
+<figcaption><b>Table 1.</b> This table shows diagnosis and rhythm balanced accuracy, heart-rate error and cost for each model on the 1,000-ECG test set. HR error is the mean absolute heart-rate error in beats per minute, and Cost is per 1,000 ECGs. The Rhythm column uses PTB-XL's own rhythm labels. Glimmer costs reflect 8.2 minutes (base) and 10 minutes (Glimmer-ECG) per evaluation pass on one B200 at $7.49 an hour.</figcaption></figure>
 
 <h2 id="how-we-score-ecg-interpretations">How we score ECG interpretations</h2>
 <p>Given an ECG image, the model writes four measurement lines (heart rate, P-wave presence, QRS duration and QRS axis) and nine yes/no statements covering four rhythms and five diagnosis groups, followed by a boxed list of the diagnoses present. Several diagnoses can apply to the same recording.</p>
@@ -200,7 +200,7 @@
 <p>On 250 clean validation ECGs from 243 patients in fold 9, each model answered once per image. We rescored stored outputs with the same scorer, scaled API charges to 1,000 ECGs and used test-set GPU time for both Glimmer models.</p>
 <figure class="bench">
 <table class="bench">
-<thead><tr><th class="model"></th><th>Diagnosis&nbsp;↑</th><th>Rhythm&nbsp;↑</th><th>Heart&#8209;rate error (bpm)&nbsp;↓</th><th>Cost per 1,000&nbsp;ECGs&nbsp;↓</th></tr></thead>
+<thead><tr><th class="model"></th><th>Diagnosis&nbsp;↑</th><th>Rhythm&nbsp;↑</th><th>HR&nbsp;error&nbsp;↓</th><th>Cost&nbsp;↓</th></tr></thead>
 <tbody>
 <tr class="ours"><th class="model">Glimmer-ECG (ours)</th><td class="best">78.5</td><td class="best">90.7</td><td>0.54</td><td class="best">about $1.25</td></tr>
 <tr><th class="model">GPT-6.2 Astra</th><td>76.5</td><td>87.4</td><td class="best">0.14</td><td>$37.68</td></tr>
@@ -209,7 +209,7 @@
 <tr><th class="model">Base Glimmer</th><td>57.0</td><td>57.3</td><td>21.6</td><td>about $1.02</td></tr>
 </tbody>
 </table>
-<figcaption><b>Table 2.</b> Results on the 250-ECG validation set.</figcaption>
+<figcaption><b>Table 2.</b> This table shows diagnosis and rhythm balanced accuracy, heart-rate error and cost for each model on the 250-ECG validation set. HR error is the mean absolute heart-rate error in beats per minute, and Cost is per 1,000 ECGs. Glimmer costs use the test-set GPU time.</figcaption>
 </figure>
 
 <h2 id="checking-that-the-model-reads-the-image">Checking that the model reads the image</h2>
@@ -245,7 +245,7 @@
 <pre><code class="language-bash">bash inek3/ecg/serve.sh inek3/inek3-ecg-glimmer-lora
 whitehalo launch sft inek3/ecg/configs/full-la-meas-hub-lora.yaml -n 1 --env HALO_MASK_TURN_START_ROUTE=76976 -- --seed=42 --data_seed=42
 </code></pre>
-<p>Leave the server running. In another shell, wait for <code>curl localhost:8000/v1/models</code> to answer, then run <code>finetune.eval_command</code> from <a href="https://github.com/alpozaydin/halo/blob/work/competition/submission.yaml">the manifest</a> for base Glimmer and Glimmer-ECG at each of seeds 0, 1 and 2. Average the first <code>S (selection score)</code> in each summary for each model. Section 10 of the <a href="report.html">full report</a> has the complete evaluation script and commands to test on new patients with your own seed.</p>
+<p>Leave the server running. In another shell, wait for <code>curl localhost:8000/v1/models</code> to answer, then run <code>finetune.eval_command</code> from <a href="https://github.com/alpozaydin/halo/blob/work/competition/submission.yaml">the manifest</a> for base Glimmer and Glimmer-ECG at each of seeds 0, 1 and 2. Average the first <code>S (selection score)</code> in each summary for each model. To test on new patients with your own seed, run <code>extra.fresh_items_command</code> and then <code>extra.fresh_items_eval_command</code> from the same manifest.</p>
 <p>For retraining, the <code>--env</code> flag enables the route mask. Inside <code>public.ecr.aws/whitecircle/halo:blackwell-1.3.0</code>, mount the checkout at <code>/workspace</code> and run <code>HALO_MASK_TURN_START_ROUTE=76976 python scripts/training/sft.py inek3/ecg/configs/full-la-meas-hub-lora.yaml --seed=42 --data_seed=42</code>. To serve the retrained Glimmer-ECG, pass <code>checkpoints/full-la-meas-hub-lora/checkpoint-1640</code> to <code>serve.sh</code>.</p>
 <p>The submitted run used local files. We checked that the Hub training data produced the same rows and reproduced the first two training losses. With no token and an empty cache, we ran the manifest's commands as written. The base model, the adapter and 6.6 GB of rows and images downloaded from the public Hub, and evaluation exited successfully with S 0.866 [0.854, 0.879] at seed 0, against 0.865 [0.853, 0.878] in the test run.</p>
 <p><strong>Platforms used</strong></p>
@@ -295,6 +295,13 @@ whitehalo launch sft inek3/ecg/configs/full-la-meas-hub-lora.yaml -n 1 --env HAL
 </tr>
 </tbody>
 </table>
+<p><strong>Third-party materials</strong></p>
+<ul>
+<li>PTB-XL 1.0.3 [<a href="#ref-9">9</a>, <a href="#ref-10">10</a>] and PTB-XL+ 1.0.1 [<a href="#ref-14">14</a>, <a href="#ref-15">15</a>] (CC BY 4.0) supplied the recordings and labels through PhysioNet [<a href="#ref-11">11</a>, <a href="#ref-12">12</a>]. We rendered the images with ecg-image-kit [<a href="#ref-16">16</a>, <a href="#ref-17">17</a>] (BSD-3-Clause).</li>
+<li>We used Muse Glimmer 30B [<a href="#ref-1">1</a>, <a href="#ref-2">2</a>] (Apache-2.0) and Halo 1.3.0 [<a href="#ref-3">3</a>] (Halo License with White Circle's supplemental terms). Our fork starts at <code>e29d6fc1</code> on the competition branch of <code>whitecircle/halo</code>.</li>
+<li>Replay prompts came from GSM8K [<a href="#ref-26">26</a>, <a href="#ref-27">27</a>], MATH [<a href="#ref-28">28</a>, <a href="#ref-29">29</a>] and UltraChat [<a href="#ref-30">30</a>, <a href="#ref-31">31</a>] (MIT), RLVR-IFeval [<a href="#ref-32">32</a>, <a href="#ref-33">33</a>] (ODC-By) and Hermes function calling [<a href="#ref-34">34</a>] (Apache-2.0).</li>
+<li>ECG-Image-Database [<a href="#ref-24">24</a>, <a href="#ref-25">25</a>] (CC BY-ND 4.0) supplied the photographs of printed ECGs. We share only IDs and scores for those images. We used LUDB 1.0.1 [<a href="#ref-22">22</a>, <a href="#ref-23">23</a>] (ODC-By 1.0) only to test the reinforcement learning study.</li>
+</ul>
 <h2 id="citation">Citation</h2>
 <p>Alp Ozaydin, Ege Mert Balcik, Huseyin Umut Isik and Ahmet Erdem Pamuk. Teaching Glimmer to interpret ECG images. 2026. https://inek3-ecg-image-reader.static.hf.space/writeup.html</p>
 <pre><code class="language-bibtex">@misc{ozaydin2026glimmer,
@@ -331,6 +338,15 @@ whitehalo launch sft inek3/ecg/configs/full-la-meas-hub-lora.yaml -n 1 --env HAL
 <li id="ref-23">Kalyakulina, A., Yusipov, I., Moskalenko, V., et al. (2021). Lobachevsky University Electrocardiography Database (version 1.0.1). PhysioNet. <a href="https://doi.org/10.13026/eegm-h675">https://doi.org/10.13026/eegm-h675</a></li>
 <li id="ref-24">Reyna, M. A., Deepanshi, Weigle, A. T., et al. (2026). ECG-image-database: large-scale paired ECG images and time-series with real-world artifacts; a foundation for computerized ECG digitization and analysis. Physiological Measurement, 47(7), 075015. <a href="https://doi.org/10.1088/1361-6579/ae85b2">https://doi.org/10.1088/1361-6579/ae85b2</a></li>
 <li id="ref-25">PhysioNet. (2026). ECG Image Database (version 2) [Dataset]. Kaggle. <a href="https://www.kaggle.com/datasets/physionet/ecg-image-database">https://www.kaggle.com/datasets/physionet/ecg-image-database</a></li>
+<li id="ref-26">Cobbe, K., Kosaraju, V., Bavarian, M., et al. (2021). Training Verifiers to Solve Math Word Problems. arXiv:2110.14168. <a href="https://arxiv.org/abs/2110.14168">https://arxiv.org/abs/2110.14168</a></li>
+<li id="ref-27">OpenAI. (2022). Grade School Math 8K (openai/gsm8k) [Dataset]. Hugging Face. <a href="https://huggingface.co/datasets/openai/gsm8k">https://huggingface.co/datasets/openai/gsm8k</a></li>
+<li id="ref-28">Hendrycks, D., Burns, C., Kadavath, S., et al. (2021). Measuring Mathematical Problem Solving With the MATH Dataset. Proceedings of the Neural Information Processing Systems Track on Datasets and Benchmarks, 1 (NeurIPS 2021). <a href="https://datasets-benchmarks-proceedings.neurips.cc/paper/2021/hash/be83ab3ecd0db773eb2dc1b0a17836a1-Abstract-round2.html">https://datasets-benchmarks-proceedings.neurips.cc/paper/2021/hash/be83ab3ecd0db773eb2dc1b0a17836a1-Abstract-round2.html</a></li>
+<li id="ref-29">EleutherAI. (2023). hendrycks_math (EleutherAI/hendrycks_math) [Dataset]. Hugging Face. <a href="https://huggingface.co/datasets/EleutherAI/hendrycks_math">https://huggingface.co/datasets/EleutherAI/hendrycks_math</a></li>
+<li id="ref-30">Ding, N., Chen, Y., Xu, B., et al. (2023). Enhancing Chat Language Models by Scaling High-quality Instructional Conversations. Proceedings of the 2023 Conference on Empirical Methods in Natural Language Processing (EMNLP 2023), 3029–3051. Association for Computational Linguistics. <a href="https://doi.org/10.18653/v1/2023.emnlp-main.183">https://doi.org/10.18653/v1/2023.emnlp-main.183</a></li>
+<li id="ref-31">HuggingFaceH4. (2023). UltraChat 200k (HuggingFaceH4/ultrachat_200k) [Dataset]. Hugging Face. <a href="https://huggingface.co/datasets/HuggingFaceH4/ultrachat_200k">https://huggingface.co/datasets/HuggingFaceH4/ultrachat_200k</a></li>
+<li id="ref-32">Lambert, N., Morrison, J., Pyatkin, V., et al. (2025). Tulu 3: Pushing Frontiers in Open Language Model Post-Training. Conference on Language Modeling (COLM 2025), vol. 2. <a href="https://proceedings.colm.cc/paper_files/paper/2025/hash/02687e7b22abc64e651be8da74ec610e-Abstract-Conference.html">https://proceedings.colm.cc/paper_files/paper/2025/hash/02687e7b22abc64e651be8da74ec610e-Abstract-Conference.html</a></li>
+<li id="ref-33">allenai. (2024). RLVR-IFeval: IF Data - RLVR Formatted (allenai/RLVR-IFeval) [Dataset]. Hugging Face. <a href="https://huggingface.co/datasets/allenai/RLVR-IFeval">https://huggingface.co/datasets/allenai/RLVR-IFeval</a></li>
+<li id="ref-34">interstellarninja, &amp; Teknium. (2024). Hermes-Function-Calling-Dataset-V1 (NousResearch/hermes-function-calling-v1) [Dataset]. Hugging Face. <a href="https://huggingface.co/datasets/NousResearch/hermes-function-calling-v1">https://huggingface.co/datasets/NousResearch/hermes-function-calling-v1</a></li>
 </ol>
 
 <h2 id="disclaimer">Disclaimer</h2>
