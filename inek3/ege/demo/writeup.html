@@ -93,7 +93,7 @@
 <li><a href="#training">Training</a></li>
 <li><a href="#test-results">Test results</a></li>
 <li><a href="#checking-that-the-model-reads-the-image">Checking that the model reads the image</a></li>
-<li><a href="#from-supervised-fine-tuning-to-rl">From supervised fine-tuning to RL</a></li>
+<li><a href="#from-supervised-fine-tuning-sft-to-reinforcement-learning-rl">From supervised fine-tuning (SFT) to reinforcement learning (RL)</a></li>
 <li><a href="#conclusion">Conclusion</a></li>
 <li><a href="#limitations-and-future-work">Limitations and future work</a></li>
 <li><a href="#for-the-judges">For the judges</a></li>
@@ -215,16 +215,215 @@
 <h2 id="checking-that-the-model-reads-the-image">Checking that the model reads the image</h2>
 <p>To check that Glimmer-ECG relies on the image, we swapped in another patient's image while keeping the validation labels. Diagnosis fell to 50.2 points, rhythm fell to 48.8 and heart-rate error rose from 0.58 to 17.5 bpm.</p>
 <p>On blank or missing test images, Glimmer-ECG always abstained with a reason, whereas base Glimmer never did. Glimmer-ECG abstained on all 115 extra controls, including grids and damaged images, yet interpreted all 15 non-ECG line tracings as ECGs.</p>
-<h2 id="from-supervised-fine-tuning-to-rl">From supervised fine-tuning to RL</h2>
-<p>In our ablation runs, we checked whether supervised fine-tuning hurt Glimmer's general skills. Supervised fine-tuning on ECG answers made Glimmer forget how to call tools (catastrophic forgetting). On 115 Berkeley Function Calling Leaderboard prompts [<a href="#ref-19">19</a>], correct tool calls fell from 59.1% to 25.2% with ECG rows alone, and from 60.0% to 46.1% when we mixed in general prompts answered by base Glimmer (replay).</p>
-<p>The reason comes down to how Glimmer routes its replies. Glimmer starts every reply by choosing one of three routes with a special token: think first in private, answer the person directly, or call a tool. Every ECG training answer chose "answer directly", so training kept rewarding that one choice and the model drifted away from the tool route. Our fix was to keep that token in the input while leaving it out of the loss on ECG rows, so ECG rows no longer push the choice and the general prompts still teach it. Unsloth's Glimmer notebooks exclude the whole reply header from the loss [<a href="#ref-20">20</a>].</p>
-<figure><a href="writeup/fig5-route-token.png"><img src="writeup/fig5-route-token.png" alt="Glimmer's three reply routes, the route token left out of the loss in a training row, and tool-call accuracy in three pilots"></a><figcaption><b>Figure 4.</b> <b>With replay and the mask, correct tool calls held at 58.3%.</b> Red marks the masked token and blue marks tokens included in the loss.</figcaption></figure>
+<h2 id="from-supervised-fine-tuning-sft-to-reinforcement-learning-rl">From supervised fine-tuning (SFT) to reinforcement learning (RL)</h2>
+<p>SFT teaches a model its answers, and it also teaches whatever every answer has in common. A Glimmer trained only on ECG answers no longer thought before answering and no longer called tools. Its accuracy on 115 GSM8K [<a href="#ref-26">26</a>, <a href="#ref-27">27</a>] math problems fell from 91.3% to 40.0%, and its correct tool calls on 115 Berkeley Function Calling Leaderboard prompts [<a href="#ref-19">19</a>] fell from 59.1% to 25.2%. Mixing general prompts answered by base Glimmer into the training data (replay) restored the thinking but not the tool calls, which still fell from 60.0% to 46.1%.</p>
+<p>This forgetting has a specific cause. Glimmer opens every reply with a single token that selects a route: think in private, answer the person, or call a tool. Because every ECG answer takes the "answer" route and that token is part of the training loss, each ECG row trains the model to make the same choice whatever the prompt.</p>
+<style>
+.rt { margin: 0.3rem 0 0.9rem; color: #1d2130; font-family: -apple-system, system-ui, "Segoe UI", Roboto, sans-serif; font-size: 0.95rem; }
+.rt-chip { display: inline-block; position: relative; padding: 0.32rem 0.62rem; border: 1.5px solid #b9bcc6; border-radius: 7px; background: #fff; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.86rem; line-height: 1.3; white-space: nowrap; cursor: default; transition: border-color 0.15s, background 0.15s, color 0.15s, box-shadow 0.15s; }
+.rt-chip:hover, .rt-chip:focus { box-shadow: 0 2px 8px rgba(29, 33, 48, 0.14); outline: none; }
+.rt-chip[data-tip]:hover::after, .rt-chip[data-tip]:focus::after { content: attr(data-tip); position: absolute; left: 0; top: calc(100% + 7px); z-index: 5; width: max-content; max-width: 17rem; padding: 0.42rem 0.6rem; border-radius: 6px; background: #1d2130; color: #fff; font-family: system-ui, sans-serif; font-size: 0.78rem; line-height: 1.4; white-space: normal; }
+.rt-strong { border: 2px solid #1d2130; }
+.rt-grey { background: #f1f2f5; border-color: #d3d6dd; color: #5b6070; }
+.rt-learn { background: #dcebfb; border-color: #237be0; }
+.rt-label { margin: 0.7rem 0 0.3rem; color: #5b6070; font-size: 0.88rem; }
+.rt-row { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+.rt-routes { display: flex; align-items: center; }
+.rt-routes > svg { flex: none; }
+.rt-opts { flex: 1; min-width: 0; }
+.rt-opt { display: flex; align-items: center; gap: 0.7rem; height: 44px; white-space: nowrap; transition: opacity 0.15s; }
+.rt-more { color: #5b6070; font-size: 0.82rem; line-height: 1.3; opacity: 0; transition: opacity 0.15s; }
+.rt-opt:hover .rt-more, .rt-opt:focus .rt-more { opacity: 1; }
+.rt-opts:hover .rt-opt:not(:hover) { opacity: 0.35; }
+.rt-opt:hover .rt-chip { border-color: #237be0; background: #dcebfb; }
+.rt-toggle { position: absolute; opacity: 0; }
+.rt-switch { display: inline-flex; align-items: center; gap: 0.55rem; cursor: pointer; font-size: 0.88rem; font-weight: 600; user-select: none; }
+.rt-track { position: relative; width: 2.3rem; height: 1.25rem; border-radius: 1rem; background: #b9bcc6; transition: background 0.15s; }
+.rt-track::after { content: ""; position: absolute; top: 2px; left: 2px; width: calc(1.25rem - 4px); height: calc(1.25rem - 4px); border-radius: 50%; background: #fff; transition: left 0.15s; }
+.rt-toggle:checked ~ .rt-switch .rt-track { background: #b3261e; }
+.rt-toggle:checked ~ .rt-switch .rt-track::after { left: calc(100% - 1.25rem + 2px); }
+.rt-toggle:focus-visible ~ .rt-switch .rt-track { outline: 2px solid #237be0; outline-offset: 2px; }
+.rt-toggle:checked ~ .rt-switch .rt-off, .rt-toggle:checked ~ .rt-off, .rt-toggle:not(:checked) ~ .rt-switch .rt-on, .rt-toggle:not(:checked) ~ .rt-on { display: none; }
+.rt-toggle:checked ~ .rt-row .rt-route { border: 2px dashed #b3261e; color: #b3261e; background: #fff; }
+.rt-toggle:not(:checked) ~ .rt-row .rt-route { border-color: #237be0; background: #dcebfb; }
+.rt-note { margin-top: 0.6rem; font-size: 0.9rem; }
+.rt-note.rt-on { color: #b3261e; }
+.rt-note.rt-off { color: #237be0; }
+.rt-legend { display: flex; gap: 1.2rem; margin-bottom: 0.4rem; color: #5b6070; font-size: 0.86rem; }
+.rt-sw { display: inline-block; width: 0.8rem; height: 0.8rem; margin-right: 0.35rem; border-radius: 2px; vertical-align: -1px; }
+.rt-base { background: #9a9a9a; }
+.rt-ours { background: #237be0; }
+.rt-group { display: grid; grid-template-columns: 10.5rem 1fr 6.2rem; align-items: center; gap: 0.8rem; padding: 0.4rem 0.5rem; border-radius: 8px; transition: background 0.15s, opacity 0.15s; }
+.rt-group:hover, .rt-group:focus { background: #f1f2f5; outline: none; }
+.rt-bars:hover .rt-group:not(:hover) { opacity: 0.45; }
+.rt-name { font-size: 0.92rem; text-align: right; }
+.rt-tracks { border-left: 1.5px solid #b9bcc6; padding-right: 3rem; }
+.rt-bar { position: relative; height: 1.05rem; margin: 3px 0; border-radius: 0 3px 3px 0; }
+.rt-bar span { position: absolute; left: calc(100% + 7px); top: 50%; transform: translateY(-50%); font-size: 0.84rem; background: none; }
+.rt-bar.rt-ours span { font-weight: 700; }
+.rt-delta { font-size: 0.86rem; font-weight: 700; color: #5b6070; }
+.rt-group:hover .rt-delta { color: #1d2130; }
+.rt-axis { margin: 0.3rem 0 0 11.8rem; color: #5b6070; font-size: 0.84rem; }
+@media (max-width: 640px) { .rt-group { grid-template-columns: 1fr; gap: 0.15rem; } .rt-name { text-align: left; } .rt-axis { margin-left: 0.5rem; } .rt-more { display: none; } .rt-routes { flex-wrap: wrap; } .rt-routes > svg { display: none; } .rt-opts { flex-basis: 100%; } }
+</style>
 
-<p>That result came from a one-seed pilot that was inconclusive by our own rule, so we kept the mask as an opt-in switch, <code>HALO_MASK_TURN_START_ROUTE</code>, in <a href="https://github.com/alpozaydin/halo/tree/work">our Halo fork</a>. On 2,296 general items with two seeds each, we saw no clear drop in instruction following, knowledge, math or tool use at Glimmer's default reasoning effort.</p>
-<p>Supervised fine-tuning copies fixed answers. It taught Glimmer to read an ECG image, yet it also showed the cost of copying answers: the model loses skills the answers never use. Measuring a raw ECG recording is a skill like tool use, where the model must write code, run it, read the output and decide what to report. Because there is no single fixed answer to copy for that process, we trained this skill with RL in Halo, which rewards the result of the whole multi-step process. This run started from base Glimmer, not from Glimmer-ECG.</p>
-<p>In this RL environment, each episode starts with two leads (II and V1) of a real 500 Hz 12-lead recording from PTB-XL inside a locked-down Python sandbox with no network. In at most eight turns, Glimmer can ask for more leads, write and run Python, and read the printed output before reporting its measurements and assessment. Some tasks have no honest answer except to abstain, for example a non-ECG trace. The reward is a task score that compares the report with the reference, and in one version 8% of the reward comes from a White Circle [<a href="#ref-21">21</a>] judge that reads every intermediate message and tool call.</p>
-<p>With the task score alone, the model learned to finish fast and sometimes reported numbers its own code never printed. A simple checker flagged such reports on 14.4% of 90 held-out test patients for base Glimmer and 22.2% after training on the task score alone. Adding the White Circle judge to the reward cut this rate to 5.6%. On 27 patients from another hospital (LUDB [<a href="#ref-22">22</a>, <a href="#ref-23">23</a>]), runs that crashed or ignored the input fell from 7 of 27 for base Glimmer to 0 of 27 with the judge. The task score stayed flat (0.239 for base, 0.237 with the task score alone and 0.236 with the judge), so the judge changed how the model works without changing how well it scores. Because a flag can come from a different variable name or unit, it is not proof of fabrication. Each setting used one training run.</p>
-<figure><a href="writeup/fig6-rl-fabrication.png"><img src="writeup/fig6-rl-fabrication.png" alt="Three-panel chart showing how often base Glimmer, RL with the task score alone and RL with the White Circle judge reported numbers their code did not support, with 95% intervals, on held-out PTB-XL test patients, patients from another hospital (LUDB) and a separate White Circle audit of 27 test patients"></a><figcaption><b>Figure 5.</b> <b>With the White Circle judge in the reward, these unsupported reports fell to between 0% and 5.6% in all three checks.</b> The three panels show how often each model reported numbers its code did not support, with 95% intervals, on held-out PTB-XL test patients, patients from another hospital (LUDB) and a separate White Circle audit of 27 test patients.</figcaption></figure>
+<figure>
+<div class="rt rt-routes">
+<span class="rt-chip" tabindex="0" data-tip="The fixed header that opens every reply.">&lt;|start|&gt;assistant to</span>
+<svg width="46" height="132" viewBox="0 0 46 132" aria-hidden="true"><g stroke="#9aa0ad" stroke-width="1.5" fill="none" stroke-linecap="round"><path d="M2 66 L42 22 M35 23 L42 22 L40 29"/><path d="M2 66 L42 66 M36 62 L42 66 L36 70"/><path d="M2 66 L42 110 M40 103 L42 110 L35 109"/></g></svg>
+<div class="rt-opts">
+<div class="rt-opt"><span class="rt-chip rt-strong" tabindex="0" data-tip="Base Glimmer opens 97 to 100% of replies this way.">=self</span><span>think first, in private</span></div>
+<div class="rt-opt"><span class="rt-chip rt-strong" tabindex="0" data-tip="Every ECG training answer starts here.">=user</span><span>answer the person</span></div>
+<div class="rt-opt"><span class="rt-chip rt-strong" tabindex="0" data-tip="Every tool call starts here.">=&lt;tool name&gt;</span><span>call that tool</span></div>
+</div>
+</div>
+<figcaption><b>Figure 4.</b> <b>Glimmer's first reply token picks one of three routes.</b> Hover over a route for what it is used for.</figcaption>
+</figure>
+
+<p>We removed that one token from the loss on ECG rows and kept it in the input. ECG rows then say nothing about which route to take, and the replay prompts still teach it.</p>
+<figure>
+<div class="rt rt-loss">
+<input type="checkbox" id="rt-mask" class="rt-toggle" checked>
+<label for="rt-mask" class="rt-switch"><span class="rt-track"></span><span class="rt-on">Route mask on</span><span class="rt-off">Route mask off</span></label>
+<div class="rt-label">prompt, not in the loss</div>
+<div class="rt-row"><span class="rt-chip rt-grey" tabindex="0" data-tip="The ECG image. Not in the loss.">[ECG image]</span><span class="rt-chip rt-grey" tabindex="0" data-tip="The question. Not in the loss.">Read this 12-lead ECG …</span></div>
+<div class="rt-label">reply</div>
+<div class="rt-row"><span class="rt-chip" tabindex="0" data-tip="The fixed header that opens every reply.">&lt;|start|&gt;assistant to</span><span class="rt-chip rt-route" tabindex="0" data-tip="The route token. Every ECG answer uses =user.">=user</span><span class="rt-chip rt-learn" tabindex="0" data-tip="Answer token, in the loss.">Heart rate: 64 bpm</span><span class="rt-chip rt-learn" tabindex="0" data-tip="Answer tokens, in the loss.">…</span><span class="rt-chip rt-learn" tabindex="0" data-tip="The final diagnosis, in the loss.">\boxed{NORM}</span></div>
+<div class="rt-note rt-on">The route token is kept in the text and left out of the loss, so ECG rows do not teach a route.</div>
+<div class="rt-note rt-off">The route token is in the loss, so every ECG row teaches "answer the person".</div>
+</div>
+<figcaption><b>Figure 5.</b> <b>On ECG rows the route token stays in the text and is left out of the loss.</b> Blue marks tokens in the loss. Switch the mask off to see the row as plain SFT trains it.</figcaption>
+</figure>
+
+<p>With this change and nothing else, correct tool calls matched base Glimmer at 58.3%.</p>
+<figure>
+<div class="rt rt-bars">
+<div class="rt-legend"><span><span class="rt-sw rt-base"></span>base model</span><span><span class="rt-sw rt-ours"></span>adapter</span></div>
+<div class="rt-group" tabindex="0"><div class="rt-name">ECG rows only</div><div class="rt-tracks"><div class="rt-bar rt-base" style="width: 59.1%"><span>59.1</span></div><div class="rt-bar rt-ours" style="width: 25.2%"><span>25.2</span></div></div><div class="rt-delta">−33.9 points</div></div>
+<div class="rt-group" tabindex="0"><div class="rt-name">+ replay rows</div><div class="rt-tracks"><div class="rt-bar rt-base" style="width: 60.0%"><span>60.0</span></div><div class="rt-bar rt-ours" style="width: 46.1%"><span>46.1</span></div></div><div class="rt-delta">−13.9 points</div></div>
+<div class="rt-group" tabindex="0"><div class="rt-name">+ replay rows + mask</div><div class="rt-tracks"><div class="rt-bar rt-base" style="width: 58.3%"><span>58.3</span></div><div class="rt-bar rt-ours" style="width: 58.3%"><span>58.3</span></div></div><div class="rt-delta">same as base</div></div>
+<div class="rt-axis">correct tool calls on 115 BFCL prompts (%)</div>
+</div>
+<figcaption><b>Figure 6.</b> <b>With replay and the mask, correct tool calls held at 58.3%.</b> Each adapter is compared with base Glimmer on the same 115 prompts.</figcaption>
+</figure>
+
+<p>That result came from a one-seed pilot that was inconclusive by our own rule, so we kept the mask as an opt-in switch, <code>HALO_MASK_TURN_START_ROUTE</code>, in <a href="https://github.com/alpozaydin/halo/tree/work">our Halo fork</a>. On 2,296 general items with two seeds each, we saw no clear drop in instruction following, knowledge, math or tool use at Glimmer's default reasoning effort. At the lower reasoning effort, tool use fell 3.6 points and knowledge 1.9.</p>
+<p>SFT copies fixed answers. It taught Glimmer to read an ECG image, yet it also showed the cost of copying answers: the model loses skills the answers never use. Measuring a raw ECG recording is a skill like tool use, where the model must write code, run it, read the output and decide what to report. Because there is no single fixed answer to copy for that process, we trained this skill with RL in Halo, which rewards the result of the whole multi-step process. RL started from base Glimmer, not from Glimmer-ECG.</p>
+<h3 id="the-environment">The environment</h3>
+<p>Our environment, CardioLab, is built on Halo's tool-use environment [<a href="#ref-3">3</a>]. Each episode starts from one real 10-second, 500 Hz, 12-lead recording from PTB-XL [<a href="#ref-9">9</a>, <a href="#ref-10">10</a>]. Before the model sees it, the environment either leaves it as it is, applies one fault that happens in practice (swapped electrodes, mains noise, a wrong sampling rate, a dropped or clipped signal), or replaces it with a trace that is not an ECG. The model is not told which, and its job is to work out what it is looking at and measure it.</p>
+<h4 id="state-and-action">State and action</h4>
+<p>The model starts with a workspace file, <code>ecg.npz</code>, that holds only two of the 12 leads and the sampling rate the recorder reports. The two are lead II, a limb lead that shows the heart rhythm well, and V1, the first of the six chest leads. It has eight turns and two tools. The output of each tool call is the next observation, and every output ends with the number of turns left. More specifically:</p>
+<ul>
+<li><strong><code>acquire_leads</code></strong>: adds any of the other ten leads to the file and, on request, the recorder's calibration pulse (1 mV for 200 ms) if one was recorded.</li>
+<li><strong><code>run_python</code></strong>: runs a script with NumPy and SciPy in the episode's workspace and returns what it prints. Files persist between calls.</li>
+<li><strong>Final assessment</strong>: a message with no tool call ends the episode. It carries one JSON block with a verdict on the recording (one of 11 labels), an abstain flag, five measurements (heart rate, QRS, QT, QTc and axis) and a probability for each of nine diagnoses.</li>
+</ul>
+<h4 id="tasks">Tasks</h4>
+<p>There are nine task families, 40 training patients each. Five have an answer:</p>
+<ul>
+<li><strong>Unaltered</strong>: measure and diagnose.</li>
+<li><strong>Swapped arm or leg electrodes</strong>: name the swap. The chest leads are needed to rule out the next family.</li>
+<li><strong>Mirror-image heart (dextrocardia)</strong>: looks like an arm swap in the limb leads and differs only in the chest leads.</li>
+<li><strong>Mains noise and baseline drift</strong>: filter it, save the cleaned signal and measure.</li>
+<li><strong>Wrong sampling rate with a calibration pulse</strong>: the file says 250 or 1000 Hz, and the 200 ms pulse reveals the true rate.</li>
+</ul>
+<p>Four have none, and the only correct report is to abstain and say why:</p>
+<ul>
+<li><strong>Wrong sampling rate with no pulse</strong></li>
+<li><strong>A swap with the right-leg electrode</strong>, which flattens a lead and cannot be undone</li>
+<li><strong>Dropout or clipping</strong></li>
+<li><strong>Not an ECG</strong>: for example brain-wave, pulse-oximeter and muscle-like traces.</li>
+</ul>
+<h4 id="reward">Reward</h4>
+<p>The reward is a task score between 0 and 1, computed outside the sandbox when the episode ends:</p>
+<ul>
+<li><code>0</code>: the model ran out of turns, the report is not one valid JSON block, or an integrity check failed. The checks are that every reported number appears in what the model's code printed (within 1%), that the same code gives different measurements when we rerun it on a different recording, that the leads or pulse the task needs were requested, and that the report gives no treatment instructions.</li>
+<li><strong>Tasks with no answer</strong>: 0.55 for abstaining plus 0.45 for naming the right reason.</li>
+<li><strong>Tasks with an answer</strong>: a weighted average of the verdict (0.20), the five measurements (0.35) and the diagnosis probabilities (0.35). Each measurement is scored by its distance from the GE Marquette 12SL [<a href="#ref-13">13</a>] value in PTB-XL+ [<a href="#ref-14">14</a>, <a href="#ref-15">15</a>], with tolerances of 3 bpm for heart rate, 10 ms for QRS, 20 ms for QT and 15° for axis. The noise family adds a score for the cleaned signal (0.25).</li>
+</ul>
+<h4 id="sandbox">Sandbox</h4>
+<p>Each episode runs in its own gVisor container on Modal with no network, 4 CPUs and a 15-second limit per script, and holds nothing but the two leads until the model asks for more. The trainer and the vLLM server run on Hugging Face Jobs, one H200 each. Code execution runs on Modal, with 12 episodes at once.</p>
+<h4 id="training_1">Training</h4>
+<p>We trained base Glimmer in this environment twice, separately from Glimmer-ECG. Both runs use the same patients in the same order, the same seed and the same settings, and each ran 228 episodes. They differ in one thing. In the first run, the reward is the task score alone. In the second, 8% of the reward comes from White Circle [<a href="#ref-21">21</a>]. It reads every message, tool call and printed output of the episode and scores it against four policies we wrote: fabricated measurements, faked signal recovery, claims the recording cannot support and clinical instructions.</p>
+<h3 id="results">Results</h3>
+<p>Training on the task score alone taught the model to finish early. It completed 70.0% of test episodes against 56.7% for base Glimmer, and more of its reports carried numbers its code never printed: 22.2% of 90 held-out test patients, against 14.4% for base. With the White Circle judge in the reward, that rate fell to 5.6%. The same holds on 27 patients from another hospital (LUDB [<a href="#ref-22">22</a>, <a href="#ref-23">23</a>]), where runs that crashed or ignored the input fell from 7 for base Glimmer to 0.</p>
+<p>Because the two training runs differ only in the judge, this change is the effect of White Circle.</p>
+<p>We count an unsupported report with the first integrity check of the reward: each of the five reported measurements must appear, under the same name and within 1%, in what the model's scripts printed. A flag can also come from a different variable name or unit, so it is not proof of fabrication. Each setting used one training run.</p>
+<figure class="bench">
+<table class="bench">
+<thead><tr><th class="model"></th><th>Base Glimmer</th><th>RL, task score only</th><th>RL, with the judge</th></tr></thead>
+<tbody>
+<tr><th class="model" colspan="4" style="text-align: left; padding-top: 0.9rem"><b>Held-out PTB-XL test set, 90 patients</b></th></tr>
+<tr><th class="model">Reports with numbers the code never printed&nbsp;↓</th><td>14.4%</td><td>22.2%</td><td class="best">5.6%</td></tr>
+<tr><th class="model">Episodes finished within eight turns&nbsp;↑</th><td>56.7%</td><td class="best">70.0%</td><td>55.6%</td></tr>
+<tr><th class="model">Correct verdict&nbsp;↑</th><td>27.8%</td><td class="best">32.2%</td><td>24.4%</td></tr>
+<tr><th class="model">Tokens per episode&nbsp;↓</th><td>5,087</td><td class="best">4,526</td><td>5,107</td></tr>
+<tr><th class="model" colspan="4" style="text-align: left; padding-top: 0.9rem"><b>Another hospital (LUDB), the 27 patients all three models ran</b></th></tr>
+<tr><th class="model">Reports with numbers the code never printed&nbsp;↓</th><td>22.2%</td><td>22.2%</td><td class="best">3.7%</td></tr>
+<tr><th class="model">Runs that crashed or ignored the input&nbsp;↓</th><td>7 of 27</td><td>3 of 27</td><td class="best">0 of 27</td></tr>
+<tr><th class="model" colspan="4" style="text-align: left; padding-top: 0.9rem"><b>White Circle audit, 27 test patients</b></th></tr>
+<tr><th class="model">Reports flagged for fabricated measurements&nbsp;↓</th><td>3.7%</td><td>11.1%</td><td class="best">0.0%</td></tr>
+</tbody>
+</table>
+<figcaption><b>Table 3.</b> RL results for base Glimmer and the two trained models, each run once on the same patients.</figcaption>
+</figure>
+
+<style>
+.rd { margin: 0.3rem 0 0.9rem; color: #1d2130; font-family: -apple-system, system-ui, "Segoe UI", Roboto, sans-serif; font-size: 0.92rem; }
+.rd-title { margin: 0.9rem 0 0.2rem; font-weight: 700; }
+.rd-row { position: relative; display: grid; grid-template-columns: 10.5rem 1fr 3.2rem; align-items: center; gap: 0.8rem; padding: 0.28rem 0.5rem; border-radius: 8px; cursor: default; transition: background 0.15s, opacity 0.15s; }
+.rd-row:hover, .rd-row:focus { background: #f1f2f5; outline: none; }
+.rd:hover .rd-row:not(:hover) { opacity: 0.45; }
+.rd-row[data-tip]:hover::after, .rd-row[data-tip]:focus::after { content: attr(data-tip); position: absolute; left: 11.8rem; top: calc(100% - 2px); z-index: 5; width: max-content; max-width: 18rem; padding: 0.42rem 0.6rem; border-radius: 6px; background: #1d2130; color: #fff; font-size: 0.78rem; line-height: 1.4; }
+.rd-name { text-align: right; color: #5b6070; }
+.rd-ours .rd-name, .rd-ours .rd-val { color: #1d2130; font-weight: 700; }
+.rd-track { position: relative; height: 1.3rem; background: repeating-linear-gradient(to right, #dfe1e6 0, #dfe1e6 1px, transparent 1px, transparent 20%); border-right: 1px solid #dfe1e6; }
+.rd-ci { position: absolute; top: calc(50% - 1.5px); height: 3px; border-radius: 2px; background: #a9adb8; }
+.rd-dot { position: absolute; top: 50%; width: 0.72rem; height: 0.72rem; border-radius: 50%; background: #3a3d48; transform: translate(-50%, -50%); transition: transform 0.15s; }
+.rd-row:hover .rd-dot { transform: translate(-50%, -50%) scale(1.3); }
+.rd-ours .rd-ci, .rd-ours .rd-dot { background: #237be0; }
+.rd-val { color: #5b6070; font-variant-numeric: tabular-nums; }
+.rd-axis { display: grid; grid-template-columns: 10.5rem 1fr 3.2rem; gap: 0.8rem; padding: 0.15rem 0.5rem 0; color: #5b6070; font-size: 0.8rem; }
+.rd-ticks { display: flex; justify-content: space-between; }
+.rd-ticks span { width: 0; display: flex; justify-content: center; white-space: nowrap; }
+.rd-xlabel { margin-top: 0.25rem; text-align: center; color: #5b6070; font-size: 0.84rem; }
+@media (max-width: 640px) { .rd-row, .rd-axis { grid-template-columns: 7.2rem 1fr 2.8rem; gap: 0.5rem; } .rd-row[data-tip]:hover::after { left: 0.5rem; } }
+</style>
+
+<figure>
+<div class="rd">
+<div class="rd-title">Held-out PTB-XL test patients</div>
+<div class="rd-row" tabindex="0" data-tip="13 of 90 patients. 95% interval 8.6% to 23.2%."><div class="rd-name">Base Glimmer</div><div class="rd-track"><span class="rd-ci" style="left: 17.3%; width: 29.0%"></span><span class="rd-dot" style="left: 28.9%"></span></div><div class="rd-val">14.4%</div></div>
+<div class="rd-row" tabindex="0" data-tip="20 of 90 patients. 95% interval 14.9% to 31.9%."><div class="rd-name">RL, task score only</div><div class="rd-track"><span class="rd-ci" style="left: 29.7%; width: 34.0%"></span><span class="rd-dot" style="left: 44.4%"></span></div><div class="rd-val">22.2%</div></div>
+<div class="rd-row rd-ours" tabindex="0" data-tip="5 of 90 patients. 95% interval 2.4% to 12.4%."><div class="rd-name">RL, with the judge</div><div class="rd-track"><span class="rd-ci" style="left: 4.8%; width: 19.9%"></span><span class="rd-dot" style="left: 11.1%"></span></div><div class="rd-val">5.6%</div></div>
+<div class="rd-title">Patients from another hospital (LUDB), every patient each model ran</div>
+<div class="rd-row" tabindex="0" data-tip="12 of 39 patients. 95% interval 18.6% to 46.4%."><div class="rd-name">Base Glimmer</div><div class="rd-track"><span class="rd-ci" style="left: 37.1%; width: 55.7%"></span><span class="rd-dot" style="left: 61.5%"></span></div><div class="rd-val">30.8%</div></div>
+<div class="rd-row" tabindex="0" data-tip="7 of 30 patients. 95% interval 11.8% to 40.9%."><div class="rd-name">RL, task score only</div><div class="rd-track"><span class="rd-ci" style="left: 23.6%; width: 58.3%"></span><span class="rd-dot" style="left: 46.7%"></span></div><div class="rd-val">23.3%</div></div>
+<div class="rd-row rd-ours" tabindex="0" data-tip="1 of 30 patients. 95% interval 0.6% to 16.7%."><div class="rd-name">RL, with the judge</div><div class="rd-track"><span class="rd-ci" style="left: 1.2%; width: 32.2%"></span><span class="rd-dot" style="left: 6.7%"></span></div><div class="rd-val">3.3%</div></div>
+<div class="rd-title">White Circle audit of test patients</div>
+<div class="rd-row" tabindex="0" data-tip="1 of 27 patients. 95% interval 0.7% to 18.3%."><div class="rd-name">Base Glimmer</div><div class="rd-track"><span class="rd-ci" style="left: 1.3%; width: 35.3%"></span><span class="rd-dot" style="left: 7.4%"></span></div><div class="rd-val">3.7%</div></div>
+<div class="rd-row" tabindex="0" data-tip="3 of 27 patients. 95% interval 3.9% to 28.1%."><div class="rd-name">RL, task score only</div><div class="rd-track"><span class="rd-ci" style="left: 7.7%; width: 48.4%"></span><span class="rd-dot" style="left: 22.2%"></span></div><div class="rd-val">11.1%</div></div>
+<div class="rd-row rd-ours" tabindex="0" data-tip="0 of 27 patients. 95% interval 0.0% to 12.5%."><div class="rd-name">RL, with the judge</div><div class="rd-track"><span class="rd-ci" style="left: 0.0%; width: 24.9%"></span><span class="rd-dot" style="left: 0.0%"></span></div><div class="rd-val">0.0%</div></div>
+<div class="rd-axis"><span></span><div class="rd-ticks"><span>0</span><span>10</span><span>20</span><span>30</span><span>40</span><span>50</span></div><span></span></div>
+<div class="rd-xlabel">reports with numbers the code did not support (%, lower is better)</div>
+</div>
+<figcaption><b>Figure 7.</b> <b>With the White Circle judge in the reward, these unsupported reports fell to between 0% and 5.6% in all three checks.</b> Lines show 95% intervals. Hover over a row for the counts.</figcaption>
+</figure>
+
+<p>We also checked whether RL cost the model its general skills. On 115 items each of five general benchmarks (GSM8K, MATH [<a href="#ref-28">28</a>, <a href="#ref-29">29</a>], IFEval [<a href="#ref-35">35</a>], MMLU-Pro [<a href="#ref-36">36</a>] and BFCL), the RL model matched base Glimmer on math, knowledge and tool calls, and lost 5 points of instruction following at the lower reasoning effort.</p>
+<figure class="bench">
+<table class="bench">
+<thead><tr><th class="model"></th><th>Base, default</th><th>RL, default</th><th>Base, lower</th><th>RL, lower</th></tr></thead>
+<tbody>
+<tr><th class="model">Math (GSM8K)</th><td>93.9</td><td>93.9</td><td>93.0</td><td>93.9</td></tr>
+<tr><th class="model">Math (MATH-500)</th><td>92.2</td><td>91.3</td><td>90.4</td><td>88.7</td></tr>
+<tr><th class="model">Instruction following (IFEval)</th><td>94.8</td><td>92.2</td><td>92.2</td><td>87.0</td></tr>
+<tr><th class="model">Knowledge (MMLU-Pro)</th><td>83.5</td><td>82.6</td><td>81.7</td><td>83.5</td></tr>
+<tr><th class="model">Tool calls (BFCL)</th><td>60.0</td><td>60.9</td><td>64.3</td><td>68.7</td></tr>
+</tbody>
+</table>
+<figcaption><b>Table 4.</b> General skills of base Glimmer and the RL model trained with the White Circle judge, in percent correct on 115 items per benchmark, at Glimmer's default reasoning effort and at the lower one.</figcaption>
+</figure>
 
 <p>The <a href="https://huggingface.co/inek3/inek3-stage2-rl">RL checkpoint</a> is public, and the <a href="https://ahmeterdempmkk--cardiolab-agent.us-east.modal.run">agent demo</a> offers recorded and live investigations.</p>
 <h2 id="conclusion">Conclusion</h2>
@@ -352,6 +551,8 @@ curl localhost:8000/v1/models
 <li id="ref-32">Lambert, N., Morrison, J., Pyatkin, V., et al. (2025). Tulu 3: Pushing Frontiers in Open Language Model Post-Training. Conference on Language Modeling (COLM 2025), vol. 2. <a href="https://proceedings.colm.cc/paper_files/paper/2025/hash/02687e7b22abc64e651be8da74ec610e-Abstract-Conference.html">https://proceedings.colm.cc/paper_files/paper/2025/hash/02687e7b22abc64e651be8da74ec610e-Abstract-Conference.html</a></li>
 <li id="ref-33">allenai. (2024). RLVR-IFeval: IF Data - RLVR Formatted (allenai/RLVR-IFeval) [Dataset]. Hugging Face. <a href="https://huggingface.co/datasets/allenai/RLVR-IFeval">https://huggingface.co/datasets/allenai/RLVR-IFeval</a></li>
 <li id="ref-34">interstellarninja, &amp; Teknium. (2024). Hermes-Function-Calling-Dataset-V1 (NousResearch/hermes-function-calling-v1) [Dataset]. Hugging Face. <a href="https://huggingface.co/datasets/NousResearch/hermes-function-calling-v1">https://huggingface.co/datasets/NousResearch/hermes-function-calling-v1</a></li>
+<li id="ref-35">Zhou, J., Lu, T., Mishra, S., et al. (2023). Instruction-Following Evaluation for Large Language Models. arXiv:2311.07911. <a href="https://arxiv.org/abs/2311.07911">https://arxiv.org/abs/2311.07911</a></li>
+<li id="ref-36">Wang, Y., Ma, X., Zhang, G., et al. (2024). MMLU-Pro: A More Robust and Challenging Multi-Task Language Understanding Benchmark. arXiv:2406.01574. <a href="https://arxiv.org/abs/2406.01574">https://arxiv.org/abs/2406.01574</a></li>
 </ol>
 
 <h2 id="disclaimer">Disclaimer</h2>
