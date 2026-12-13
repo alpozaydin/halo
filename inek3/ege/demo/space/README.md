@@ -15,7 +15,7 @@ models:
 ---
 
 Write-up for team inek[3], White Circle Halo Competition (track ft-meta).
-Muse Glimmer 30B post-trained with Halo to interpret 12-lead ECG images. The write-up is `writeup.html`, and the full technical report is `report.html`.
+Muse Glimmer 30B post-trained with Halo to interpret 12-lead ECG images. The write-up is `writeup.html`.
 The live demo runs on Modal: https://alpozaydin--ecg-reader.us-east.modal.run
 
 Not a medical device. Not for clinical use.
