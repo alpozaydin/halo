@@ -95,8 +95,7 @@
 <li><a href="#checking-that-the-model-reads-the-image">Checking that the model reads the image</a></li>
 <li><a href="#from-supervised-fine-tuning-to-reinforcement-learning">From supervised fine-tuning to reinforcement learning</a></li>
 <li><a href="#conclusion">Conclusion</a></li>
-<li><a href="#limitations">Limitations</a></li>
-<li><a href="#future-work">Future work</a></li>
+<li><a href="#limitations-and-future-work">Limitations and future work</a></li>
 <li><a href="#for-the-judges">For the judges</a></li>
 <li><a href="#citation">Citation</a></li>
 <li><a href="#references">References</a></li>
@@ -229,14 +228,8 @@
 <p>The <a href="https://huggingface.co/inek3/inek3-stage2-rl">reinforcement learning checkpoint</a> is public, and the <a href="https://ahmeterdempmkk--cardiolab-agent.us-east.modal.run">agent demo</a> offers recorded and live investigations.</p>
 <h2 id="conclusion">Conclusion</h2>
 <p>We developed an end-to-end post-training recipe built with Halo for teaching Muse Glimmer 30B, an open model, to interpret ECGs. Supervised fine-tuning raised diagnosis balanced accuracy from 54.4 to 76.8 points, matching GPT-6.2 Astra and Gemini 4 Carbon. The resulting model, Glimmer-ECG, costs about 1/30 of what Astra costs and runs on a GPU a hospital can own, so patient data stays inside. With general prompts mixed in and the route token masked during supervised fine-tuning, Glimmer-ECG showed no clear loss of general abilities at its default reasoning effort. We also used Halo with a White Circle judge in a reinforcement learning recipe to train a separate code-writing ECG agent from base Glimmer. The judge checks every step, not only the final answer, and in our tests it cut reports with numbers the agent's own code never produced from 22.2% to 5.6% with the same task score.</p>
-<h2 id="limitations">Limitations</h2>
-<ul>
-<li><strong>Data diversity.</strong> All training and test images come from one source (PTB-XL, one German hospital system, recorded from 1989 to 1996) and one renderer. Our compute and time did not allow more diverse data.</li>
-<li><strong>Real-world images.</strong> On real smartphone photographs of printouts [<a href="#ref-24">24</a>, <a href="#ref-25">25</a>], Glimmer-ECG reads heart rate too high, and a smaller image raises its heart-rate estimate. Carbon and Opus 5.5 also lost diagnosis accuracy on the same photographs, while Astra held.</li>
-<li><strong>Missed diagnoses.</strong> Glimmer-ECG finds only about half of the myocardial infarction cases at its default answers, so it is far from clinical use.</li>
-<li><strong>Archive and software labels.</strong> Labels come from an archive and from GE's 12SL software [<a href="#ref-13">13</a>], not from new reads by clinicians.</li>
-</ul>
-<h2 id="future-work">Future work</h2>
+<h2 id="limitations-and-future-work">Limitations and future work</h2>
+<p>All training and test images come from one source (PTB-XL, one German hospital system, recorded from 1989 to 1996) and one renderer, because our compute and time did not allow more diverse data. When tested on real smartphone photographs of printouts [<a href="#ref-24">24</a>, <a href="#ref-25">25</a>], Glimmer-ECG reads heart rate too high, and a smaller image raises its heart-rate estimate. Carbon and Opus 5.5 also lost diagnosis accuracy on the same photographs, while Astra held. Finally, Glimmer-ECG finds only about half of the myocardial infarction cases at its default answers, so it is far from clinical use. Together, these limits point to the work still ahead.</p>
 <p>We plan to scale this study with a larger and more diverse dataset covering other hospitals, real smartphone photographs and printouts at many sizes. With more compute (from partners hopefully &lt;3), we also want to run reinforcement learning longer with more seeds to see whether the judge-guided agent can raise its task score while keeping its measurements grounded. Finally, we plan to run ablation studies of each part of the recipe to understand what contributes most.</p>
 <h2 id="for-the-judges">For the judges</h2>
 <p>Team lead <strong>@alpozaydin (Alp Ozaydin)</strong>, team inek[3], Halo post-training track ft-meta.</p>
