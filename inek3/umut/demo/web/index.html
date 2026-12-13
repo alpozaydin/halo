@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Glimmer-ECG live demo: reading ECG images with an open model</title>
+<meta name="description" content="Upload or photograph a 12-lead ECG. Glimmer-ECG, our adapter for Muse Glimmer 30B, reports the rhythm, the heart rate and five diagnosis groups. Research demo by team inek[3].">
+<meta name="theme-color" content="#F4F1EB">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231E4A40'/%3E%3Cpath d='M4 17h6l2-4 3 9 3-15 3 12 1.5-2H28' fill='none' stroke='%23F4F1EB' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css?v=5">
+</head>
+<body>
+
+<header class="top">
+  <a class="brand" href="#top" aria-label="Glimmer-ECG live demo, top of page">
+    <svg viewBox="0 0 44 20" aria-hidden="true"><path d="M1 12h9l2-4 3 9 3.5-15 3.5 13 2-3h6l2-3 2 3h9"/></svg>
+    <span>Glimmer-ECG</span>
+  </a>
+  <nav aria-label="More about this work">
+    <a href="https://inek3-ecg-image-reader.static.hf.space/writeup.html">Write-up</a>
+    <a href="https://inek3-ecg-image-reader.static.hf.space/report.html">Full report</a>
+    <a href="https://huggingface.co/inek3/inek3-ecg-glimmer-lora">Model</a>
+  </nav>
+</header>
+
+<main id="top">
+
+  <section class="hero">
+    <div class="hero-text">
+      <p class="eyebrow">Live demo, team inek[3]</p>
+      <h1>Reading ECG images with Glimmer-ECG</h1>
+      <p class="lede">Upload or photograph a 12-lead ECG. Glimmer-ECG, our adapter for Muse Glimmer 30B, writes four measurements and then answers nine statements about rhythm and diagnosis. Base Glimmer reads the same image next to it.</p>
+      <div class="actions">
+        <button class="btn primary" type="button" data-pick="camera">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8.5h3l1.6-2.5h6.8L17 8.5h3a1 1 0 0 1 1 1V18a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9.5a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.4"/></svg>
+          Take a photo
+        </button>
+        <button class="btn" type="button" data-pick="file">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V5m0 0-4 4m4-4 4 4M5 15v3a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-3"/></svg>
+          Upload an image
+        </button>
+      </div>
+      <p class="quiet">No ECG at hand? <a href="#examples">Open one from our test set</a>.</p>
+    </div>
+
+    <figure class="hero-card" id="hero-card" hidden>
+      <div class="paper"><img id="hero-img" alt="A 12-lead ECG from the test set" width="1100" height="850"></div>
+      <figcaption>
+        <span class="dot"></span>
+        <span><b id="hero-verdict"></b><br><small id="hero-note"></small></span>
+      </figcaption>
+    </figure>
+  </section>
+
+  <p class="notice"><b>Research only.</b> This is not a medical device and must not guide anyone's care. Use images that do not identify a patient. An image you send is read once and not stored.</p>
+
+  <section class="reader" id="reader" data-state="empty" aria-label="Read an ECG image">
+
+    <div class="reader-head">
+      <h2>Read an ECG</h2>
+      <p class="status" id="status" data-status="unknown"><span class="dot"></span><span id="status-text">Checking the model…</span></p>
+    </div>
+
+    <!-- nothing chosen yet -->
+    <div class="drop" id="drop" data-show="empty" tabindex="0" role="button" aria-label="Choose an ECG image">
+      <svg class="drop-trace" viewBox="0 0 600 80" preserveAspectRatio="none" aria-hidden="true"><path d="M0 46h120l10-9 10 9h22l8 7 12-44 12 58 9-21h40c14-20 28-20 42 0h120l10-9 10 9h22l8 7 12-44 12 58 9-21h70"/></svg>
+      <p class="drop-title">Drop an ECG image here</p>
+      <p class="drop-sub">or</p>
+      <div class="actions center">
+        <button class="btn primary" type="button" data-pick="camera">Take a photo</button>
+        <button class="btn" type="button" data-pick="file">Choose a file</button>
+      </div>
+      <ul class="tips">
+        <li>Fill the frame with the page</li>
+        <li>Flat, in even light</li>
+        <li>Landscape, text upright</li>
+      </ul>
+    </div>
+
+    <!-- an image is chosen -->
+    <div class="bench" data-show="preview working result error">
+      <figure class="sheet">
+        <div class="paper"><img id="preview" alt=""></div>
+        <figcaption id="sheet-caption"></figcaption>
+      </figure>
+
+      <div class="panel">
+
+        <div data-show="preview">
+          <h3 class="panel-title">Ready to read</h3>
+          <p class="panel-text">The image is resized to the size the model was trained on, then read by base Glimmer and by Glimmer-ECG.</p>
+          <p class="hint" id="portrait-hint" hidden>This image is taller than it is wide. If the ECG lies on its side, turn it first.</p>
+          <div class="actions">
+            <button class="btn primary" type="button" id="read-btn">Read this ECG</button>
+            <button class="btn" type="button" id="turn-btn">Turn 90°</button>
+            <button class="btn ghost" type="button" data-reset>Choose another</button>
+          </div>
+          <p class="fine">Phone photos are the hard case. On 93 real photos of printed ECGs Glimmer-ECG read the heart rate too high 96% of the time.</p>
+        </div>
+
+        <div data-show="working" class="working" aria-live="polite">
+          <svg class="pulse" viewBox="0 0 600 80" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M0 46h120l10-9 10 9h22l8 7 12-44 12 58 9-21h40c14-20 28-20 42 0h120l10-9 10 9h22l8 7 12-44 12 58 9-21h70"/></svg>
+          <h3 class="panel-title" id="work-title">Reading…</h3>
+          <p class="panel-text" id="work-text"></p>
+          <p class="fine" id="work-time"></p>
+        </div>
+
+        <div data-show="error" role="alert">
+          <h3 class="panel-title">That did not work</h3>
+          <p class="panel-text" id="error-text"></p>
+          <div class="actions">
+            <button class="btn primary" type="button" id="retry-btn">Try again</button>
+            <button class="btn ghost" type="button" data-reset>Choose another</button>
+          </div>
+        </div>
+
+        <div data-show="result" id="result" tabindex="-1">
+          <div class="result-top">
+            <div class="seg" role="tablist" aria-label="Which model's reading to show">
+              <button type="button" role="tab" id="tab-ecg" aria-selected="true" data-model="ecg">Glimmer-ECG</button>
+              <button type="button" role="tab" id="tab-base" aria-selected="false" data-model="base">Base Glimmer</button>
+            </div>
+            <p class="fine" id="source-note"></p>
+          </div>
+
+          <h3 class="verdict" id="verdict"></h3>
+          <p class="verdict-sub" id="verdict-sub"></p>
+
+          <dl class="measures" id="measures"></dl>
+
+          <div class="findings" id="findings"></div>
+          <p class="fine" id="score-note"></p>
+          <p class="fine" id="diff-note"></p>
+
+          <details class="how">
+            <summary>How it read this</summary>
+            <p>The model answers directly, as in our evaluation: four measurements first, then yes or no for nine statements. There is no hidden reasoning step to show. This is its answer as written:</p>
+            <pre id="raw"></pre>
+            <dl class="facts" id="facts"></dl>
+            <p class="fine">A bar shows how likely the model was to write “yes” on that line. It is not a patient's risk.</p>
+          </details>
+
+          <div class="actions">
+            <button class="btn" type="button" data-reset>Read another image</button>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </section>
+
+  <section class="block" id="examples">
+    <div class="block-head">
+      <h2>Or open one from our test set</h2>
+      <p>Eight pages from the 1,000 test ECGs, chosen by their labels before any answer was read. The answers are the ones our test run recorded, so they open at once. Not all of them are right.</p>
+    </div>
+    <div class="examples" id="example-list"></div>
+  </section>
+
+  <section class="block two">
+    <div>
+      <h2>What changed with training</h2>
+      <p class="lede small">Base Glimmer scores near chance on ECG images. One supervised fine-tuning run in Halo, on one GPU for about nine hours, taught it to read them.</p>
+      <dl class="numbers">
+        <div><dt>0.549 → 0.865</dt><dd>score on 1,000 ECGs from patients it never saw (0.5 is a coin flip)</dd></div>
+        <div><dt>22.3 → 0.56 bpm</dt><dd>average heart-rate error on those images</dd></div>
+        <div><dt>Matches GPT-6.2 Astra</dt><dd>on diagnosis groups for clean images. Reading 1,000 ECGs cost about $1.25 on one rented GPU, against $39 for Astra</dd></div>
+      </dl>
+      <p><a class="more" href="https://inek3-ecg-image-reader.static.hf.space/writeup.html">Read the write-up</a></p>
+    </div>
+    <div>
+      <h2>Where it breaks</h2>
+      <ul class="limits">
+        <li><b>Phone photos.</b> The page looks smaller or larger than in training, and the heart rate comes out too high.</li>
+        <li><b>Heart attacks.</b> It finds only about half of the myocardial infarctions in the test set.</li>
+        <li><b>Other hospitals.</b> Training and test ECGs come from one source, PTB-XL.</li>
+        <li><b>Advice.</b> It reads a trace. It does not know the patient and gives no guidance.</li>
+      </ul>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  <p>Team inek[3]: Alp Özaydın, Ege Mert Balçık, Hüseyin Umut Işık, Ahmet Erdem Pamuk · Halo competition, track ft-meta</p>
+  <p>
+    <a href="https://huggingface.co/inek3/inek3-ecg-glimmer-lora">Adapter</a>
+    <a href="https://huggingface.co/datasets/inek3/inek3-ecg-sft-v2">Training data</a>
+    <a href="https://huggingface.co/datasets/inek3/inek3-ecg-eval">Evaluation data</a>
+    <a href="https://github.com/alpozaydin/halo/tree/work">Code</a>
+    <span>The model runs on a Modal GPU that sleeps when nobody is reading.</span>
+  </p>
+</footer>
+
+<input type="file" id="file-camera" accept="image/*" capture="environment" hidden>
+<input type="file" id="file-any" accept="image/*,.heic,.heif" hidden>
+<script src="upload.js"></script>
+<script src="app.js?v=5"></script>
+</body>
+</html>
