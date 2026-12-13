@@ -118,7 +118,7 @@
 <p><strong>One training label decided whether the model kept using tools.</strong> Our first ECG-only adapter got far worse at calling tools. Every Glimmer reply opens with a route token that sends the text to the user, to private reasoning or to a tool. In a one-seed pilot, leaving that token out of the training loss removed the large drop in tool use: on the BFCL tool-use benchmark, accuracy stayed at 58.3 for both base Glimmer and the masked adapter at default effort, whereas the unmasked adapter fell from 60.0 to 46.1 (section 2).</p>
 <p><strong>A correct rate can hide a missed finding.</strong> In the demo, open the myocardial infarction example. Glimmer-ECG reports the exact heart rate and classifies the ECG as normal. It overestimated heart rate on 96% of 93 real smartphone photographs. In a separate chat test it often failed to give unconditional emergency advice. This is a research tool for checking model answers against archive labels. We have no evidence that it can prioritise patients safely.</p>
 <h2 id="1-the-task-and-answer-format">1. The task and answer format</h2>
-<p>A standard 12-lead ECG shows the signal from 12 views. We ask the model for the heart rate in beats per minute (bpm), basic features of the tracing (P waves and the QRS complex) and nine yes/no statements. Of those measurements we score only heart rate. Here is the answer our training data gives for one normal ECG (PTB-XL record 1, also in Figure 2):</p>
+<p>A standard 12-lead ECG shows the signal from 12 views. We ask the model for the heart rate in beats per minute (bpm), basic features of the tracing (P waves and the QRS complex) and nine yes/no statements. We score heart rate, the presence or absence of P waves, QRS duration and QRS axis separately from S (sections 4 and 5). Here is the answer our training data gives for one normal ECG (PTB-XL record 1, also in Figure 2):</p>
 <pre><code>Heart rate: 64 bpm
 P waves: present
 QRS duration: 80 ms
@@ -276,7 +276,7 @@ HYP: no
 <p><strong>Replay overlap.</strong> Three MATH training prompts also appear in five MMLU or MMLU-Pro items outside our scored subsets. Two others share a template with scored MATH-500 items but have different answers. We also found shared instruction wording and the greeting "hey". These text checks can miss paraphrases, and we cannot check what base Glimmer saw during pretraining.</p>
 <h2 id="4-results-on-new-patients">4. Results on new patients</h2>
 <p>PTB-XL contains 21,799 ECGs from 18,869 patients across ten patient-disjoint folds. Fold 10 supplies our fixed test set and a separate pool for fresh items. Those two pools share no patients with each other or with the training and development folds.</p>
-<p><strong>Balanced accuracy</strong> gives equal weight to the fraction of positives detected and the fraction of negatives correctly rejected, so always predicting "no" scores 0.5. We average balanced accuracy across the labels in each group, and <strong>score S</strong> is the mean of those two group scores. Heart rate, the boxed diagnosis and the model's token probabilities do not enter S.</p>
+<p><strong>Balanced accuracy</strong> gives equal weight to the fraction of positives detected and the fraction of negatives correctly rejected, so always predicting "no" scores 0.5. We average balanced accuracy across the labels in each group, and <strong>score S</strong> is the mean of those two group scores. The four measurement lines, the boxed diagnosis and the model's token probabilities do not enter S.</p>
 <p>For rhythm we use the measured-rate rule from section 2, which labels 950 of the 1,000 fixed records and 189 of the 200 fresh records. We score diagnosis on every record. Both base Glimmer and Glimmer-ECG ran at low reasoning effort and temperature 0, with the direct answer channel opened so neither could write out private reasoning first.</p>
 <table>
 <thead>
@@ -403,6 +403,43 @@ HYP: no
 </table>
 <p>For a rhythm example, the fixed test had 65 AFIB cases. On the original rhythm labels, AFIB sensitivity was 0.86 and specificity was 0.98.</p>
 <p>Low HYP sensitivity is partly the task itself. Cardiologists often assess hypertrophy with a voltage criterion (Sokolow-Lyon: sum the amplitudes of two waves and compare with a threshold). On 64 hypertrophy cases among 500 development ECGs, that criterion, applied to exact wave amplitudes from the digital signal, detects 32 at a specificity of 0.97. Glimmer-ECG, interpreting only the image, detects 34 at the same specificity.</p>
+<p><strong>How closely did the models reproduce 12SL's measurements?</strong> These three lines were not among the metrics in our evaluation plan. We scored them on Dec 13, after the main evaluation, from the stored answers with the same patient resampling. All 1,000 clean digital images had a reference for each line. We counted a missing P-wave decision as wrong. We averaged absolute errors over answers that stated a number in the required format. Axis error uses the shorter distance around the circle, at most 180 degrees.</p>
+<table>
+<thead>
+<tr>
+<th>Fixed test, seed 0</th>
+<th style="text-align: right;">Constant</th>
+<th style="text-align: right;">Base</th>
+<th style="text-align: right;">Glimmer-ECG [95% interval]</th>
+<th style="text-align: right;">Change from base [95% interval]</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>P-wave balanced accuracy</td>
+<td style="text-align: right;">0.500</td>
+<td style="text-align: right;">0.597</td>
+<td style="text-align: right;"><strong>0.890 [0.841, 0.931]</strong></td>
+<td style="text-align: right;">+29.2 points [+21.3, +36.7]</td>
+</tr>
+<tr>
+<td>QRS duration error, ms</td>
+<td style="text-align: right;">11.7</td>
+<td style="text-align: right;">14.6</td>
+<td style="text-align: right;"><strong>5.4 [5.0, 5.8]</strong></td>
+<td style="text-align: right;">−9.2 [−9.9, −8.4]</td>
+</tr>
+<tr>
+<td>QRS axis error, degrees</td>
+<td style="text-align: right;">32.0</td>
+<td style="text-align: right;">40.7</td>
+<td style="text-align: right;"><strong>2.8 [2.6, 3.0]</strong></td>
+<td style="text-align: right;">−37.9 [−39.8, −35.9]</td>
+</tr>
+</tbody>
+</table>
+<p>The constant answer always reports P waves present and uses the fold-10 medians of 92 ms and 20 degrees. Base Glimmer's errors exceeded the constant's on both QRS measurements. Of the 77 records with P waves absent, Glimmer-ECG identified 79.2% and base identified 28.6%. Glimmer-ECG estimated 98% of axes within 10 degrees of 12SL, compared with 16% for base.</p>
+<p>Across seeds 0, 1 and 2, Glimmer-ECG averaged 0.894 for P-wave balanced accuracy, 5.4 ms for duration error and 2.8 degrees for axis error. Base averaged 0.596, 14.6 ms and 40.7 degrees. The three seeds differed by at most 0.006 in balanced accuracy, 0.1 ms and 0.1 degrees. These results cover clean digital renders only. We did not test these measurements on photographs.</p>
 <h2 id="5-comparison-with-api-models">5. Comparison with API models</h2>
 <p><strong>On diagnosis, Glimmer-ECG matched GPT-6.2 Astra and Gemini 4 Carbon.</strong> In an exploratory comparison, it beat Claude Opus 5.5 on both diagnosis and rhythm. The Opus test was not pre-registered.</p>
 <p>We compared Glimmer-ECG at seed 0 with each API model on the same 1,000 clean images from fold 10. We ran each API model once at low reasoning effort with prompt P1, chosen on fold 9. Other prompts or settings could change the results. We used the same scorer for all models and the original PTB-XL rhythm labels.</p>
@@ -439,6 +476,27 @@ HYP: no
 <td style="text-align: right;">5.98</td>
 </tr>
 <tr>
+<td>P-wave balanced accuracy, points</td>
+<td style="text-align: right;">89.0</td>
+<td style="text-align: right;"><strong>91.4</strong></td>
+<td style="text-align: right;">82.2</td>
+<td style="text-align: right;">79.6</td>
+</tr>
+<tr>
+<td>Mean absolute QRS duration error, ms</td>
+<td style="text-align: right;"><strong>5.4</strong></td>
+<td style="text-align: right;">8.8</td>
+<td style="text-align: right;">10.0</td>
+<td style="text-align: right;">9.8</td>
+</tr>
+<tr>
+<td>Mean absolute QRS axis error, degrees</td>
+<td style="text-align: right;"><strong>2.8</strong></td>
+<td style="text-align: right;">5.5</td>
+<td style="text-align: right;">7.7</td>
+<td style="text-align: right;">17.2</td>
+</tr>
+<tr>
 <td>Complete answers</td>
 <td style="text-align: right;">100%</td>
 <td style="text-align: right;">97.5%</td>
@@ -454,7 +512,7 @@ HYP: no
 </tr>
 </tbody>
 </table>
-<p>We subtracted each model's balanced accuracy from Glimmer-ECG's before rounding, with 95% intervals in brackets from resampling patients. Under our preset rules, "matches" means the whole interval stays within ±3 points, and "beats" means the interval lies entirely above zero and passes the Holm correction for multiple comparisons. Otherwise we report "no clear difference".</p>
+<p>We subtracted each model's balanced accuracy from Glimmer-ECG's before rounding, with 95% intervals in brackets from resampling patients. For diagnosis and rhythm, under our preset rules, "matches" means the whole interval stays within ±3 points, and "beats" means the interval lies entirely above zero and passes the Holm correction for multiple comparisons. Otherwise we report "no clear difference".</p>
 <table>
 <thead>
 <tr>
@@ -482,6 +540,39 @@ HYP: no
 </tbody>
 </table>
 <p>For rhythm, the interval against Carbon lay above zero, but the difference did not pass the Holm correction. Both differences against Opus passed in the exploratory comparison. Matching a model's diagnosis score does not imply agreement on individual patients. Astra estimated heart rate most accurately.</p>
+<p><strong>P waves and QRS measurements.</strong> The table gives Glimmer-ECG minus each API model, with paired 95% intervals. A negative error difference means Glimmer-ECG's estimate was closer to 12SL on average.</p>
+<table>
+<thead>
+<tr>
+<th>Comparison</th>
+<th style="text-align: right;">P-wave balanced accuracy, points</th>
+<th style="text-align: right;">QRS duration error, ms</th>
+<th style="text-align: right;">QRS axis error, degrees</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Glimmer-ECG minus Astra</td>
+<td style="text-align: right;">−2.4 [−7.4, +2.5]</td>
+<td style="text-align: right;">−3.4 [−3.9, −2.9]</td>
+<td style="text-align: right;">−2.7 [−3.1, −2.4]</td>
+</tr>
+<tr>
+<td>Glimmer-ECG minus Carbon</td>
+<td style="text-align: right;">+6.8 [+0.8, +12.7]</td>
+<td style="text-align: right;">−4.6 [−5.1, −4.0]</td>
+<td style="text-align: right;">−4.9 [−5.4, −4.4]</td>
+</tr>
+<tr>
+<td>Glimmer-ECG minus Opus 5.5</td>
+<td style="text-align: right;">+9.4 [+2.8, +15.7]</td>
+<td style="text-align: right;">−4.4 [−5.0, −3.8]</td>
+<td style="text-align: right;">−14.4 [−15.4, −13.4]</td>
+</tr>
+</tbody>
+</table>
+<p>The P-wave interval includes zero against Astra and lies above zero against Carbon and Opus. The intervals for both QRS errors lie below zero against every API model. Astra and Carbon stated all three lines on all 1,000 records. We averaged Opus's QRS errors over 995 answers. The parser rejected 4 answers with wording such as "about 100 ms", and 1 was a refusal. We treated API errors as empty answers.</p>
+<p>Glimmer-ECG trained on 12SL's own measurements from folds 1 to 8. The API models never saw those values. Part of Glimmer-ECG's lead comes from learning how 12SL measures the tracing, including where it places the start and end of the QRS. The reference is a machine measurement, not a cardiologist's.</p>
 <p>We used OpenRouter for Carbon. Of its 1,000 answers, 211 came from an earlier run with the same settings that stopped when credit ran out. For Opus we used OpenRouter on fold 9 and the Anthropic API directly on the exploratory test.</p>
 <p>Glimmer-ECG's cost includes blank and text-only checks. One evaluation seed took about 10 minutes on one B200 at $7.49 an hour. Section 11 lists actual charges and credits used.</p>
 <p><strong>ECGBench.</strong> On ECGBench's 2,082 PTB-XL images (other images of fold-10 records, including 850 from the fresh pool), upscaled to our training size, Glimmer-ECG scored <strong>68.5 [67.3, 69.7]</strong> with our prompt and parser, compared with 54.6 for base Glimmer. ECGBench calls this metric AUC, averaging balanced accuracy across the five diagnosis groups as a percentage. Because our preset threshold for comparison was 75, we report this score on its own. At native size it scored 58.0 [57.1, 59.0]. Heart rate was overestimated on 98% of the images, by 21% at the median (mean absolute error 19.6 bpm).</p>
