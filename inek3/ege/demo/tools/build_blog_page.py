@@ -166,8 +166,8 @@ def toc_items(tokens):
 
 
 toc = "\n".join(toc_items(md.toc_tokens))
-FOOTER = ('<a href="writeup.html">Short write-up</a> · <a href="index.html">Recorded examples</a>' if args.report
-          else '<a href="index.html">Recorded examples</a> · <a href="report.html">Full technical report</a>')
+FOOTER = ('<a href="writeup.html">Short write-up</a>' if args.report
+          else '<a href="report.html">Full technical report</a>')
 # Marks the section being read. Written without statement separators on purpose (JS inserts them).
 SCRIPT = """
     const links = Array.from(document.querySelectorAll('nav.toc a'))

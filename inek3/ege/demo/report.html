@@ -107,7 +107,7 @@
 <h1 id="interpreting-ecg-images-with-muse-glimmer-30b">Interpreting ECG images with Muse Glimmer 30B</h1>
 <p class="byline"><b>Team inek[3]:</b> Alp Ozaydin, Ege Mert Balcik, Huseyin Umut Isik, Ahmet Erdem Pamuk<br><b>Team lead:</b> @alpozaydin<br><b>Competition:</b> Halo, ft-meta track</p>
 
-<p class="links"><a href="https://alpozaydin--ecg-reader.us-east.modal.run">Try the live demo</a> <a href="writeup.html">Short write-up</a> <a href="index.html">Recorded examples</a> <a href="https://huggingface.co/inek3/inek3-ecg-glimmer-lora">Adapter</a> <a href="https://huggingface.co/datasets/inek3/inek3-ecg-sft-v2">Training data</a> <a href="https://huggingface.co/datasets/inek3/inek3-ecg-eval">Eval data</a> <a href="https://github.com/alpozaydin/halo/tree/work/inek3">Code</a></p>
+<p class="links"><a href="https://alpozaydin--ecg-reader.us-east.modal.run">Try the live demo</a> <a href="writeup.html">Short write-up</a> <a href="https://huggingface.co/inek3/inek3-ecg-glimmer-lora">Weights</a> <a href="https://huggingface.co/datasets/inek3/inek3-ecg-sft-v2">Training data</a> <a href="https://huggingface.co/datasets/inek3/inek3-ecg-eval">Eval data</a> <a href="https://github.com/alpozaydin/halo/tree/work/inek3">Code</a></p>
 
 <h2 id="summary-of-results">Summary of results</h2>
 <p>An electrocardiogram (ECG) records the heart's electrical activity. Can an open model interpret the tracing when all a researcher has is an image?</p>
@@ -880,7 +880,7 @@ score_pair /tmp/inek3-fresh-eval 0 --rows /tmp/inek3-fresh/items.jsonl --part fr
 <p>There was <strong>no clear difference</strong> in task score between the trained models (−0.001 [−0.077, +0.072]). Neither reached our target of +0.15 over base. Each ran with one seed. Neither adapter is part of the submission.</p>
 <h2 id="disclaimer">Disclaimer</h2>
 <p>Research work. Not a medical device. Never use it to make a decision about anyone's care.</p>
-    <footer><a href="writeup.html">Short write-up</a> · <a href="index.html">Recorded examples</a></footer>
+    <footer><a href="writeup.html">Short write-up</a></footer>
   </main>
   </div>
   <script>

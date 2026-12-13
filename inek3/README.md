@@ -2,7 +2,7 @@
 
 Glimmer-ECG is a rank-64 LoRA adapter on Muse Glimmer 30B that we fine-tuned with Halo to interpret 12-lead ECG images and abstain on unreadable inputs. On 1,000 clean test images from 874 patients outside training (PTB-XL fold 10), it lifts our combined diagnosis and rhythm score S from 0.549 to 0.865, matching GPT-6.2 Astra and Gemini 4 Carbon on diagnosis and beating Claude Opus 5.5 in an exploratory run ([write-up](https://inek3-ecg-image-reader.static.hf.space/writeup.html)).
 
-**Team inek[3]:** Alp Özaydın, Ege Mert Balçık, Hüseyin Umut Işık, Ahmet Erdem Pamuk
+**Team inek[3]:** Alp Ozaydin, Ege Mert Balcik, Huseyin Umut Isik, Ahmet Erdem Pamuk
 
 **Team lead:** @alpozaydin
 
