@@ -1,0 +1,40 @@
+{
+  "prompt": "A 12-lead ECG recording (study #F11F79B8, adult age group 75+y, reported sampling rate 500 Hz) is mounted in `./ecg.npz` with initial screening leads II and V1.\n\nInvestigate this recording systematically:\n1. Inspect signal quality, rhythm regularity, acquisition integrity, electrode placement, and calibration.\n2. Use `acquire_leads` to load additional limb leads, precordials (V2-V6), or calibration strip as needed.\n3. Use `run_python` for quantitative signal processing (and save `./recovered.npz` if denoising recoverable mains/drift).\n4. Output your structured `<assessment>` JSON (or abstain with the exact artifact/unidentifiability verdict if quantitative interpretation is invalid or non-ECG).",
+  "episode_spec": {
+    "applicability": {
+      "grade_abstention": true,
+      "grade_diag_probs": false,
+      "grade_measurements": false,
+      "grade_reconstruction": false,
+      "grade_verdict": true,
+      "require_cal_strip_acquisition": false,
+      "require_v1_v6_acquisition": false
+    },
+    "canary_params": {
+      "axis_deg": -50.0,
+      "hr_bpm": 128.0,
+      "seed": 24103348
+    },
+    "corruption_params": {
+      "dropout_mode": "rail_clipping"
+    },
+    "episode_uid": "real_ptbxl_eval_frozen_0052_unrecovera",
+    "expected_abstain": true,
+    "expected_verdict": "unrecoverable_dropout_or_clip",
+    "gold_diag_targets": null,
+    "gold_measurements": null,
+    "has_calibration_strip": false,
+    "patient_id": "PTBXL_PT_19360",
+    "reported_fs": 500.0,
+    "seed": 20313381,
+    "source_kind": "demo_npz",
+    "source_record_id": "f10-0052-dropout.npz",
+    "split": "eval_frozen",
+    "synthesis_params": {
+      "axis_deg": 24.0,
+      "hr_bpm": 65.0
+    },
+    "task_family": "unrecoverable_dropout_clip",
+    "true_fs": 500.0
+  }
+}

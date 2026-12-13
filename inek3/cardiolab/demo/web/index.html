@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>CardioLab — ECG Forensics Agent</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;450;500;600&family=JetBrains+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <div class="app-shell" id="app-shell">
+    <!-- Mobile overlay backdrop -->
+    <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+
+    <!-- Collapsible Left Sidebar (Claude / ChatGPT chat history style) -->
+    <aside class="sidebar" id="sidebar" aria-label="Investigations">
+      <div class="sidebar-top">
+        <a href="/" class="brand-mark" id="brand-home">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="2 12 6 12 9 4 13 20 16 12 22 12" />
+          </svg>
+          <span>CardioLab</span>
+        </a>
+        <button class="icon-btn" id="btn-sidebar-close" title="Toggle sidebar" aria-label="Toggle sidebar">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="18" height="18" rx="3" />
+            <line x1="9" y1="3" x2="9" y2="21" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="sidebar-actions">
+        <button class="sidebar-nav-btn primary-action" id="btn-new-chat">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="9" />
+            <line x1="12" y1="8" x2="12" y2="16" />
+            <line x1="8" y1="12" x2="16" y2="12" />
+          </svg>
+          <span>New investigation</span>
+        </button>
+        <a class="sidebar-nav-btn" id="nav-details-link" href="/details.html">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="7" height="9" rx="1.5" />
+            <rect x="14" y="3" width="7" height="5" rx="1.5" />
+            <rect x="14" y="12" width="7" height="9" rx="1.5" />
+            <rect x="3" y="16" width="7" height="5" rx="1.5" />
+          </svg>
+          <span>Forensics &amp; Eval</span>
+        </a>
+      </div>
+
+      <div class="sidebar-section-label">Frozen ECG studies (Fold-10 &amp; LUDB)</div>
+      <nav class="sidebar-threads" id="sidebar-threads" aria-label="Frozen ECG examples"></nav>
+
+      <div class="sidebar-footer">
+        <div class="gpu-status-row" id="sidebar-gpu-status" title="Live A100-80GB inference worker status">
+          <span class="status-dot" id="gpu-dot"></span>
+          <span id="gpu-status-text">Checking GPU status…</span>
+        </div>
+        <div class="sidebar-links">
+          <a href="https://alpozaydin--ecg-reader.us-east.modal.run" target="_blank" rel="noopener">SFT Demo</a>
+          <span>·</span>
+          <a href="https://huggingface.co/alpozaydin/inek3-stage2-rl" target="_blank" rel="noopener">RL Weights</a>
+          <span>·</span>
+          <a href="/details.html" id="footer-details-link">Benchmarks</a>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Chat Workspace -->
+    <main class="main-pane">
+      <!-- Ultra-quiet Claude-style Top Bar -->
+      <header class="topbar" id="topbar">
+        <div class="topbar-left">
+          <button class="icon-btn" id="btn-sidebar-open" title="Toggle sidebar" aria-label="Toggle sidebar">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="3" width="18" height="18" rx="3" />
+              <line x1="9" y1="3" x2="9" y2="21" />
+            </svg>
+          </button>
+          <span class="topbar-title" id="topbar-title">CardioLab Forensics</span>
+        </div>
+
+        <div class="topbar-right">
+          <button class="top-pill-btn ghost" id="btn-replay" title="Step-replay recorded trace ($0)">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polygon points="5 3 19 12 5 21 5 3" />
+            </svg>
+            <span>Replay</span>
+          </button>
+          <a class="top-pill-btn" id="btn-open-inspector" href="/details.html" title="Open full 12-lead inspector & 3-arm benchmark comparison">
+            <span>Detailed Inspector</span>
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M7 17 17 7" />
+              <path d="M7 7h10v10" />
+            </svg>
+          </a>
+        </div>
+      </header>
+
+      <!-- Centered Chat Stream -->
+      <div class="chat-scroll" id="chat-scroll">
+        <div class="chat-column" id="chat-column"></div>
+      </div>
+
+      <!-- Floating Bottom Composer (Anthropic Claude register) -->
+      <div class="composer-dock">
+        <div class="composer-inner">
+          <button class="scroll-bottom-btn" id="btn-scroll-bottom" title="Scroll to bottom" aria-label="Scroll to bottom">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="12" y1="5" x2="12" y2="19" />
+              <polyline points="19 12 12 19 5 12" />
+            </svg>
+          </button>
+
+          <div class="composer-box" id="composer-box">
+            <div class="attached-chip-row" id="attached-chip-row">
+              <div class="file-chip">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                  <polyline points="14 2 14 8 20 8" />
+                </svg>
+                <span id="attached-filename">ecg.npz</span>
+                <label class="file-chip-fs">
+                  Fs
+                  <input type="number" id="input-fs" value="500" min="50" max="2000" step="10" />
+                  Hz
+                </label>
+                <button class="chip-remove" id="btn-remove-file" title="Remove file" aria-label="Remove file">&times;</button>
+              </div>
+            </div>
+
+            <textarea
+              id="composer-input"
+              class="composer-textarea"
+              rows="1"
+              placeholder="Run live gVisor investigation on this ECG, add instructions, or attach a 12-lead .npz / .csv…"
+            ></textarea>
+
+            <div class="composer-bar">
+              <div class="composer-bar-left">
+                <input type="file" id="file-upload" accept=".npz,.npy,.csv,.txt" hidden />
+                <button class="attach-btn" id="btn-attach" title="Attach 12-lead ECG (.npz, .npy, or .csv)" aria-label="Attach ECG file">
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="12" y1="5" x2="12" y2="19" />
+                    <line x1="5" y1="12" x2="19" y2="12" />
+                  </svg>
+                </button>
+                <select class="composer-select" id="select-perturbation" title="Optional live fault injection">
+                  <option value="none">Original signal</option>
+                  <option value="mains_60hz">Inject 60 Hz mains + drift</option>
+                  <option value="la_ra_swap">Inject LA–RA swap</option>
+                  <option value="ra_ll_swap">Inject RA–LL swap</option>
+                  <option value="rl_swap">Inject RL swap (unidentifiable)</option>
+                  <option value="dropout">Inject rail clipping</option>
+                </select>
+              </div>
+
+              <div class="composer-bar-right">
+                <select class="composer-select" id="select-model" title="Select model checkpoint">
+                  <option value="wc-rl" selected>WC-RL · Muse-Glimmer-30B</option>
+                  <option value="det-rl">Det-RL · Control</option>
+                  <option value="base">Base · Muse-Glimmer-30B</option>
+                </select>
+                <button class="send-btn" id="btn-send" title="Run live 8-turn investigation in gVisor sandbox" aria-label="Run live investigation">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" id="send-icon">
+                    <line x1="12" y1="19" x2="12" y2="5" />
+                    <polyline points="5 12 12 5 19 12" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="composer-disclaimer">
+            <span>CardioLab-Forensics is a research prototype, not a medical device.</span>
+            <span id="disclaimer-gpu-note">Recorded traces load at $0 · Live runs execute in confined gVisor sandboxes on A100-80GB.</span>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Lightbox Modal for full-size 12-lead ECG zoom -->
+  <div class="modal-overlay" id="ecg-modal" role="dialog" aria-modal="true" aria-label="12-lead ECG inspection">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <span class="topbar-title" id="modal-title">12-lead ECG waveform</span>
+        <div class="ecg-att-controls">
+          <button class="mini-toggle active" id="modal-view-pomdp">Agent view (POMDP)</button>
+          <button class="mini-toggle" id="modal-view-all">Reveal all 12 leads</button>
+          <button class="icon-btn" id="modal-close" aria-label="Close">&times;</button>
+        </div>
+      </div>
+      <div class="modal-body">
+        <canvas id="modal-ecg-canvas"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <script src="/ecg_canvas.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>
