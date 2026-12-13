@@ -228,7 +228,7 @@
 
 <p>The <a href="https://huggingface.co/inek3/inek3-stage2-rl">reinforcement learning checkpoint</a> is public, and the <a href="https://ahmeterdempmkk--cardiolab-agent.us-east.modal.run">agent demo</a> offers recorded and live investigations.</p>
 <h2 id="conclusion">Conclusion</h2>
-<p>We present a two-part post-training recipe for adapting an open 30B model to ECG interpretation. First, supervised fine-tuning with Halo raised diagnosis balanced accuracy from 54.4 to 76.8 points, level with GPT-6.2 Astra and Gemini 4 Carbon, at about 1/30 of Astra's cost on hardware a hospital could own. Second, reinforcement learning with a White Circle judge kept the measurements of a code-writing ECG agent tied to the code that produced them.</p>
+<p>We developed an end-to-end post-training recipe built with Halo for teaching Muse Glimmer 30B, an open model, to interpret ECGs. Supervised fine-tuning raised diagnosis balanced accuracy from 54.4 to 76.8 points, matching GPT-6.2 Astra and Gemini 4 Carbon. The resulting model, Glimmer-ECG, costs about 1/30 of what Astra costs and runs on a GPU a hospital can own, so patient data stays inside. We also trained a separate code-writing ECG agent from base Glimmer. Reinforcement learning with a White Circle judge kept its measurements tied to the code that produced them.</p>
 <h2 id="limitations">Limitations</h2>
 <ul>
 <li><strong>Data diversity.</strong> All training and test images come from one source (PTB-XL, one German hospital system, recorded from 1989 to 1996) and one renderer. Our compute and time did not allow more diverse data.</li>
