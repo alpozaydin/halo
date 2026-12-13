@@ -127,7 +127,7 @@
 <tr><th class="model">Base Glimmer</th><td>54.4</td><td>55.2</td><td>22.3</td><td>about $1.02</td></tr>
 </tbody>
 </table>
-<figcaption><b>Table 1.</b> This table shows diagnosis and rhythm balanced accuracy, heart-rate error and cost for each model on the 1,000-ECG test set. HR error is the mean absolute heart-rate error in beats per minute, and Cost is per 1,000 ECGs. The Rhythm column uses PTB-XL's own rhythm labels. Glimmer costs reflect 8.2 minutes (base) and 10 minutes (Glimmer-ECG) per evaluation pass on one B200 at $7.49 an hour.</figcaption></figure>
+<figcaption><b>Table 1.</b> Results on the 1,000-ECG test set. HR error is mean absolute error in bpm, and cost is per 1,000 ECGs. Rhythm uses PTB-XL's labels. Glimmer costs reflect B200 time at $7.49 an hour.</figcaption></figure>
 
 <h2 id="how-we-score-ecg-interpretations">How we score ECG interpretations</h2>
 <p>Given an ECG image, the model writes four measurement lines (heart rate, P-wave presence, QRS duration and QRS axis) and nine yes/no statements covering four rhythms and five diagnosis groups, followed by a boxed list of the diagnoses present. Several diagnoses can apply to the same recording.</p>
@@ -209,7 +209,7 @@
 <tr><th class="model">Base Glimmer</th><td>57.0</td><td>57.3</td><td>21.6</td><td>about $1.02</td></tr>
 </tbody>
 </table>
-<figcaption><b>Table 2.</b> This table shows diagnosis and rhythm balanced accuracy, heart-rate error and cost for each model on the 250-ECG validation set. HR error is the mean absolute heart-rate error in beats per minute, and Cost is per 1,000 ECGs. Glimmer costs use the test-set GPU time.</figcaption>
+<figcaption><b>Table 2.</b> Results on the 250-ECG validation set. HR error is mean absolute error in bpm, and cost is per 1,000 ECGs.</figcaption>
 </figure>
 
 <h2 id="checking-that-the-model-reads-the-image">Checking that the model reads the image</h2>
