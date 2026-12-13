@@ -378,41 +378,20 @@ HYP (hypertrophy)</code></pre>
 <h3 id="how-the-models-compared">How the models compared</h3>
 <p>We compared Glimmer-ECG with three frontier models: GPT-6.2 Astra, Gemini 4 Carbon and Claude Opus 5.5. Each model answered the same 1,000 test images once, with the same prompt, and we scored all answers the same way.</p>
 <p>The table shows how many balanced accuracy points Glimmer-ECG scores above each model, with 95% confidence intervals. Glimmer-ECG returned complete answers on 100% of test ECGs.</p>
-<table>
-<thead>
-<tr>
-<th>Model</th>
-<th style="text-align: right;">Diagnosis [95% interval]</th>
-<th style="text-align: right;">Rhythm [95% interval]</th>
-<th style="text-align: right;">Complete answers</th>
-</tr>
-</thead>
+<table style="display: table; width: 100%">
+<thead><tr><th>Model</th><th style="text-align: right">Diagnosis [95% interval]</th><th style="text-align: right">Rhythm [95% interval]</th><th style="text-align: right">Complete answers</th></tr></thead>
 <tbody>
-<tr>
-<td>Astra</td>
-<td style="text-align: right;">+0.8 [−0.8, +2.4]</td>
-<td style="text-align: right;">+0.2 [−2.5, +3.3]</td>
-<td style="text-align: right;">97.5%</td>
-</tr>
-<tr>
-<td>Carbon</td>
-<td style="text-align: right;">+1.2 [−0.6, +2.9]</td>
-<td style="text-align: right;">+3.1 [+0.2, +6.0]</td>
-<td style="text-align: right;">100%</td>
-</tr>
-<tr>
-<td>Opus</td>
-<td style="text-align: right;">+7.0 [+5.1, +8.8]</td>
-<td style="text-align: right;">+14.2 [+9.7, +18.7]</td>
-<td style="text-align: right;">99.0%</td>
-</tr>
+<tr><td>Astra</td><td style="text-align: right">+0.8 [−0.8, +2.4]</td><td style="text-align: right">+0.2 [−2.5, +3.3]</td><td style="text-align: right">97.5%</td></tr>
+<tr><td>Carbon</td><td style="text-align: right">+1.2 [−0.6, +2.9]</td><td style="text-align: right">+3.1 [+0.2, +6.0]</td><td style="text-align: right">100%</td></tr>
+<tr><td>Opus</td><td style="text-align: right">+7.0 [+5.1, +8.8]</td><td style="text-align: right">+14.2 [+9.7, +18.7]</td><td style="text-align: right">99.0%</td></tr>
 </tbody>
 </table>
+
 <p>We define two models as matched when the 95% confidence interval of their difference stays within ±3 points. By this definition, Glimmer-ECG matched Astra and Carbon on diagnosis accuracy and beat Opus on both diagnosis and rhythm accuracy. On rhythm accuracy, its differences from Astra and Carbon were not statistically significant.</p>
 <p>Myocardial infarction (a heart attack) was the hardest label for every model, and Glimmer-ECG found the most. It caught 48% of the 267 MI cases, against 22% for Astra, 34% for Carbon and 33% for Opus.</p>
 <p>In addition, we scored the other three measurement lines. Glimmer-ECG had the lowest errors for QRS duration (5.4 ms against 8.8 ms for Astra) and QRS axis (2.8 degrees against 5.5 for Astra). For P waves, Astra scored higher (91.4 against 89.0 points), but the difference is not statistically significant. Glimmer-ECG learned these measurements from 12SL, which gives it an edge over the three frontier models here.</p>
 <h3 id="validation-set-results">Validation set results</h3>
-<p>On 250 clean validation ECGs from 243 patients in fold 9, each model answered once per image. We rescored stored outputs with the same scorer, scaled API charges to 1,000 ECGs and used test-set GPU time for both Glimmer models.</p>
+<p>We also compared all five models on 250 ECGs from the validation set (fold 9, 243 patients). Each model answered each image once, and we scored the answers the same way as on the test set.</p>
 <figure class="bench">
 <table class="bench">
 <thead><tr><th class="model"></th><th>Diagnosis&nbsp;↑</th><th>Rhythm&nbsp;↑</th><th>HR&nbsp;error&nbsp;↓</th><th>Cost&nbsp;↓</th></tr></thead>
