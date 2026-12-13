@@ -22,11 +22,12 @@
         Choose a 12-lead electrocardiogram (ECG) to see both answers beside the reference labels.</p>
       <p class="links-top">
         <a href="#reading">See the answers</a>
+        <a href="https://alpozaydin--ecg-reader.us-east.modal.run">Live demo</a>
         <a href="#writeup">Test results</a>
-        <a href="writeup.html">Full write-up</a>
-        <a href="#todo-model" data-slot="model-url">Model</a>
-        <a href="#todo-dataset" data-slot="dataset-url">Dataset</a>
-        <a href="#todo-code" data-slot="code-url">Code</a>
+        <a href="writeup.html">Write-up</a>
+        <a href="https://huggingface.co/inek3/inek3-ecg-glimmer-lora" data-slot="model-url">Model</a>
+        <a href="https://huggingface.co/datasets/inek3/inek3-ecg-sft-v2" data-slot="dataset-url">Dataset</a>
+        <a href="https://github.com/alpozaydin/halo/tree/work" data-slot="code-url">Code</a>
         <a href="#todo-post" data-slot="post-url">Post on X</a>
       </p>
     </div>
@@ -42,7 +43,7 @@
       <div class="sheet" id="sheet">
         <div class="sheet-empty" id="sheet-empty">
           <p class="sheet-title">Choose an ECG example</p>
-          <p class="sheet-hint">Or upload a public research image. Small or tilted pages can produce misleading readings.</p>
+          <p class="sheet-hint">Or upload a public research image. Small or tilted pages can produce misleading readings. To have both models read your own image, use the <a href="https://alpozaydin--ecg-reader.us-east.modal.run">live demo</a>.</p>
         </div>
         <img id="preview" alt="" hidden>
         <p class="sheet-caption" id="sheet-caption" hidden></p>
@@ -151,7 +152,7 @@
     <p>On the fixed test at seed 0, the adapter scored 0.962 for rhythm using our rate rule on 950 records.
       With the original PTB-XL rhythm labels it scored 0.889. Diagnosis scored 0.768.
       For myocardial infarction the fraction of positive cases found was just <strong>0.48</strong>.</p>
-    <p><a href="writeup.html" data-slot="writeup-url">Read the methods, failure cases and commands</a></p>
+    <p><a href="writeup.html" data-slot="writeup-url">Read the write-up</a>, or the <a href="report.html">full report</a> with methods, failure cases and commands</p>
 
     <section id="examples-how"><h3>How we chose the examples</h3>
       <p>We drew six clean examples from the fixed test by label, using a fixed seed before reading either answer.
