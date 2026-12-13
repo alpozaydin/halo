@@ -61,7 +61,7 @@ DEMO_ENV = {
     "ECG_UPLOAD_FIT": "pad",
     "ECG_ADAPTER_ID": "inek3/inek3-ecg-glimmer-lora",
     "ECG_ADAPTER_REVISION": "e5860d2c32fda767572d2746a0c390ab9d49109b",
-    "ECG_GPU_HOURS_PER_DAY": os.environ.get("ECG_GPU_HOURS_PER_DAY") or "1",  # Alp's decision of Dec 13 (D25); about $2.7 a day at most on an A100-80GB
+    "ECG_GPU_HOURS_PER_DAY": os.environ.get("ECG_GPU_HOURS_PER_DAY") or "2",  # decision D25 (Alp, Dec 13): about $5.4 a day at most on an A100-80GB
     "ECG_DEMO_GPU": GPU,  # so the container's log line names the GPU it runs on
 }
 
