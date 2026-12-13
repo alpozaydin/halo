@@ -44,7 +44,7 @@
     figcaption { font-size: 16px; color: #1d2130; line-height: 1.5; margin-top: 0.6rem }
     figcaption b { color: #1d2130 }
     table { border-collapse: collapse; width: 100%; font-size: 15px; margin: 1rem 0; display: block; overflow-x: auto; font-variant-numeric: tabular-nums }
-    .fig-side { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; align-items: center }
+    .fig-side { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; align-items: center; overflow-x: auto }
     .fig-side table { display: table; width: auto; margin: 0; font-size: 15.5px }
     .fig-side td, .fig-side th { padding: 0.26rem 0.4rem; white-space: nowrap }
     td.ok { color: #1e7a45 }
@@ -55,7 +55,7 @@
     .refs li { margin: 0.25rem 0 }
     th, td { border-bottom: 1px solid #dfe1e6; padding: 0.4rem 0.5rem; text-align: left; vertical-align: top }
     th { background: #f3f4f7 }
-    code { font-size: 0.85em; background: #f1f2f5; padding: 0.05rem 0.25rem; border-radius: 3px }
+    code { font-size: 0.85em; background: #f1f2f5; padding: 0.05rem 0.25rem; border-radius: 3px; overflow-wrap: anywhere }
     pre { background: #f1f2f5; padding: 0.8rem 1rem; overflow-x: auto; border-radius: 4px; font-size: 14px; line-height: 1.45 }
     pre code { background: none; padding: 0 }
     figure.bench { overflow-x: auto }
@@ -113,7 +113,179 @@
 <p>The second problem is price. In our test of 1,000 ECG images, the APIs cost $39.12 with GPT-6.2 Astra and $28.56 with Claude Opus 5.5, while our open model read the same images in about 10 minutes on a single Modal GPU for about $1.25. Our goal is to test whether post-training with Halo can make an open 30B model read ECG images about as well as the frontier models without losing its general abilities (instruction following, math, tool use, etc.).</p>
 <h2 id="main-result">Main result</h2>
 <p>We built an end-to-end post-training recipe on Muse Glimmer 30B [<a href="#ref-1">1</a>, <a href="#ref-2">2</a>] with Halo [<a href="#ref-3">3</a>]. In the first stage, supervised fine-tuning (SFT) produced Glimmer-ECG to interpret ECG images. It reports heart rate, rhythm and diagnoses. In the second stage, reinforcement learning (RL) with a White Circle [<a href="#ref-21">21</a>] judge in the reward trained a separate code-writing ECG agent, starting from base Glimmer, that measures raw recordings with Python, cutting unsupported reports on held-out test patients from 22.2% (task score alone) to 5.6%. All image results below are for Glimmer-ECG. On 1,000 clean images rendered from recordings of patients outside training, showing only tracings, lead names and scale, diagnosis balanced accuracy rose from 54.4 points for base Glimmer to <strong>76.8 for Glimmer-ECG</strong>, matching GPT-6.2 Astra [<a href="#ref-4">4</a>] and Gemini 4 Carbon [<a href="#ref-5">5</a>, <a href="#ref-6">6</a>] and beating Claude Opus 5.5 [<a href="#ref-7">7</a>, <a href="#ref-8">8</a>]. Astra had the lowest heart-rate error. Running Glimmer-ECG costs about $1.25 per 1,000 ECGs against $39.12 for Astra (about 1/30).</p>
-<figure><a href="writeup/fig0-cost-accuracy.png"><img src="writeup/fig0-cost-accuracy.png" alt="Diagnosis balanced accuracy plotted against cost per 1,000 ECGs on a log scale for Glimmer-ECG (76.8 at $1.25), GPT-6.2 Astra (76.0 at $39.12), Gemini 4 Carbon (75.6 at $8.59), Claude Opus 5.5 (69.9 at $28.56) and base Glimmer (54.4 at $1.02) on the 1,000-ECG test set"></a><figcaption><b>Figure 1.</b> <b>Glimmer-ECG matches frontier diagnosis accuracy at about 1/30 of GPT-6.2 Astra's cost</b> on the 1,000-ECG test set.</figcaption></figure>
+<style>
+.cf { margin: 0.3rem 0 0.9rem; color: #1d2130; font-family: -apple-system, system-ui, "Segoe UI", Roboto, sans-serif; }
+.cf-v { position: relative; }
+.cf-v svg { display: block; width: 100%; height: auto; overflow: visible; font-family: -apple-system, system-ui, "Segoe UI", Roboto, sans-serif; }
+.cf-narrow { display: none; max-width: 26rem; }
+@media (max-width: 600px) { .cf-wide { display: none; } .cf-narrow { display: block; } }
+.cf-grid { stroke: #dfe1e6; stroke-width: 1; }
+.cf-spine { fill: none; stroke: #1d2130; stroke-width: 1.2; }
+.cf-tick { fill: #5b6070; font-variant-numeric: tabular-nums; }
+.cf-axis { fill: #5b6070; }
+.cf-lab { fill: #5b6070; }
+.cf-ours-lab { fill: #1d2130; font-weight: 700; }
+.cf-mark { fill: #3a3d48; stroke: #fff; stroke-width: 1.5; transition: transform 0.15s; transform-box: fill-box; transform-origin: center; }
+.cf-base { fill: #9a9a9a; }
+.cf-star { fill: #237be0; stroke: #fff; stroke-width: 1.2; }
+.cf-glow { fill: url(#cf-glow); }
+.cf-better line { stroke: #1d2130; stroke-width: 1.3; }
+.cf-better path { fill: #1d2130; }
+.cf-better text { fill: #1d2130; }
+.cf-p { transition: opacity 0.15s; }
+.cf-v:has(.cf-h:hover, .cf-h:focus) .cf-p { opacity: 0.35; }
+.cf-v:has(.cf-h-astra:hover, .cf-h-astra:focus) .cf-p-astra { opacity: 1; }
+.cf-v:has(.cf-h-astra:hover, .cf-h-astra:focus) .cf-p-astra .cf-mark { transform: scale(1.35); }
+.cf-v:has(.cf-h-carbon:hover, .cf-h-carbon:focus) .cf-p-carbon { opacity: 1; }
+.cf-v:has(.cf-h-carbon:hover, .cf-h-carbon:focus) .cf-p-carbon .cf-mark { transform: scale(1.35); }
+.cf-v:has(.cf-h-opus:hover, .cf-h-opus:focus) .cf-p-opus { opacity: 1; }
+.cf-v:has(.cf-h-opus:hover, .cf-h-opus:focus) .cf-p-opus .cf-mark { transform: scale(1.35); }
+.cf-v:has(.cf-h-base:hover, .cf-h-base:focus) .cf-p-base { opacity: 1; }
+.cf-v:has(.cf-h-base:hover, .cf-h-base:focus) .cf-p-base .cf-mark { transform: scale(1.35); }
+.cf-v:has(.cf-h-ours:hover, .cf-h-ours:focus) .cf-p-ours { opacity: 1; }
+.cf-v:has(.cf-h-ours:hover, .cf-h-ours:focus) .cf-p-ours .cf-mark { transform: scale(1.35); }
+.cf-h { position: absolute; width: 2.2rem; height: 2.2rem; border-radius: 50%; transform: translate(-50%, -50%); cursor: default; outline: none; }
+.cf-h:focus-visible { box-shadow: 0 0 0 2px #237be0; }
+.cf-h[data-tip]:hover::after, .cf-h[data-tip]:focus::after { content: attr(data-tip); left: 50%; top: calc(100% + 2px); max-width: 16rem; position: absolute; z-index: 5; width: max-content; padding: 0.42rem 0.6rem; border-radius: 6px; background: #1d2130; color: #fff; font-size: 0.78rem; line-height: 1.4; }
+.cf-h.cf-left[data-tip]:hover::after, .cf-h.cf-left[data-tip]:focus::after { left: auto; right: 50%; }
+</style>
+
+<figure>
+<div class="cf">
+<svg width="0" height="0" style="position: absolute" aria-hidden="true"><defs><radialGradient id="cf-glow"><stop offset="0" stop-color="#237be0" stop-opacity="0.16"/><stop offset="1" stop-color="#237be0" stop-opacity="0"/></radialGradient></defs></svg>
+<div class="cf-v cf-wide">
+<svg viewBox="0 0 704 400" role="img" aria-label="Diagnosis balanced accuracy plotted against cost per 1,000 ECGs on a log scale for Glimmer-ECG (76.8 at $1.25), GPT-6.2 Astra (76.0 at $39.12), Gemini 4 Carbon (75.6 at $8.59), Claude Opus 5.5 (69.9 at $28.56) and base Glimmer (54.4 at $1.02) on the 1,000-ECG test set">
+<line class="cf-grid" x1="64" x2="688" y1="342.0" y2="342.0"/>
+<line class="cf-grid" x1="64" x2="688" y1="287.3" y2="287.3"/>
+<line class="cf-grid" x1="64" x2="688" y1="232.7" y2="232.7"/>
+<line class="cf-grid" x1="64" x2="688" y1="178.0" y2="178.0"/>
+<line class="cf-grid" x1="64" x2="688" y1="123.3" y2="123.3"/>
+<line class="cf-grid" x1="64" x2="688" y1="68.7" y2="68.7"/>
+<line class="cf-grid" x1="64" x2="688" y1="14.0" y2="14.0"/>
+<line class="cf-grid" x1="123.9" x2="123.9" y1="14" y2="342"/>
+<line class="cf-grid" x1="240.8" x2="240.8" y1="14" y2="342"/>
+<line class="cf-grid" x1="329.2" x2="329.2" y1="14" y2="342"/>
+<line class="cf-grid" x1="417.6" x2="417.6" y1="14" y2="342"/>
+<line class="cf-grid" x1="534.5" x2="534.5" y1="14" y2="342"/>
+<line class="cf-grid" x1="622.9" x2="622.9" y1="14" y2="342"/>
+<path class="cf-spine" d="M64 14 V342 H688"/>
+<text class="cf-tick" x="56" y="346.4" text-anchor="end" font-size="12.5">50</text>
+<text class="cf-tick" x="56" y="291.7" text-anchor="end" font-size="12.5">55</text>
+<text class="cf-tick" x="56" y="237.0" text-anchor="end" font-size="12.5">60</text>
+<text class="cf-tick" x="56" y="182.4" text-anchor="end" font-size="12.5">65</text>
+<text class="cf-tick" x="56" y="127.7" text-anchor="end" font-size="12.5">70</text>
+<text class="cf-tick" x="56" y="73.0" text-anchor="end" font-size="12.5">75</text>
+<text class="cf-tick" x="56" y="18.4" text-anchor="end" font-size="12.5">80</text>
+<text class="cf-tick" x="123.9" y="361.5" text-anchor="middle" font-size="12.5">$50</text>
+<text class="cf-tick" x="240.8" y="361.5" text-anchor="middle" font-size="12.5">$20</text>
+<text class="cf-tick" x="329.2" y="361.5" text-anchor="middle" font-size="12.5">$10</text>
+<text class="cf-tick" x="417.6" y="361.5" text-anchor="middle" font-size="12.5">$5</text>
+<text class="cf-tick" x="534.5" y="361.5" text-anchor="middle" font-size="12.5">$2</text>
+<text class="cf-tick" x="622.9" y="361.5" text-anchor="middle" font-size="12.5">$1</text>
+<text class="cf-axis" x="376" y="382" text-anchor="middle" font-size="13.0">Cost per 1,000 ECGs (log scale)</text>
+<text class="cf-axis" transform="translate(30.5 178) rotate(-90)" text-anchor="middle" font-size="13.0">Diagnosis balanced accuracy (points)</text>
+<g class="cf-better">
+<line x1="474.0" y1="166.4" x2="531.9" y2="109.9"/>
+<path d="M536.2 105.8 L526.8 109.0 L532.7 115.0 Z"/>
+<text x="462.1" y="191.5" text-anchor="middle" font-size="13.5">better: more accurate</text>
+<text x="462.1" y="208.5" text-anchor="middle" font-size="13.5">and cheaper</text>
+</g>
+<g class="cf-p cf-p-astra">
+<circle class="cf-mark" cx="155.2" cy="57.7" r="6"/>
+<text class="cf-lab" font-size="13.5" text-anchor="start"><tspan x="167.2" y="54.7">GPT-6.2 Astra</tspan><tspan x="167.2" y="71.7">76.0 at $39.12</tspan></text>
+</g>
+<g class="cf-p cf-p-carbon">
+<circle class="cf-mark" cx="348.6" cy="62.1" r="6"/>
+<text class="cf-lab" font-size="13.5" text-anchor="start"><tspan x="342.6" y="88.1">Gemini 4 Carbon</tspan><tspan x="342.6" y="105.1">75.6 at $8.59</tspan></text>
+</g>
+<g class="cf-p cf-p-opus">
+<circle class="cf-mark" cx="195.4" cy="124.4" r="6"/>
+<text class="cf-lab" font-size="13.5" text-anchor="start"><tspan x="207.4" y="121.4">Claude Opus 5.5</tspan><tspan x="207.4" y="138.4">69.9 at $28.56</tspan></text>
+</g>
+<g class="cf-p cf-p-base">
+<circle class="cf-mark cf-base" cx="620.3" cy="293.9" r="6"/>
+<text class="cf-lab" font-size="13.5" text-anchor="end"><tspan x="608.3" y="290.9">Base Glimmer</tspan><tspan x="608.3" y="307.9">54.4 at $1.02</tspan></text>
+</g>
+<g class="cf-p cf-p-ours">
+<circle class="cf-glow" cx="594.4" cy="49.0" r="23.1"/>
+<path class="cf-mark cf-star" d="M594.4,38.0 L597.1,45.2 L604.9,45.6 L598.8,50.4 L600.9,57.9 L594.4,53.6 L587.9,57.9 L590.0,50.4 L583.9,45.6 L591.7,45.2 Z"/>
+<text class="cf-lab cf-ours-lab" font-size="13.5" text-anchor="end"><tspan x="576.4" y="46.0">Glimmer-ECG (ours)</tspan><tspan x="576.4" y="63.0">76.8 at $1.25</tspan></text>
+</g>
+</svg>
+<span class="cf-h cf-h-astra" style="left: 22.05%; top: 14.43%" tabindex="0" aria-label="GPT-6.2 Astra through the OpenAI API, 76.0 points at $39.12 per 1,000 ECGs." data-tip="GPT-6.2 Astra through the OpenAI API, 76.0 points at $39.12 per 1,000 ECGs."></span>
+<span class="cf-h cf-h-carbon" style="left: 49.51%; top: 15.53%" tabindex="0" aria-label="Gemini 4 Carbon through OpenRouter, 75.6 points at $8.59 per 1,000 ECGs." data-tip="Gemini 4 Carbon through OpenRouter, 75.6 points at $8.59 per 1,000 ECGs."></span>
+<span class="cf-h cf-h-opus" style="left: 27.75%; top: 31.11%" tabindex="0" aria-label="Claude Opus 5.5 through the Anthropic API, 69.9 points at $28.56 per 1,000 ECGs." data-tip="Claude Opus 5.5 through the Anthropic API, 69.9 points at $28.56 per 1,000 ECGs."></span>
+<span class="cf-h cf-h-base cf-left" style="left: 88.11%; top: 73.47%" tabindex="0" aria-label="Base Glimmer, 54.4 points. $1.02 per 1,000 ECGs is 8.2 minutes of one B200 on Modal." data-tip="Base Glimmer, 54.4 points. $1.02 per 1,000 ECGs is 8.2 minutes of one B200 on Modal."></span>
+<span class="cf-h cf-h-ours cf-left" style="left: 84.43%; top: 12.25%" tabindex="0" aria-label="Glimmer-ECG, 76.8 points. $1.25 per 1,000 ECGs is 10 minutes of one B200 on Modal at $7.49 an hour." data-tip="Glimmer-ECG, 76.8 points. $1.25 per 1,000 ECGs is 10 minutes of one B200 on Modal at $7.49 an hour."></span>
+</div>
+<div class="cf-v cf-narrow">
+<svg viewBox="0 0 360 322" role="img" aria-label="Diagnosis balanced accuracy plotted against cost per 1,000 ECGs on a log scale for Glimmer-ECG (76.8 at $1.25), GPT-6.2 Astra (76.0 at $39.12), Gemini 4 Carbon (75.6 at $8.59), Claude Opus 5.5 (69.9 at $28.56) and base Glimmer (54.4 at $1.02) on the 1,000-ECG test set">
+<line class="cf-grid" x1="54" x2="350" y1="272.0" y2="272.0"/>
+<line class="cf-grid" x1="54" x2="350" y1="228.7" y2="228.7"/>
+<line class="cf-grid" x1="54" x2="350" y1="185.3" y2="185.3"/>
+<line class="cf-grid" x1="54" x2="350" y1="142.0" y2="142.0"/>
+<line class="cf-grid" x1="54" x2="350" y1="98.7" y2="98.7"/>
+<line class="cf-grid" x1="54" x2="350" y1="55.3" y2="55.3"/>
+<line class="cf-grid" x1="54" x2="350" y1="12.0" y2="12.0"/>
+<line class="cf-grid" x1="82.4" x2="82.4" y1="12" y2="272"/>
+<line class="cf-grid" x1="137.9" x2="137.9" y1="12" y2="272"/>
+<line class="cf-grid" x1="179.8" x2="179.8" y1="12" y2="272"/>
+<line class="cf-grid" x1="221.7" x2="221.7" y1="12" y2="272"/>
+<line class="cf-grid" x1="277.2" x2="277.2" y1="12" y2="272"/>
+<line class="cf-grid" x1="319.1" x2="319.1" y1="12" y2="272"/>
+<path class="cf-spine" d="M54 12 V272 H350"/>
+<text class="cf-tick" x="46" y="275.9" text-anchor="end" font-size="11">50</text>
+<text class="cf-tick" x="46" y="232.5" text-anchor="end" font-size="11">55</text>
+<text class="cf-tick" x="46" y="189.2" text-anchor="end" font-size="11">60</text>
+<text class="cf-tick" x="46" y="145.8" text-anchor="end" font-size="11">65</text>
+<text class="cf-tick" x="46" y="102.5" text-anchor="end" font-size="11">70</text>
+<text class="cf-tick" x="46" y="59.2" text-anchor="end" font-size="11">75</text>
+<text class="cf-tick" x="46" y="15.8" text-anchor="end" font-size="11">80</text>
+<text class="cf-tick" x="82.4" y="290.0" text-anchor="middle" font-size="11">$50</text>
+<text class="cf-tick" x="137.9" y="290.0" text-anchor="middle" font-size="11">$20</text>
+<text class="cf-tick" x="179.8" y="290.0" text-anchor="middle" font-size="11">$10</text>
+<text class="cf-tick" x="221.7" y="290.0" text-anchor="middle" font-size="11">$5</text>
+<text class="cf-tick" x="277.2" y="290.0" text-anchor="middle" font-size="11">$2</text>
+<text class="cf-tick" x="319.1" y="290.0" text-anchor="middle" font-size="11">$1</text>
+<text class="cf-axis" x="202" y="314" text-anchor="middle" font-size="11.5">Cost per 1,000 ECGs (log scale)</text>
+<text class="cf-axis" transform="translate(14.0 142) rotate(-90)" text-anchor="middle" font-size="11.5">Diagnosis balanced accuracy (points)</text>
+<g class="cf-better">
+<line x1="239.0" y1="155.2" x2="267.1" y2="106.5"/>
+<path d="M270.1 101.3 L263.2 106.0 L269.4 109.6 Z"/>
+<text x="231.6" y="179.5" text-anchor="middle" font-size="11.5">better: more accurate</text>
+<text x="231.6" y="193.5" text-anchor="middle" font-size="11.5">and cheaper</text>
+</g>
+<g class="cf-p cf-p-astra">
+<circle class="cf-mark" cx="97.3" cy="46.7" r="5"/>
+<text class="cf-lab" font-size="11.5" text-anchor="start"><tspan x="59.3" y="24.7">GPT-6.2 Astra</tspan><tspan x="59.3" y="38.7">76.0 at $39.12</tspan></text>
+</g>
+<g class="cf-p cf-p-carbon">
+<circle class="cf-mark" cx="189.0" cy="50.1" r="5"/>
+<text class="cf-lab" font-size="11.5" text-anchor="start"><tspan x="168.0" y="30.1">Gemini 4 Carbon</tspan><tspan x="168.0" y="44.1">75.6 at $8.59</tspan></text>
+</g>
+<g class="cf-p cf-p-opus">
+<circle class="cf-mark" cx="116.3" cy="99.5" r="5"/>
+<text class="cf-lab" font-size="11.5" text-anchor="start"><tspan x="125.3" y="97.5">Claude Opus 5.5</tspan><tspan x="125.3" y="111.5">69.9 at $28.56</tspan></text>
+</g>
+<g class="cf-p cf-p-base">
+<circle class="cf-mark cf-base" cx="317.9" cy="233.9" r="5"/>
+<text class="cf-lab" font-size="11.5" text-anchor="end"><tspan x="307.9" y="231.9">Base Glimmer</tspan><tspan x="307.9" y="245.9">54.4 at $1.02</tspan></text>
+</g>
+<g class="cf-p cf-p-ours">
+<circle class="cf-glow" cx="305.6" cy="39.7" r="19.9"/>
+<path class="cf-mark cf-star" d="M305.6,30.2 L307.9,36.5 L314.6,36.8 L309.4,41.0 L311.2,47.4 L305.6,43.7 L300.0,47.4 L301.8,41.0 L296.6,36.8 L303.3,36.5 Z"/>
+<text class="cf-lab cf-ours-lab" font-size="11.5" text-anchor="end"><tspan x="317.6" y="61.7">Glimmer-ECG (ours)</tspan><tspan x="317.6" y="75.7">76.8 at $1.25</tspan></text>
+</g>
+</svg>
+<span class="cf-h cf-h-astra" style="left: 27.02%; top: 14.49%" tabindex="0" aria-label="GPT-6.2 Astra through the OpenAI API, 76.0 points at $39.12 per 1,000 ECGs." data-tip="GPT-6.2 Astra through the OpenAI API, 76.0 points at $39.12 per 1,000 ECGs."></span>
+<span class="cf-h cf-h-carbon" style="left: 52.50%; top: 15.57%" tabindex="0" aria-label="Gemini 4 Carbon through OpenRouter, 75.6 points at $8.59 per 1,000 ECGs." data-tip="Gemini 4 Carbon through OpenRouter, 75.6 points at $8.59 per 1,000 ECGs."></span>
+<span class="cf-h cf-h-opus" style="left: 32.31%; top: 30.91%" tabindex="0" aria-label="Claude Opus 5.5 through the Anthropic API, 69.9 points at $28.56 per 1,000 ECGs." data-tip="Claude Opus 5.5 through the Anthropic API, 69.9 points at $28.56 per 1,000 ECGs."></span>
+<span class="cf-h cf-h-base cf-left" style="left: 88.31%; top: 72.63%" tabindex="0" aria-label="Base Glimmer, 54.4 points. $1.02 per 1,000 ECGs is 8.2 minutes of one B200 on Modal." data-tip="Base Glimmer, 54.4 points. $1.02 per 1,000 ECGs is 8.2 minutes of one B200 on Modal."></span>
+<span class="cf-h cf-h-ours cf-left" style="left: 84.89%; top: 12.34%" tabindex="0" aria-label="Glimmer-ECG, 76.8 points. $1.25 per 1,000 ECGs is 10 minutes of one B200 on Modal at $7.49 an hour." data-tip="Glimmer-ECG, 76.8 points. $1.25 per 1,000 ECGs is 10 minutes of one B200 on Modal at $7.49 an hour."></span>
+</div>
+</div>
+<figcaption><b>Figure 1.</b> <b>Glimmer-ECG matches frontier diagnosis accuracy at about 1/30 of GPT-6.2 Astra's cost</b> on the 1,000-ECG test set.</figcaption>
+</figure>
 
 <figure class="bench">
 <table class="bench">
@@ -154,7 +326,34 @@
 <p>The four measurements are not part of our combined score <em>S</em>. We compare them with the measurements of 12SL [<a href="#ref-13">13</a>], the analysis software built into GE HealthCare's ECG machines, which the PTB-XL+ dataset [<a href="#ref-14">14</a>, <a href="#ref-15">15</a>] ran on every recording. PTB-XL sometimes calls a slow or fast heartbeat a normal sinus rhythm, so for <em>S</em> we count a normal rhythm below 60 bpm as too slow and one above 100 bpm as too fast when 12SL agrees. With PTB-XL's original rhythm labels instead, <em>S</em> is 0.829 for Glimmer-ECG and 0.548 for Base Glimmer.</p>
 <h2 id="training">Training</h2>
 <p>We trained on PTB-XL folds 1 to 8, used fold 9 as the validation set to choose the checkpoint, and tested on 1,000 ECGs from fold 10, with no patient in more than one set. We rendered 2016 × 1568 pixel images with ecg-image-kit [<a href="#ref-16">16</a>, <a href="#ref-17">17</a>] and added synthetic paper artefacts to about half.</p>
-<figure><a href="writeup/fig4-training-row.png"><img src="writeup/fig4-training-row.png" alt="PTB-XL record 1, a normal 12-lead ECG image on the left, paired on the right with the target answer grouped into 12SL measurements (heart rate 64 bpm, P waves present, QRS duration 80 ms, QRS axis 14 deg), PTB-XL rhythm labels (SR yes, AFIB no, STACH no, SBRAD no) and PTB-XL diagnosis labels (NORM yes, MI no, STTC no, CD no, HYP no, and boxed NORM)"></a><figcaption><b>Figure 3.</b> <b>Each training row pairs a rendered ECG image with four 12SL measurements, four PTB-XL rhythm labels and five PTB-XL diagnosis labels.</b> The image has no printed text band, so the model must read the tracing.</figcaption></figure>
+<style>
+.tr { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 1.3rem; align-items: start; margin: 0.3rem 0 0.9rem; color: #1d2130; font-family: -apple-system, system-ui, "Segoe UI", Roboto, sans-serif; font-size: 0.92rem; }
+.tr-head { margin-bottom: 0.45rem; font-weight: 700; }
+.tr-img img { display: block; width: 100%; height: auto; border: 1px solid #dfe1e6; border-radius: 4px; background: #fff; }
+.tr-group { position: relative; margin-bottom: 0.45rem; padding: 0.35rem 0.5rem 0.45rem 0.7rem; border-left: 3px solid var(--tr-c); border-radius: 0 8px 8px 0; cursor: default; transition: background 0.15s, opacity 0.15s; }
+.tr-group:hover, .tr-group:focus { background: #f1f2f5; outline: none; }
+.tr-ans:hover .tr-group:not(:hover) { opacity: 0.45; }
+.tr-group[data-tip]:hover::after, .tr-group[data-tip]:focus::after { content: attr(data-tip); left: 0.7rem; top: calc(100% + 2px); max-width: 17rem; position: absolute; z-index: 5; width: max-content; padding: 0.42rem 0.6rem; border-radius: 6px; background: #1d2130; color: #fff; font-size: 0.78rem; line-height: 1.4; }
+.tr-src { margin-bottom: 0.3rem; color: var(--tr-c); font-size: 0.84rem; font-weight: 700; }
+.tr-row { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+.tr-chip { display: inline-block; padding: 0.22rem 0.5rem; border: 1.5px solid var(--tr-c); border-radius: 7px; background: var(--tr-bg); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.8rem; line-height: 1.3; white-space: nowrap; }
+.tr-meas { --tr-c: #237be0; --tr-bg: #dcebfb; }
+.tr-rhy { --tr-c: #7b3fa0; --tr-bg: #f0e6f7; }
+.tr-dx { --tr-c: #2e7d4f; --tr-bg: #e2f2e8; }
+@media (max-width: 640px) { .tr { grid-template-columns: minmax(0, 1fr); gap: 0.9rem; } }
+</style>
+
+<figure>
+<div class="tr">
+<div class="tr-img"><div class="tr-head">Training image</div><img src="writeup/fig4-training-ecg.jpg" alt="PTB-XL record 1, a normal 12-lead ECG rendered as a training image" width="1400" height="762" loading="lazy"></div>
+<div class="tr-ans"><div class="tr-head">Answer the model learns</div>
+<div class="tr-group tr-meas" tabindex="0" data-tip="Four measurements from GE's 12SL program, as stored in PTB-XL+."><div class="tr-src">Measured by GE 12SL</div><div class="tr-row"><span class="tr-chip">Heart rate: 64 bpm</span><span class="tr-chip">P waves: present</span><span class="tr-chip">QRS duration: 80 ms</span><span class="tr-chip">QRS axis: 14 deg</span></div></div>
+<div class="tr-group tr-rhy" tabindex="0" data-tip="Sinus rhythm, atrial fibrillation, sinus tachycardia and sinus bradycardia, each answered yes or no."><div class="tr-src">Rhythm labels from PTB-XL</div><div class="tr-row"><span class="tr-chip">SR: yes</span><span class="tr-chip">AFIB: no</span><span class="tr-chip">STACH: no</span><span class="tr-chip">SBRAD: no</span></div></div>
+<div class="tr-group tr-dx" tabindex="0" data-tip="The five PTB-XL diagnostic superclasses, each answered yes or no, then the ones present in a box."><div class="tr-src">Diagnosis labels from PTB-XL</div><div class="tr-row"><span class="tr-chip">NORM: yes</span><span class="tr-chip">MI: no</span><span class="tr-chip">STTC: no</span><span class="tr-chip">CD: no</span><span class="tr-chip">HYP: no</span><span class="tr-chip">\boxed{NORM}</span></div></div>
+</div>
+</div>
+<figcaption><b>Figure 3.</b> <b>Each training row pairs a rendered ECG image with four 12SL measurements, four PTB-XL rhythm labels and five PTB-XL diagnosis labels.</b> The image has no printed text band, so the model must read the tracing.</figcaption>
+</figure>
 
 <p>Every ECG image used the following prompt:</p>
 <p><em>Read this 12-lead ECG. First give the measurements, one per line: 'Heart rate: &lt;n&gt; bpm', 'P waves: present' or 'P waves: absent', 'QRS duration: &lt;n&gt; ms', 'QRS axis: &lt;n&gt; deg'. Answer each statement below with yes or no, one per line as '&lt;NAME&gt;: yes' or '&lt;NAME&gt;: no', in this order. Then give the diagnostic superclasses present, in the order listed, as \boxed{...}. SR (sinus rhythm), AFIB (atrial fibrillation), STACH (sinus tachycardia), SBRAD (sinus bradycardia), NORM (normal ECG), MI (myocardial infarction), STTC (ST/T change), CD (conduction disturbance), HYP (hypertrophy).</em></p>

@@ -1,12 +1,14 @@
 ---
-title: ECG image interpreter (Halo, Glimmer 30B)
-colorFrom: red
-colorTo: blue
+title: Glimmer-ECG
+emoji: 🫀
+colorFrom: blue
+colorTo: indigo
 sdk: static
 app_file: writeup.html
 pinned: false
 license: apache-2.0
-short_description: Write-up for Glimmer-ECG. Not a medical device.
+short_description: Muse Glimmer 30B post-trained with Halo to read ECGs
+thumbnail: https://huggingface.co/spaces/inek3/ecg-image-reader/resolve/main/social-card.png
 models:
 - meta-models/Muse-Glimmer-30B
 - inek3/inek3-ecg-glimmer-lora

@@ -99,7 +99,7 @@ RULES = [
                "overflow-x: auto", "font-variant-numeric: tabular-nums"]),
     # Figure 1: the ECG and its answer table side by side, the table in page text so it stays readable.
     (".fig-side", ["display: grid", "grid-template-columns: minmax(0, 1fr)", "gap: 1rem",
-                   "align-items: center"]),
+                   "align-items: center", "overflow-x: auto"]),
     (".fig-side table", ["display: table", "width: auto", "margin: 0", "font-size: 15.5px"]),
     (".fig-side td, .fig-side th", ["padding: 0.26rem 0.4rem", "white-space: nowrap"]),
     ("td.ok", ["color: #1e7a45"]),
@@ -110,7 +110,8 @@ RULES = [
     (".refs li", ["margin: 0.25rem 0"]),
     ("th, td", [f"border-bottom: 1px solid {LINE}", "padding: 0.4rem 0.5rem", "text-align: left", "vertical-align: top"]),
     ("th", ["background: #f3f4f7"]),
-    ("code", ["font-size: 0.85em", "background: #f1f2f5", "padding: 0.05rem 0.25rem", "border-radius: 3px"]),
+    ("code", ["font-size: 0.85em", "background: #f1f2f5", "padding: 0.05rem 0.25rem", "border-radius: 3px",
+              "overflow-wrap: anywhere"]),
     ("pre", ["background: #f1f2f5", "padding: 0.8rem 1rem", "overflow-x: auto", "border-radius: 4px",
              "font-size: 14px", "line-height: 1.45"]),
     ("pre code", ["background: none", "padding: 0"]),

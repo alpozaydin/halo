@@ -6,6 +6,7 @@ HERE=$(cd "$(dirname "$0")/.." && pwd)
 OUT=${1:?usage: package_space.sh <output folder>}
 mkdir -p "$OUT"
 cp "$HERE/space/README.md" "$OUT/README.md"
+cp "$HERE/space/social-card.png" "$OUT/social-card.png"
 # The write-up (writeup.html, from tools/build_blog_page.py), the full report (report.html, from tools/build_writeup_page.py) and their figures.
 if [ ! -f "$HERE/writeup.html" ] || [ ! -f "$HERE/report.html" ] || [ ! -d "$HERE/writeup" ]; then
   echo "error: writeup.html, report.html or writeup/ is missing. Run tools/build_blog_page.py and tools/build_writeup_page.py first." >&2
