@@ -7,7 +7,7 @@
 <meta name="description" content="Upload or photograph a 12-lead ECG. Glimmer-ECG, our adapter for Muse Glimmer 30B, reports the rhythm, the heart rate and five diagnosis groups. Research demo by team inek[3].">
 <meta name="theme-color" content="#F4F1EB">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231E4A40'/%3E%3Cpath d='M4 17h6l2-4 3 9 3-15 3 12 1.5-2H28' fill='none' stroke='%23F4F1EB' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=7">
+<link rel="stylesheet" href="style.css?v=8">
 </head>
 <body>
 
@@ -17,10 +17,10 @@
     <span>Glimmer-ECG</span>
   </a>
   <nav aria-label="More about this work">
-    <a href="https://ahmeterdempmkk--cardiolab-agent.us-east.modal.run">Agent demo</a>
     <a href="https://inek3-ecg-image-reader.static.hf.space/writeup.html">Write-up</a>
     <a class="wide" href="https://inek3-ecg-image-reader.static.hf.space/report.html">Full report</a>
     <a class="wide" href="https://huggingface.co/inek3/inek3-ecg-glimmer-lora">Model</a>
+    <a class="nav-cta" href="https://ahmeterdempmkk--cardiolab-agent.us-east.modal.run">Agent demo<span aria-hidden="true">&rarr;</span></a>
   </nav>
 </header>
 
@@ -51,6 +51,16 @@
         <span><b id="hero-verdict"></b><br><small id="hero-note"></small></span>
       </figcaption>
     </figure>
+  </section>
+
+  <section class="agent-card" aria-label="The agent demo">
+    <svg class="trace" viewBox="0 0 600 80" preserveAspectRatio="none" aria-hidden="true"><path d="M0 46h120l10-9 10 9h22l8 7 12-44 12 58 9-21h40c14-20 28-20 42 0h120l10-9 10 9h22l8 7 12-44 12 58 9-21h70"/></svg>
+    <div>
+      <p class="eyebrow">Second demo</p>
+      <h2>Watch Glimmer measure an ECG as an agent</h2>
+      <p class="text">Here Glimmer does not interpret an image. It writes Python to measure the raw ECG signal, step by step. Replay recorded runs of base Glimmer and two reinforcement-learning models, or start one live.</p>
+    </div>
+    <a class="btn light" href="https://ahmeterdempmkk--cardiolab-agent.us-east.modal.run">Open the agent demo<span aria-hidden="true">&rarr;</span></a>
   </section>
 
   <p class="notice"><b>Research only.</b> This is not a medical device and must not guide anyone's care. Use images that do not identify a patient. An image you send is interpreted once and not stored.</p>
@@ -144,6 +154,7 @@
           <div class="actions">
             <button class="btn" type="button" data-reset>Interpret another image</button>
           </div>
+          <p class="next"><a href="https://ahmeterdempmkk--cardiolab-agent.us-east.modal.run">Next: watch Glimmer measure a raw ECG signal as an agent<span aria-hidden="true">&rarr;</span></a></p>
         </div>
 
       </div>
@@ -180,10 +191,14 @@
     </div>
   </section>
 
-  <section class="block aside">
-    <h2>Second demo: an agent that measures raw ECG signals</h2>
-    <p>In a side study, Glimmer did not interpret an image. It wrote Python to measure the raw ECG signal, step by step. The agent demo replays those runs for base Glimmer and two reinforcement-learning models, one with a White Circle judge in its reward, and can run one live. It is a separate study and not part of Glimmer-ECG's result.</p>
-    <p><a class="more" href="https://ahmeterdempmkk--cardiolab-agent.us-east.modal.run">Open the agent demo</a></p>
+  <section class="agent-card end" aria-label="The agent demo">
+    <svg class="trace" viewBox="0 0 600 80" preserveAspectRatio="none" aria-hidden="true"><path d="M0 46h120l10-9 10 9h22l8 7 12-44 12 58 9-21h40c14-20 28-20 42 0h120l10-9 10 9h22l8 7 12-44 12 58 9-21h70"/></svg>
+    <div>
+      <p class="eyebrow">Second demo</p>
+      <h2>An agent that measures raw ECG signals</h2>
+      <p class="text">Glimmer writes Python to measure the raw ECG signal, step by step. The agent demo replays those runs for base Glimmer and two reinforcement-learning models, one with a White Circle judge in its reward, and can run one live. The reinforcement-learning models were trained from base Glimmer, not from Glimmer-ECG.</p>
+    </div>
+    <a class="btn light" href="https://ahmeterdempmkk--cardiolab-agent.us-east.modal.run">Open the agent demo<span aria-hidden="true">&rarr;</span></a>
   </section>
 
 </main>
@@ -202,6 +217,6 @@
 <input type="file" id="file-camera" accept="image/*" capture="environment" hidden>
 <input type="file" id="file-any" accept="image/*,.heic,.heif" hidden>
 <script src="upload.js"></script>
-<script src="app.js?v=7"></script>
+<script src="app.js?v=8"></script>
 </body>
 </html>

@@ -200,8 +200,21 @@ h2 { font: 400 1.7rem/1.15 var(--serif); letter-spacing: -0.012em; }
 .limits { margin-top: 20px; }
 .limits li { padding: 13px 0; border-top: 1px solid var(--line); font-size: 0.94rem; color: var(--ink-2); }
 .limits b { color: var(--ink); font-weight: 600; }
-.aside { padding-top: 48px; border-top: 1px solid var(--line); }
-.aside p { max-width: 46em; }
+/* ---------- the agent demo: the one dark element of the page ---------- */
+.nav-cta { display: inline-flex; align-items: center; gap: 7px; padding: 9px 16px; border-radius: 999px; background: var(--green); color: #fff !important; font-weight: 500; transition: background 0.18s; }
+.nav-cta:hover { background: var(--ink); }
+.agent-card { position: relative; overflow: hidden; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 32px; align-items: center; margin: 0 0 22px; padding: 30px 34px; border-radius: var(--radius); background: var(--green); color: #f4f1eb; box-shadow: 0 30px 60px -38px rgba(30, 74, 64, 0.75); }
+.agent-card.end { margin: 76px 0 0; }
+.agent-card > div, .agent-card .btn { position: relative; z-index: 1; }
+.agent-card .eyebrow { color: rgba(244, 241, 235, 0.68); }
+.agent-card h2 { margin-top: 6px; color: #fff; font-size: clamp(1.5rem, 2.6vw, 1.9rem); }
+.agent-card .text { margin-top: 10px; max-width: 42em; color: rgba(244, 241, 235, 0.86); }
+.agent-card .trace { position: absolute; right: -30px; bottom: -4px; width: 520px; height: 84px; fill: none; stroke: rgba(244, 241, 235, 0.13); stroke-width: 1.4; stroke-linejoin: round; pointer-events: none; }
+.btn.light { min-height: 54px; padding: 0 28px; background: #f4f1eb; border-color: #f4f1eb; color: var(--ink); font-size: 1rem; font-weight: 600; white-space: nowrap; text-decoration: none; gap: 10px; }
+.btn.light:hover { background: #fff; border-color: #fff; transform: translateX(2px); }
+.next { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); font-size: 0.95rem; }
+.next a { display: inline-flex; gap: 8px; align-items: center; color: var(--green); font-weight: 600; text-decoration: none; }
+.next a:hover { text-decoration: underline; text-underline-offset: 4px; }
 
 footer { margin-top: 84px; padding: 26px 0 44px; border-top: 1px solid var(--line); font-size: 0.82rem; color: var(--ink-3); }
 footer p + p { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 6px 20px; }
@@ -210,6 +223,9 @@ footer a { color: var(--ink-2); }
 /* ---------- small screens ---------- */
 @media (max-width: 880px) {
   .top nav a.wide { display: none; }
+  .agent-card { grid-template-columns: 1fr; gap: 20px; padding: 24px 22px; }
+  .agent-card .btn.light { width: 100%; }
+  .agent-card.end { margin-top: 56px; }
   .hero { grid-template-columns: 1fr; gap: 30px; padding: 22px 0 30px; }
   .reader { padding: 18px; }
   .bench { grid-template-columns: 1fr; gap: 22px; }
