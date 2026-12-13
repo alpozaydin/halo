@@ -7,7 +7,7 @@
 <meta name="description" content="Upload or photograph a 12-lead ECG. Glimmer-ECG, our adapter for Muse Glimmer 30B, reports the rhythm, the heart rate and five diagnosis groups. Research demo by team inek[3].">
 <meta name="theme-color" content="#F4F1EB">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231E4A40'/%3E%3Cpath d='M4 17h6l2-4 3 9 3-15 3 12 1.5-2H28' fill='none' stroke='%23F4F1EB' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=5">
+<link rel="stylesheet" href="style.css?v=6">
 </head>
 <body>
 
@@ -17,9 +17,10 @@
     <span>Glimmer-ECG</span>
   </a>
   <nav aria-label="More about this work">
+    <a href="https://ahmeterdempmkk--cardiolab-agent.us-east.modal.run">Agent demo</a>
     <a href="https://inek3-ecg-image-reader.static.hf.space/writeup.html">Write-up</a>
-    <a href="https://inek3-ecg-image-reader.static.hf.space/report.html">Full report</a>
-    <a href="https://huggingface.co/inek3/inek3-ecg-glimmer-lora">Model</a>
+    <a class="wide" href="https://inek3-ecg-image-reader.static.hf.space/report.html">Full report</a>
+    <a class="wide" href="https://huggingface.co/inek3/inek3-ecg-glimmer-lora">Model</a>
   </nav>
 </header>
 
@@ -179,6 +180,12 @@
     </div>
   </section>
 
+  <section class="block aside">
+    <h2>A second demo: an agent that measures raw recordings</h2>
+    <p>In a side study, Glimmer did not read a picture. It wrote Python to measure the raw ECG signal, step by step. The agent demo replays those investigations for base Glimmer and for two reinforcement-learning runs, one of them with a White Circle judge in its reward, and can run one live. It is a separate study and not part of Glimmer-ECG's result.</p>
+    <p><a class="more" href="https://ahmeterdempmkk--cardiolab-agent.us-east.modal.run">Open the agent demo</a></p>
+  </section>
+
 </main>
 
 <footer>
@@ -195,6 +202,6 @@
 <input type="file" id="file-camera" accept="image/*" capture="environment" hidden>
 <input type="file" id="file-any" accept="image/*,.heic,.heif" hidden>
 <script src="upload.js"></script>
-<script src="app.js?v=5"></script>
+<script src="app.js?v=6"></script>
 </body>
 </html>

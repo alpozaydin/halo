@@ -200,6 +200,8 @@ h2 { font: 400 1.7rem/1.15 var(--serif); letter-spacing: -0.012em; }
 .limits { margin-top: 20px; }
 .limits li { padding: 13px 0; border-top: 1px solid var(--line); font-size: 0.94rem; color: var(--ink-2); }
 .limits b { color: var(--ink); font-weight: 600; }
+.aside { padding-top: 48px; border-top: 1px solid var(--line); }
+.aside p { max-width: 46em; }
 
 footer { margin-top: 84px; padding: 26px 0 44px; border-top: 1px solid var(--line); font-size: 0.82rem; color: var(--ink-3); }
 footer p + p { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 6px 20px; }
@@ -207,7 +209,7 @@ footer a { color: var(--ink-2); }
 
 /* ---------- small screens ---------- */
 @media (max-width: 880px) {
-  .top nav a:nth-child(2) { display: none; }
+  .top nav a.wide { display: none; }
   .hero { grid-template-columns: 1fr; gap: 30px; padding: 22px 0 30px; }
   .reader { padding: 18px; }
   .bench { grid-template-columns: 1fr; gap: 22px; }
