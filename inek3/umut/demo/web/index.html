@@ -3,18 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>ECG Reader: a photo of an ECG, read by an open model</title>
-<meta name="description" content="Photograph a printed 12-lead ECG. Muse Glimmer 30B with our adapter reports the rhythm, the heart rate and five diagnosis groups. Research demo by team inek[3].">
+<title>Glimmer-ECG live demo: reading ECG images with an open model</title>
+<meta name="description" content="Upload or photograph a 12-lead ECG. Glimmer-ECG, our adapter for Muse Glimmer 30B, reports the rhythm, the heart rate and five diagnosis groups. Research demo by team inek[3].">
 <meta name="theme-color" content="#F4F1EB">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231E4A40'/%3E%3Cpath d='M4 17h6l2-4 3 9 3-15 3 12 1.5-2H28' fill='none' stroke='%23F4F1EB' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
 
 <header class="top">
-  <a class="brand" href="#top" aria-label="ECG Reader, top of page">
+  <a class="brand" href="#top" aria-label="Glimmer-ECG live demo, top of page">
     <svg viewBox="0 0 44 20" aria-hidden="true"><path d="M1 12h9l2-4 3 9 3.5-15 3.5 13 2-3h6l2-3 2 3h9"/></svg>
-    <span>ECG Reader</span>
+    <span>Glimmer-ECG</span>
   </a>
   <nav aria-label="More about this work">
     <a href="https://inek3-ecg-image-reader.static.hf.space/writeup.html">Write-up</a>
@@ -27,9 +27,9 @@
 
   <section class="hero">
     <div class="hero-text">
-      <p class="eyebrow">Research demo · team inek[3]</p>
-      <h1>A photo of an ECG, <em>read</em> by an open model.</h1>
-      <p class="lede">Photograph a printed 12-lead ECG. Muse Glimmer 30B with our adapter names the rhythm, the heart rate and five diagnosis groups, and shows the measurements it wrote down first.</p>
+      <p class="eyebrow">Live demo, team inek[3]</p>
+      <h1>Reading ECG images with Glimmer-ECG</h1>
+      <p class="lede">Upload or photograph a 12-lead ECG. Glimmer-ECG, our adapter for Muse Glimmer 30B, writes four measurements and then answers nine statements about rhythm and diagnosis. Base Glimmer reads the same image next to it.</p>
       <div class="actions">
         <button class="btn primary" type="button" data-pick="camera">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8.5h3l1.6-2.5h6.8L17 8.5h3a1 1 0 0 1 1 1V18a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9.5a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.4"/></svg>
@@ -88,14 +88,14 @@
 
         <div data-show="preview">
           <h3 class="panel-title">Ready to read</h3>
-          <p class="panel-text">The image is resized to the size the model was trained on, then read by base Glimmer and by our adapter.</p>
+          <p class="panel-text">The image is resized to the size the model was trained on, then read by base Glimmer and by Glimmer-ECG.</p>
           <p class="hint" id="portrait-hint" hidden>This image is taller than it is wide. If the ECG lies on its side, turn it first.</p>
           <div class="actions">
             <button class="btn primary" type="button" id="read-btn">Read this ECG</button>
             <button class="btn" type="button" id="turn-btn">Turn 90°</button>
             <button class="btn ghost" type="button" data-reset>Choose another</button>
           </div>
-          <p class="fine">Phone photos are the hard case. On 93 real photos of printed ECGs the adapter read the heart rate too high 96% of the time.</p>
+          <p class="fine">Phone photos are the hard case. On 93 real photos of printed ECGs Glimmer-ECG read the heart rate too high 96% of the time.</p>
         </div>
 
         <div data-show="working" class="working" aria-live="polite">
@@ -117,7 +117,7 @@
         <div data-show="result" id="result" tabindex="-1">
           <div class="result-top">
             <div class="seg" role="tablist" aria-label="Which model's reading to show">
-              <button type="button" role="tab" id="tab-ecg" aria-selected="true" data-model="ecg">Our adapter</button>
+              <button type="button" role="tab" id="tab-ecg" aria-selected="true" data-model="ecg">Glimmer-ECG</button>
               <button type="button" role="tab" id="tab-base" aria-selected="false" data-model="base">Base Glimmer</button>
             </div>
             <p class="fine" id="source-note"></p>
@@ -195,6 +195,6 @@
 <input type="file" id="file-camera" accept="image/*" capture="environment" hidden>
 <input type="file" id="file-any" accept="image/*,.heic,.heif" hidden>
 <script src="upload.js"></script>
-<script src="app.js?v=3"></script>
+<script src="app.js?v=4"></script>
 </body>
 </html>

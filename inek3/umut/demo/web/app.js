@@ -186,7 +186,7 @@
     if (!current || current.kind !== "upload") return;
     const t0 = performance.now();
     const body = JSON.stringify({ image_b64: current.dataUrl });
-    const reading = () => working("Reading…", "Base Glimmer and our adapter are both reading the image. This takes a few seconds.", t0);
+    const reading = () => working("Reading…", "Base Glimmer and Glimmer-ECG are both reading the image. This takes a few seconds.", t0);
     const waking = () => working("Waking the model", `The GPU was asleep, and loading a 30-billion-parameter model takes ${COLD_HINT}. Your image is read as soon as it is up. You can leave this page open.`, t0);
     status === "warm" ? reading() : waking();
     try {
@@ -294,7 +294,7 @@
     $("findings").hidden = read.abstained;
 
     // what the labels say, and how the other model differs
-    const who = model === "ecg" ? "the adapter" : "base Glimmer";
+    const who = model === "ecg" ? "Glimmer-ECG" : "base Glimmer";
     let score = "";
     if (truth && !read.abstained) score = `${matches(read, truth)} of 9 statements match the PTB-XL labels for ${who}.`;
     else if (!truth && item) score = read.abstained ? "This is a control page with no ECG to read, so declining is the right answer." : "This is a control page. The right answer is to decline.";
@@ -304,11 +304,11 @@
     let diff = "";
     if (!read.abstained && !other.abstained) {
       const d = [...RHYTHMS, ...GROUPS].filter((n) => read.statements[n].answer !== other.statements[n].answer).length;
-      const otherName = model === "ecg" ? "Base Glimmer" : "Our adapter";
+      const otherName = model === "ecg" ? "Base Glimmer" : "Glimmer-ECG";
       const hr = rate(other);
       diff = `${otherName} answers ${d === 0 ? "every statement the same way" : `${d} of 9 statements differently`}${hr != null ? ` and reads ${Math.round(hr)} bpm` : ""}.`;
     } else if (read.abstained !== other.abstained) {
-      diff = model === "ecg" ? "Base Glimmer did not decline this image." : "Our adapter declined this image.";
+      diff = model === "ecg" ? "Base Glimmer did not decline this image." : "Glimmer-ECG declined this image.";
     }
     $("diff-note").textContent = diff;
 
@@ -319,7 +319,7 @@
       ["Image", q.image_size ? `resized to ${q.image_size.join(" × ")} px` : ""],
       ["Answer", "direct, no reasoning turn, low effort"],
       ["Sampling", `temperature ${q.temperature != null ? q.temperature : 0}`],
-      ["Model", model === "ecg" ? `${q.base_model || "Muse Glimmer 30B"} with our LoRA adapter` : q.base_model || "Muse Glimmer 30B"],
+      ["Model", model === "ecg" ? `${q.base_model || "Muse Glimmer 30B"} with our LoRA adapter (Glimmer-ECG)` : q.base_model || "Muse Glimmer 30B"],
     ];
     $("facts").replaceChildren(...facts.filter((f) => f[1]).flatMap(([k, v]) => [el("dt", { text: k }), el("dd", { text: v })]));
   }
@@ -367,7 +367,7 @@
       const read = hero.response.models.ecg;
       $("hero-img").src = hero.display;
       $("hero-verdict").textContent = headline(read).replace(/\.$/, "");
-      $("hero-note").textContent = `Our adapter on a test ECG. ${matches(read, truthOf(hero.response.reference))} of 9 statements match the labels.`;
+      $("hero-note").textContent = `Glimmer-ECG on a test ECG. ${matches(read, truthOf(hero.response.reference))} of 9 statements match the labels.`;
       $("hero-card").hidden = false;
     }
   }
