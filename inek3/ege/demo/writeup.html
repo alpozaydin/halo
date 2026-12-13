@@ -12,19 +12,19 @@
     html { scroll-behavior: smooth }
     .page { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 44rem) minmax(0, 1fr); column-gap: 3rem; max-width: 91rem; margin: 0 auto; padding: 2rem 16px 5rem; box-sizing: border-box }
     main { grid-column: 2; min-width: 0 }
-    nav.toc { grid-column: 1; justify-self: start; width: 12.5rem; position: sticky; top: 1.5rem; align-self: start; max-height: calc(100vh - 3rem); overflow-y: auto; font: 14px/1.4 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; padding-top: 0.9rem }
-    nav.toc p { margin: 0 0 0.6rem; font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: #5b6070 }
+    nav.toc { grid-column: 1; justify-self: start; width: 12.5rem; position: sticky; top: 1.5rem; align-self: start; max-height: calc(100vh - 3rem); overflow-y: auto; font: 15px/1.4 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; padding-top: 0.9rem }
+    nav.toc p { margin: 0 0 0.6rem; font-size: 13px; letter-spacing: 0.06em; text-transform: uppercase; color: #1d2130; font-weight: 600 }
     nav.toc ol { list-style: none; margin: 0; padding: 0 }
-    nav.toc a { display: block; padding: 0.3rem 0 0.3rem 0.75rem; border-left: 2px solid #dfe1e6; color: #5b6070; text-decoration: none }
+    nav.toc a { display: block; padding: 0.3rem 0 0.3rem 0.75rem; border-left: 2px solid #dfe1e6; color: #3a3f4d; text-decoration: none }
     nav.toc a:hover { color: #1d2130 }
     nav.toc a.on { color: #1d2130; font-weight: 600; border-left-color: #b3261e }
     h1[id], h2[id] { scroll-margin-top: 1.2rem }
     h1 { font-size: 2.4rem; line-height: 1.15; margin: 0.5rem 0 0.8rem; letter-spacing: -0.01em }
     h2 { font-size: 1.5rem; line-height: 1.25; margin: 2.8rem 0 0.7rem }
     h1, h2, .stats, .links, .byline, figcaption, table, .tldr, .aside { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif }
-    .dek { font-size: 1.2rem; color: #5b6070; margin: 0 0 1rem }
-    .byline { font-size: 14px; color: #5b6070; margin: 0 0 0.8rem }
-    .links { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0 0 1.6rem; font-size: 14px }
+    .dek { font-size: 1.2rem; color: #1d2130; margin: 0 0 1rem }
+    .byline { font-size: 15.5px; color: #1d2130; margin: 0 0 0.8rem }
+    .links { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0 0 1.6rem; font-size: 15px }
     .links a { text-decoration: none; border: 1px solid #dfe1e6; border-radius: 999px; padding: 0.2rem 0.75rem; background: #fff }
     .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: 0.6rem; margin: 0 0 1.6rem }
     .stats div { background: #fff; border: 1px solid #dfe1e6; border-radius: 8px; padding: 0.7rem 0.8rem }
@@ -36,11 +36,11 @@
     figure { margin: 1.8rem 0; --x: clamp(0px, calc((min(100vw, 91rem) - 32px - 50rem) / 2 - 10.5rem), 8rem); width: calc(100% + 2 * var(--x)); margin-left: calc(-1 * var(--x)) }
     figcaption { max-width: 44rem; margin-left: var(--x) }
     figure img { width: 100%; height: auto; border: 1px solid #dfe1e6; background: #fff; border-radius: 4px }
-    figcaption { font-size: 14.5px; color: #5b6070; line-height: 1.45; margin-top: 0.5rem }
+    figcaption { font-size: 16px; color: #1d2130; line-height: 1.5; margin-top: 0.6rem }
     figcaption b { color: #1d2130 }
     table { border-collapse: collapse; width: 100%; font-size: 15px; margin: 1rem 0; display: block; overflow-x: auto; font-variant-numeric: tabular-nums }
     .fig-side { display: grid; grid-template-columns: minmax(0, 1fr) max-content; gap: 1rem; align-items: center }
-    .fig-side table { display: table; width: auto; margin: 0; font-size: 14.5px }
+    .fig-side table { display: table; width: auto; margin: 0; font-size: 15.5px }
     .fig-side td, .fig-side th { padding: 0.26rem 0.4rem; white-space: nowrap }
     td.ok { color: #1e7a45 }
     td.bad { color: #b3261e; font-weight: 600 }
@@ -51,7 +51,7 @@
     th, td { border-bottom: 1px solid #dfe1e6; padding: 0.4rem 0.5rem; text-align: left; vertical-align: top }
     th { background: #f3f4f7 }
     code { font-size: 0.85em; background: #f1f2f5; padding: 0.05rem 0.25rem; border-radius: 3px }
-    pre { background: #f1f2f5; padding: 0.8rem 1rem; overflow-x: auto; border-radius: 4px; font-size: 13px; line-height: 1.45 }
+    pre { background: #f1f2f5; padding: 0.8rem 1rem; overflow-x: auto; border-radius: 4px; font-size: 14px; line-height: 1.45 }
     pre code { background: none; padding: 0 }
     figure.bench { overflow-x: auto }
     table.bench { display: table; width: 100%; margin: 0; font-size: 16px; border-top: 2px solid #1d2130; border-bottom: 2px solid #1d2130 }
@@ -63,7 +63,7 @@
     table.bench tr.ours th, table.bench tr.ours td { background: #edf3fc }
     table.bench tr.ours .model { font-weight: 700 }
     table.bench .gap { text-align: left; white-space: normal; font-size: 15px; min-width: 9.5rem }
-    footer { margin-top: 3rem; font-size: 14px; color: #5b6070 }
+    footer { margin-top: 3rem; font-size: 15px; color: #1d2130 }
     @media (max-width: 1231px) {
       .page { grid-template-columns: 12.5rem minmax(0, 44rem); column-gap: 3.5rem; max-width: 62rem }
       main { grid-column: 2 }
@@ -96,7 +96,7 @@
   </ol></nav>
   <main>
 <h1 id="teaching-glimmer-to-read-ecg-images">Teaching Glimmer to read ECG images</h1>
-<p class="dek">An electrocardiogram (ECG) records the heart's electrical activity. How much can an open model read from a picture of the trace?</p>
+<p class="dek">We trained an open model to read heart rate, rhythm and diagnoses from ECG images.</p>
 
 <p class="byline">Team inek[3]: Alp Özaydın, Ege Mert Balçık, Hüseyin Umut Işık, Ahmet Erdem Pamuk · Team lead: @alpozaydin · Halo competition, track ft-meta</p>
 
@@ -108,14 +108,14 @@
 <p>Our combined rhythm and diagnosis score rose from <strong>0.549 to 0.865</strong>, averaged over three evaluation seeds. At seed 0, mean absolute heart-rate error fell from 22.3 to 0.56 beats per minute (bpm). Astra did better at 0.20 bpm. Training took about 9 hours on one B200 and cost $66.87.</p>
 <figure class="bench">
 <table class="bench">
-<thead><tr><th class="model">Fixed test<span class="sub">1,000 ECGs, fold 10</span></th><th>Diagnosis<span class="sub">balanced accuracy&nbsp;↑</span></th><th>Rhythm<span class="sub">balanced accuracy&nbsp;↑</span></th><th>Heart&nbsp;rate<span class="sub">error, bpm&nbsp;↓</span></th><th>Cost<span class="sub">per 1,000&nbsp;ECGs&nbsp;↓</span></th></tr></thead>
+<thead><tr><th class="model">Test set, 1,000&nbsp;ECGs</th><th>Diagnosis&nbsp;↑</th><th>Rhythm&nbsp;↑</th><th>Heart&#8209;rate error (bpm)&nbsp;↓</th><th>Cost per 1,000&nbsp;ECGs&nbsp;↓</th></tr></thead>
 <tbody>
 <tr class="ours"><th class="model">Glimmer-ECG (ours)</th><td class="best">76.8</td><td class="best">88.9</td><td>0.56</td><td class="best">about $1.25</td></tr>
 <tr><th class="model">GPT-6.2 Astra</th><td>76.0</td><td>88.7</td><td class="best">0.20</td><td>$39.12</td></tr>
 <tr><th class="model">Base Glimmer</th><td>54.4</td><td>55.2</td><td>22.3</td><td>not measured</td></tr>
 </tbody>
 </table>
-<figcaption><b>Glimmer-ECG matched Astra on diagnosis, scoring 76.8 points against 76.0.</b> On the 1,000 fixed test ECGs, we used seed 0 for both Glimmer models and ran Astra once. Bold marks the best result for each metric.</figcaption></figure>
+<figcaption><b>Glimmer-ECG matched Astra on diagnosis.</b> We used seed 0 for both Glimmer models and ran Astra once. Each column's best result is in bold.</figcaption></figure>
 
 <p>In an early ECG-only pilot, correct tool calls fell by more than half. We traced the problem to the route token that opens each Glimmer reply. With general prompts mixed in, excluding that token from the loss on image rows removed the drop in a one-seed test.</p>
 <h2 id="results-on-new-patients">Results on new patients</h2>
@@ -137,7 +137,7 @@
 <tr class="total"><td>Right of 9</td><td>4</td><td>9</td><td></td></tr>
 </tbody>
 </table>
-</div><figcaption><b>Glimmer-ECG gets all 9 answers right and reads exactly 77 bpm.</b> The ECG is PTB-XL record 452, the test ECG with the lowest record ID among those labelled atrial fibrillation. The table compares both models at seed 0 with the labels. Base Glimmer gets 4 right and reads 50 bpm. We accept rates within 5 bpm or 10% of the reference.</figcaption></figure>
+</div><figcaption><b>Glimmer-ECG gets all 9 answers right and reads exactly 77 bpm.</b> Test record 452 had the lowest ID among those labelled atrial fibrillation. Both models used seed 0.</figcaption></figure>
 
 <p><em>Balanced accuracy</em> gives equal weight to the fraction of positives found and the fraction of negatives correctly rejected. Always answering "no" earns half the points. We average across labels separately for rhythm and diagnosis. Our score S averages those two scores on a 0 to 1 scale, excluding heart-rate error.</p>
 <p>PTB-XL splits 21,799 ECGs from 18,869 patients into ten folds. We trained on folds 1 to 8 and chose checkpoint 1640 by S on clean development images from fold 9. From fold 10 we excluded 286 records used in an earlier base test and the original gallery records, then split eligible records by patient between the fixed test and a pool for fresh draws.</p>
@@ -215,22 +215,23 @@
 <p>Astra was the only API model we ran on the fixed test because our OpenRouter credits for Gemini 4 Carbon [<a href="#ref-11">11</a>, <a href="#ref-12">12</a>] and Claude Opus 5.5 [<a href="#ref-13">13</a>, <a href="#ref-14">14</a>] ran out.</p>
 <figure class="bench">
 <table class="bench">
-<thead><tr><th class="model">Development set<span class="sub">250 ECGs, fold 9</span></th><th>Diagnosis<span class="sub">balanced accuracy&nbsp;↑</span></th><th>Rhythm<span class="sub">balanced accuracy&nbsp;↑</span></th><th>Heart&nbsp;rate<span class="sub">error, bpm&nbsp;↓</span></th><th>Cost<span class="sub">per 1,000&nbsp;ECGs&nbsp;↓</span></th><th class="gap">Diagnosis gap<span class="sub">Glimmer-ECG minus model, 95% interval</span></th></tr></thead>
+<thead><tr><th class="model">Development set, 250&nbsp;ECGs</th><th>Diagnosis&nbsp;↑</th><th>Rhythm&nbsp;↑</th><th>Heart&#8209;rate error (bpm)&nbsp;↓</th><th>Cost per 1,000&nbsp;ECGs&nbsp;↓</th></tr></thead>
 <tbody>
-<tr class="ours"><th class="model">Glimmer-ECG (ours)</th><td class="best">78.5</td><td class="best">90.7</td><td>0.54</td><td class="best">about $1.25</td><td class="gap"></td></tr>
-<tr><th class="model">GPT-6.2 Astra</th><td>76.5</td><td>87.4</td><td class="best">0.14</td><td>$37.68</td><td class="gap">+2.0 [−0.8, +4.9]<span class="sub">no clear difference</span></td></tr>
-<tr><th class="model">Gemini 4 Carbon</th><td>74.9</td><td>77.8</td><td>1.6</td><td>$7.99</td><td class="gap">+3.6 [+0.5, +6.6]<span class="sub">no clear difference after correction</span></td></tr>
-<tr><th class="model">Claude Opus 5.5</th><td>69.0</td><td>81.8</td><td>2.6</td><td>$30.52</td><td class="gap">+9.5 [+6.0, +13.1]<span class="sub">beats</span></td></tr>
-<tr><th class="model">Base Glimmer</th><td>57.0</td><td>57.3</td><td>21.6</td><td>not measured</td><td class="gap">+21.5 [+18.2, +24.8]<span class="sub">beats</span></td></tr>
+<tr class="ours"><th class="model">Glimmer-ECG (ours)</th><td class="best">78.5</td><td class="best">90.7</td><td>0.54</td><td class="best">about $1.25</td></tr>
+<tr><th class="model">GPT-6.2 Astra</th><td>76.5</td><td>87.4</td><td class="best">0.14</td><td>$37.68</td></tr>
+<tr><th class="model">Gemini 4 Carbon</th><td>74.9</td><td>77.8</td><td>1.6</td><td>$7.99</td></tr>
+<tr><th class="model">Claude Opus 5.5</th><td>69.0</td><td>81.8</td><td>2.6</td><td>$30.52</td></tr>
+<tr><th class="model">Base Glimmer</th><td>57.0</td><td>57.3</td><td>21.6</td><td>not measured</td></tr>
 </tbody>
 </table>
-<figcaption><b>Glimmer-ECG scored highest on diagnosis (78.5) and rhythm (90.7), while Astra read heart rate most accurately (0.14 bpm error).</b> We used this development set to choose our checkpoint, so the comparison favours Glimmer-ECG. Bold marks the best result for each metric.</figcaption></figure>
+<figcaption><b>Glimmer-ECG scored highest on diagnosis and rhythm.</b> Choosing the checkpoint on this development set favoured Glimmer-ECG. Astra had the lowest heart-rate error.</figcaption></figure>
 
-<p>In the Diagnosis gap column, Carbon's 95% interval lies above zero, but the gap misses the stricter cutoff for comparing several models (Holm correction). We scaled API charges to 1,000 ECGs and used GPU time from the fixed test for Glimmer-ECG.</p>
+<p>We subtracted each model's diagnosis score from Glimmer-ECG's on the development set. Brackets show 95% intervals. Glimmer-ECG had a clear lead over Opus (+9.5 points [+6.0, +13.1]) and base Glimmer (+21.5 [+18.2, +24.8]). We saw no clear difference with Astra (+2.0 [−0.8, +4.9]). For Carbon, the interval was above zero (+3.6 [+0.5, +6.6]), but the lead was no longer clear after we corrected for comparing four models.</p>
+<p>For the cost column, we scaled API charges to 1,000 ECGs and used GPU time from the fixed test for Glimmer-ECG.</p>
 <h2 id="how-we-trained-glimmer">How we trained Glimmer</h2>
 <p>We drew 2016 × 1568 pixel images with ecg-image-kit [<a href="#ref-15">15</a>, <a href="#ref-16">16</a>] and added synthetic paper effects to about half. PTB-XL supplied diagnosis groups and atrial fibrillation labels. The 12SL measurements came from PTB-XL+ [<a href="#ref-17">17</a>, <a href="#ref-18">18</a>].</p>
 <p>Excluding missing or conflicting rate labels leaves 950 fixed-test ECGs for rhythm under this rule. We score diagnosis on all 1,000.</p>
-<figure><a href="writeup/fig4-training-row.png"><img src="writeup/fig4-training-row.png" alt="A training image, the answer the model learns with each group of lines linked to its source, and the full question"></a><figcaption><b>Each ECG training row pairs a header-free image with four measurements and nine yes/no labels.</b> Panel 1 shows the first clean training image (lead names and scale only). Panel 2 links the training answer to 12SL via PTB-XL+ and to PTB-XL. The four 12SL measurements are heart rate (64 bpm), P-wave presence, QRS duration and QRS axis. Of these, we score only heart rate. Panel 3 gives the fixed question.</figcaption></figure>
+<figure><a href="writeup/fig4-training-row.png"><img src="writeup/fig4-training-row.png" alt="A training image, the answer the model learns with each group of lines linked to its source, and the full question"></a><figcaption><b>Each ECG training row pairs a header-free image with four measurements and nine yes/no labels.</b> Of the four measurements, we score only heart rate.</figcaption></figure>
 
 <p>Our 19,020 ECG rows included 2,582 repeats to show rare cases more often. We added 571 examples of when to decline and 6,900 general prompts with base Glimmer's answers. We call these last examples <em>replay</em>.</p>
 <p>We froze the image encoder and trained a rank-64 LoRA adapter on the language layers. Halo reserved 265 rows to track loss. One pass over the remaining 26,226 took 1,640 steps at a learning rate of 1e-4 and an effective batch size of 16.</p>
@@ -239,18 +240,18 @@
 <p>After a fixed header, one token tells Glimmer whether to reason privately, answer the user or call a tool. Every ECG row rewarded the same choice, <code>=user</code>. Was Glimmer learning to answer directly even when it needed a tool?</p>
 <p>We kept <code>=user</code> in the text so Glimmer sees it when predicting heart rate, but excluded its prediction from the loss on image rows. Text replay still teaches routing.</p>
 <p>Unsloth's Glimmer notebooks already leave the whole reply header, including the route token, out of the loss to avoid teaching Glimmer to skip private reasoning [<a href="#ref-20">20</a>]. With replay, correct tool calls fell after answer-only ECG training but held steady in the one-seed pilot with the route token masked.</p>
-<figure><a href="writeup/fig5-route-token.png"><img src="writeup/fig5-route-token.png" alt="Glimmer's three reply routes, the route token left out of the loss in a training row, and tool-call accuracy in three pilots"></a><figcaption><b>With replay and the mask, correct tool calls held at 58.3%.</b> Panel a shows the three routes. Panel b marks the masked token in red and the answer we trained on in blue. Panel c compares each pilot adapter with its own base run on 115 prompts.</figcaption></figure>
+<figure><a href="writeup/fig5-route-token.png"><img src="writeup/fig5-route-token.png" alt="Glimmer's three reply routes, the route token left out of the loss in a training row, and tool-call accuracy in three pilots"></a><figcaption><b>With replay and the mask, correct tool calls held at 58.3%.</b> In panel b, red marks the masked token and blue marks the tokens included in the loss.</figcaption></figure>
 
 <p>We tested the mask only with replay. One seed was inconclusive by our rule, though routing remains our best explanation. If every example takes the same route, we'd try masking that token. We added <code>HALO_MASK_TURN_START_ROUTE</code> as an option in <a href="https://github.com/alpozaydin/halo/tree/work">our Halo fork</a>.</p>
 <p>We checked Glimmer-ECG on 2,296 general items with two seeds each. At default effort we saw no clear drop in instruction following, knowledge, math or tool use, though 400 tool questions could miss a 2-point loss. At low effort, tool use fell 3.6 points and knowledge 1.9. Glimmer-ECG often called a tool once when several calls were needed.</p>
 <h2 id="what-does-glimmer-ecg-see">What does Glimmer-ECG see?</h2>
 <p>We swapped in another patient's ECG on the development set and kept the answer key. Diagnosis fell to 50.2 points and rhythm to 48.8. Mean absolute heart-rate error rose from 0.58 to 17.5 bpm.</p>
 <p>Given a blank page or no image on the fixed test, Glimmer-ECG always declined with a reason. Base Glimmer never did. Glimmer-ECG declined all 115 extra blanks, grids, documents, scenes, charts and damaged images, but read all 15 non-ECG line traces we tested as ECGs.</p>
-<figure><a href="writeup/fig2-image-types.png"><img src="writeup/fig2-image-types.png" alt="The same ECG drawn clean, with paper effects, in greyscale, as a simulated phone photo, in two other layouts and at low resolution, each with Glimmer-ECG's scores, and an enlarged strip of the same beats"></a><figcaption><b>Rhythm fell from 95.4 points on clean pages to 58.1 at low resolution.</b> Tags mark which versions of the same ECG we trained on. Scores below each image cover the same 500 development ECGs, with the rate rule for rhythm. Greyscale scored 97.4 on rhythm. The enlarged strips show small waves blurring into the grid.</figcaption></figure>
+<figure><a href="writeup/fig2-image-types.png"><img src="writeup/fig2-image-types.png" alt="The same ECG drawn clean, with paper effects, in greyscale, as a simulated phone photo, in two other layouts and at low resolution, each with Glimmer-ECG's scores, and an enlarged strip of the same beats"></a><figcaption><b>Rhythm fell from 95.4 points on clean pages to 58.1 at low resolution.</b> We used the same 500 development ECGs and the rate rule throughout.</figcaption></figure>
 
 <p>On 93 fixed-test phone photos of printouts from ECG-Image-Database [<a href="#ref-21">21</a>, <a href="#ref-22">22</a>], Glimmer-ECG answered every time and read heart rate too high on 96% (median error +7 bpm). Mean absolute error was 7.6 bpm against 0.63 bpm on digital pages of the same recordings.</p>
 <p>We shrank 200 test ECGs to 83% of their original size and filled the margins with white. Heart-rate readings rose on <strong>all 200</strong>. Compressing just the time axis also raised them. Glimmer-ECG seems to use pixel spacing, though we tested only one scale change.</p>
-<figure><a href="writeup/fig3-heart-rate.png"><img src="writeup/fig3-heart-rate.png" alt="Heart-rate errors of Glimmer-ECG for clean renders, simulated phone photos before and after undoing the distortion, and real phone photos before and after straightening"></a><figcaption><b>Undoing the known distortion of simulated photos cut mean absolute error from 6.0 to 0.74 bpm.</b> Each row shows one image type, each dot a development ECG. Black bars mark medians. Dots right of zero are overestimates. Automatic straightening found the page in 66 of 87 real photos. Across all 87, error fell from 8.2 to 6.4 bpm.</figcaption></figure>
+<figure><a href="writeup/fig3-heart-rate.png"><img src="writeup/fig3-heart-rate.png" alt="Heart-rate errors of Glimmer-ECG for clean renders, simulated phone photos before and after undoing the distortion, and real phone photos before and after straightening"></a><figcaption><b>Undoing the known distortion of simulated photos cut mean absolute error from 6.0 to 0.74 bpm.</b> Development ECGs only. Straightening software found the page in 66 of 87 real photos.</figcaption></figure>
 
 <p>A separate training run with more layouts and simulated photos scored S of 0.857 against Glimmer-ECG's 0.874 on clean development pages. We saw no clear difference (−1.7 points [−3.6, +0.0]), but the estimate missed our preset cutoff of −1.0 point. We kept Glimmer-ECG.</p>
 <h2 id="what-the-policy-checks-missed">What the policy checks missed</h2>

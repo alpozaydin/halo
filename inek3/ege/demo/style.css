@@ -6,7 +6,7 @@
   --paper: #fdfcfb;
   --card: #ffffff;
   --ink: #1b2130;          /* 15.6:1 on paper */
-  --ink-soft: #4a5263;     /* 7.6:1 */
+  --ink-soft: #2e3443;     /* 12.1:1, near ink so side text stays readable */
   --graphite: #535a68;     /* base model, 6.9:1 */
   --pen: #1f4fb5;          /* fine-tuned model, 6.9:1 */
   --plum: #8a2a5f;         /* differs from reference, mock stamp, 7.5:1 */
@@ -18,8 +18,8 @@
   --rule: #e3e0e2;
   --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --num: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
-  --t-xs: 0.8125rem;
-  --t-sm: 0.875rem;
+  --t-xs: 0.875rem;
+  --t-sm: 0.9375rem;
   --t-base: 1rem;
   --t-md: 1.25rem;
   --t-lg: 1.6rem;
