@@ -7,7 +7,7 @@
 <meta name="description" content="Upload or photograph a 12-lead ECG. Glimmer-ECG, our adapter for Muse Glimmer 30B, reports the rhythm, the heart rate and five diagnosis groups. Research demo by team inek[3].">
 <meta name="theme-color" content="#F4F1EB">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231E4A40'/%3E%3Cpath d='M4 17h6l2-4 3 9 3-15 3 12 1.5-2H28' fill='none' stroke='%23F4F1EB' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=6">
+<link rel="stylesheet" href="style.css?v=7">
 </head>
 <body>
 
@@ -165,7 +165,7 @@
       <dl class="numbers">
         <div><dt>0.549 → 0.865</dt><dd>score on 1,000 ECGs from patients it never saw (0.5 is a coin flip)</dd></div>
         <div><dt>22.3 → 0.56 bpm</dt><dd>average heart-rate error on those images</dd></div>
-        <div><dt>Matches GPT-6.2 Astra</dt><dd>on diagnosis groups for clean images. Reading 1,000 ECGs cost about $1.25 on one rented GPU, against $39 for Astra</dd></div>
+        <div><dt>Matches GPT-6.2 Astra and Gemini 4 Carbon</dt><dd>on diagnosis groups for clean images, and beats Claude Opus 5.5. Reading 1,000 ECGs cost about $1.25 on one rented GPU, against $8.59 to $39.12 through their APIs</dd></div>
       </dl>
       <p><a class="more" href="https://inek3-ecg-image-reader.static.hf.space/writeup.html">Read the write-up</a></p>
     </div>
@@ -202,6 +202,6 @@
 <input type="file" id="file-camera" accept="image/*" capture="environment" hidden>
 <input type="file" id="file-any" accept="image/*,.heic,.heif" hidden>
 <script src="upload.js"></script>
-<script src="app.js?v=6"></script>
+<script src="app.js?v=7"></script>
 </body>
 </html>
