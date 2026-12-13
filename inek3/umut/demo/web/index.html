@@ -29,7 +29,7 @@
     <div class="hero-text">
       <p class="eyebrow">Live demo, Team inek[3]</p>
       <h1>Interpreting ECG images with Glimmer-ECG</h1>
-      <p class="lede">Upload or photograph a 12-lead ECG. Glimmer-ECG, our LoRA adapter for Muse Glimmer 30B, reports four measurements and answers nine rhythm and diagnosis statements. Base Glimmer interprets the same image next to it.</p>
+      <p class="lede">Upload or photograph a 12-lead ECG. Glimmer-ECG reads heart rate, rhythm and diagnosis, and base Glimmer reads the same image next to it.</p>
       <div class="actions">
         <button class="btn primary" type="button" data-pick="camera">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8.5h3l1.6-2.5h6.8L17 8.5h3a1 1 0 0 1 1 1V18a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9.5a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.4"/></svg>
@@ -168,7 +168,7 @@
     <div class="examples" id="example-list"></div>
   </section>
 
-  <section class="block two">
+  <section class="block two one">
     <div>
       <h2>What changed with training</h2>
       <p class="lede small">Base Glimmer scores near chance on ECG images. One supervised fine-tuning run in Halo, on one GPU for about nine hours, taught it to interpret them.</p>
@@ -178,15 +178,6 @@
         <div><dt>Matches GPT-6.2 Astra and Gemini 4 Carbon</dt><dd>on diagnosis groups for clean images, and beats Claude Opus 5.5 in an exploratory run. Interpreting 1,000 ECGs cost about $1.25 on one rented GPU, against $8.59 to $39.12 through their APIs</dd></div>
       </dl>
       <p><a class="more" href="https://inek3-ecg-image-reader.static.hf.space/writeup.html">Read the write-up</a></p>
-    </div>
-    <div>
-      <h2>Where it fails</h2>
-      <ul class="limits">
-        <li><b>Smartphone photographs.</b> The page looks smaller or larger than in training, and the heart rate is overestimated.</li>
-        <li><b>Myocardial infarction.</b> It detects only 48% of the 267 myocardial infarctions in the test set.</li>
-        <li><b>Other hospitals.</b> Training and test ECGs come from one source, PTB-XL.</li>
-        <li><b>Advice.</b> It interprets a tracing. It does not know the patient and gives no guidance.</li>
-      </ul>
     </div>
   </section>
 

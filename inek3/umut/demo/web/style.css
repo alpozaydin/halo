@@ -192,6 +192,7 @@ h2 { font: 400 1.7rem/1.15 var(--serif); letter-spacing: -0.012em; }
 .example span.miss { color: var(--clay); }
 
 .two { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr); gap: 64px; padding-top: 56px; border-top: 1px solid var(--line); }
+.two.one { grid-template-columns: minmax(0, 46em); }
 .numbers { margin-top: 22px; }
 .numbers > div { padding: 14px 0; border-top: 1px solid var(--line); }
 .numbers dt { font: 400 1.5rem/1.15 var(--serif); letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
