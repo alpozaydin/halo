@@ -12,7 +12,7 @@ update this file in the same commit as the manifest, and state no number here th
 - Team lead: @alpozaydin
 - Write-up: https://inek3-ecg-image-reader.static.hf.space/writeup.html
 - Post on X: <!-- the address in finetune.post -->
-- Trajectories: <!-- the entries of trajectories, or why there are none -->
+- Trajectories: none. Our agents' session logs hold personal data and credentials, so we do not publish them
 - Branch of the public fork that holds the final code: work
 
 ## What changed and why
