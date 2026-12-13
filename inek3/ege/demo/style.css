@@ -50,7 +50,11 @@ code { font-family: var(--num); font-size: 0.92em; }
 h1 { margin: 0; font-size: var(--t-xl); line-height: 1.08; font-weight: 700; letter-spacing: -0.015em; }
 .byline { margin: 0.55rem 0 0; font-size: var(--t-sm); color: var(--ink-soft); }
 .lede { margin: 0.6rem 0 0; max-width: var(--measure); color: var(--ink-soft); }
-.links-top { display: flex; flex-wrap: wrap; gap: 0.3rem 1.3rem; margin: 0.8rem 0 0; font-weight: 600; font-size: var(--t-sm); }
+.links-top { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.8rem 0 0; font-weight: 500; font-size: var(--t-sm); }
+/* Links at the top are pills like the write-up's: outlined, dark blue fill on hover. */
+.links-top a { text-decoration: none; border: 1px solid #c4cfe6; border-radius: 999px; padding: 0.3rem 0.85rem; background: #fff;
+  transition: background-color 0.15s, color 0.15s, border-color 0.15s; }
+.links-top a:hover, .links-top a:focus-visible { background: #173d82; border-color: #173d82; color: #fff; }
 .status { margin: 0.3rem 0 0; flex: none; display: inline-flex; align-items: center; gap: 0.55rem; padding: 0.4rem 0.85rem; border: 1px solid var(--rule); background: var(--card); border-radius: 999px; font-size: var(--t-sm); color: var(--ink-soft); max-width: 22rem; }
 .status-dot { width: 0.6rem; height: 0.6rem; border-radius: 50%; background: var(--graphite); flex: none; }
 .status[data-state="warm"] .status-dot { background: var(--ok); }

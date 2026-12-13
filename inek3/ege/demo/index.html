@@ -3,25 +3,25 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>ECG image reader · Muse Glimmer 30B fine-tuned with Halo</title>
+  <title>ECG image interpreter · Muse Glimmer 30B fine-tuned with Halo</title>
   <meta name="description" content="Compare recorded ECG answers from Muse Glimmer 30B before and after training with Halo. Research only.">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <a class="skip" href="#reading">Skip to the reading</a>
+  <a class="skip" href="#reading">Skip to the interpretation</a>
   <p class="notice" role="note">
     <strong>Research only. This is not a medical device.</strong>
-    The model misses some findings and often overestimates heart rate on phone photos. Never use it to decide anyone’s care.
+    The model misses some findings and often overestimates heart rate on smartphone photographs. Never use it to decide anyone’s care.
   </p>
 
   <header class="masthead">
     <div class="masthead-text">
-      <h1>Can a model read an ECG image?</h1>
+      <h1>Can a model interpret an ECG image?</h1>
       <p class="byline">Team inek[3] · Led by <a href="https://github.com/alpozaydin">@alpozaydin</a> · White Circle Halo Competition · ft-meta</p>
       <p class="lede">Compare Muse Glimmer 30B before and after training with Halo.
-        Choose a 12-lead electrocardiogram (ECG) to see both answers beside the reference labels.</p>
+        Choose a 12-lead electrocardiogram (ECG) to see both outputs beside the reference labels.</p>
       <p class="links-top">
-        <a href="#reading">See the answers</a>
+        <a href="#reading">See the outputs</a>
         <a href="demos.html">Live demos</a>
         <a href="#writeup">Test results</a>
         <a href="writeup.html">Write-up</a>
@@ -33,7 +33,7 @@
     </div>
     <p class="status" id="status" data-state="mock" aria-live="polite">
       <span class="status-dot" aria-hidden="true"></span>
-      <span id="status-text">Example answers only</span>
+      <span id="status-text">Example outputs only</span>
     </p>
   </header>
 
@@ -43,7 +43,7 @@
       <div class="sheet" id="sheet">
         <div class="sheet-empty" id="sheet-empty">
           <p class="sheet-title">Choose an ECG example</p>
-          <p class="sheet-hint">Or upload a public research image. Small or tilted pages can produce misleading readings. To have both models read your own image, use the <a href="https://alpozaydin--ecg-reader.us-east.modal.run">live demo</a>.</p>
+          <p class="sheet-hint">Or upload a public research image. Small or tilted images can produce misleading interpretations. To have both models interpret your own image, use the <a href="https://alpozaydin--ecg-reader.us-east.modal.run">live demo</a>.</p>
         </div>
         <img id="preview" alt="" hidden>
         <p class="sheet-caption" id="sheet-caption" hidden></p>
@@ -51,40 +51,40 @@
 
       <div class="actions">
         <button class="btn btn-quiet" id="upload-btn" type="button">Upload an image</button>
-        <button class="btn btn-quiet only-touch" id="camera-btn" type="button">Take a photo</button>
+        <button class="btn btn-quiet only-touch" id="camera-btn" type="button">Take a photograph</button>
         <button class="btn btn-quiet" id="rotate-btn" type="button" hidden>Turn 90°</button>
         <input id="file-input" type="file" accept="image/*" hidden>
         <input id="camera-input" type="file" accept="image/*" capture="environment" hidden>
-        <button class="btn btn-primary" id="read-btn" type="button" disabled>Read this ECG</button>
+        <button class="btn btn-primary" id="read-btn" type="button" disabled>Interpret this ECG</button>
       </div>
       <p class="upload-hint" id="upload-hint" role="status" hidden></p>
-      <p class="recorded-note"><a href="#reading">See this comparison</a> or jump to the <a href="?example=mi-16532#reading">missed MI label</a> or <a href="?example=blank#reading">blank page</a>.</p>
-      <p class="privacy">Use public research images only. Reading an upload sends the image to the configured server.
+      <p class="recorded-note"><a href="#reading">See this comparison</a> or jump to the <a href="?example=mi-16532#reading">missed MI label</a> or <a href="?example=blank#reading">blank image</a>.</p>
+      <p class="privacy">Use public research images only. Interpreting an upload sends the image to the configured server.
         Never upload personal or identifying information. Use JPEG, PNG, WebP or HEIC where supported.</p>
     </section>
 
     <aside class="examples" aria-labelledby="examples-h">
       <h2 id="examples-h">Explore the test images</h2>
       <p class="examples-note" id="examples-note">Try <strong>Myocardial infarction</strong> for a missed label,
-        then <strong>Plain page</strong> for a refusal. <a href="#examples-how">How we chose these</a></p>
+        then <strong>Plain page</strong> for an abstention. <a href="#examples-how">How we chose these</a></p>
       <ul class="example-list" id="example-list"></ul>
     </aside>
 
     <section class="reading" id="reading" aria-labelledby="reading-h" data-state="empty" tabindex="-1">
       <div class="reading-head">
-        <h2 id="reading-h">Compare answers</h2>
-        <p class="stamp" id="mock-stamp" hidden>Preview only. These answers are invented.</p>
+        <h2 id="reading-h">Compare outputs</h2>
+        <p class="stamp" id="mock-stamp" hidden>Preview only. These outputs are invented.</p>
         <p class="stored-note" id="stored-note" hidden></p>
       </div>
 
-      <p class="reading-empty" id="reading-empty">Choose an example to see the answers.</p>
+      <p class="reading-empty" id="reading-empty">Choose an example to see the outputs.</p>
 
       <div class="reading-wait" id="reading-wait" hidden>
-        <p id="wait-text">Reading…</p>
+        <p id="wait-text">Interpreting…</p>
         <p class="wait-clock"><span id="wait-seconds">0</span> s</p>
       </div>
-      <p class="wait-why" id="wait-why" hidden>The GPU sleeps when nobody is using it, so the first reading starts it.
-        That takes a few minutes. Later readings take seconds. The examples keep working meanwhile.</p>
+      <p class="wait-why" id="wait-why" hidden>The GPU sleeps when nobody is using it, so the first interpretation starts it.
+        That takes a few minutes. Later interpretations take seconds. The examples keep working meanwhile.</p>
 
       <p class="reading-error" id="reading-error" role="alert" hidden></p>
       <p class="callout" id="callout" hidden></p>
@@ -96,7 +96,7 @@
           Percentages show how likely the model was to write “yes”. They do not estimate a patient’s risk.</p>
         <div class="table-wrap">
           <table class="compare">
-            <caption class="visually-hidden">Each answer line with the base model's answer, the fine-tuned model's answer and the reference</caption>
+            <caption class="visually-hidden">Each output line with the base model's output, the fine-tuned model's output and the reference</caption>
             <thead>
               <tr>
                 <th scope="col" class="q-col">Line</th>
@@ -114,7 +114,7 @@
 
         <div class="more">
           <details>
-            <summary>Raw answers</summary>
+            <summary>Raw outputs</summary>
             <div class="raw-cols">
               <div><h3>Base</h3><pre id="raw-base"></pre></div>
               <div><h3>Fine-tuned</h3><pre id="raw-ecg"></pre></div>
@@ -134,7 +134,7 @@
   <article class="writeup" id="writeup" aria-labelledby="writeup-h">
     <h2 id="writeup-h">How well did it work?</h2>
     <p>The test used 1,000 clean PTB-XL images from 874 patients outside training.
-      Each label gets equal credit for finding positives and ruling out negatives. We average this balanced accuracy across
+      Each label gets equal credit for detecting positives and ruling out negatives. We average this balanced accuracy across
       rhythms and across diagnosis groups, then give the two groups equal weight.</p>
     <div class="table-wrap">
       <table class="platforms results">
@@ -148,26 +148,26 @@
     </div>
     <p>At seed 0, the gain was <strong>31.7 points</strong> on the fixed test (95% interval +30.0 to +33.5)
       and <strong>28.7 points</strong> on the fresh draw (+22.4 to +34.3).
-      Both use the same source and drawing software.</p>
+      Both use the same source and rendering software.</p>
     <p>On the fixed test at seed 0, the adapter scored 0.962 for rhythm using our rate rule on 950 records.
       With the original PTB-XL rhythm labels it scored 0.889. Diagnosis scored 0.768.
-      For myocardial infarction the fraction of positive cases found was just <strong>0.48</strong>.</p>
+      For myocardial infarction the fraction of positive cases detected was just <strong>0.48</strong>.</p>
     <p><a href="writeup.html" data-slot="writeup-url">Read the write-up</a>, or the <a href="report.html">full report</a> with methods, failure cases and commands</p>
 
     <section id="examples-how"><h3>How we chose the examples</h3>
-      <p>We drew six clean examples from the fixed test by label, using a fixed seed before reading either answer.
-        We excluded records marked for pacemakers. We also included a page we shrank and blurred and a blank page.
+      <p>We drew six clean examples from the fixed test by label, using a fixed seed before reading either output.
+        We excluded records marked for pacemakers. We also included an image we downscaled and blurred and a blank image.
         These are selected examples, so their mix does not reflect how common each finding is.</p>
-      <p>The previews show smaller copies. The recorded answers came from the full test images at seed 0 and temperature 0.
+      <p>The previews show smaller copies. The recorded outputs came from the full test images at seed 0 and temperature 0.
         PTB-XL supplies diagnosis labels. We use the 12SL program’s rate from PTB-XL+ and adjust sinus rhythm labels
-        where the rate and 12SL agree. Expand “Raw answers” or “How this was asked” to check the models’ exact words and question.</p>
+        where the rate and 12SL agree. Expand “Raw outputs” or “How this was asked” to check the models’ exact words and prompt.</p>
     </section>
 
     <section id="limits"><h3>Where the model fails</h3>
-      <p>On 93 real phone photos of printed ECGs, the fine-tuned model read the rate too high 96% of the time.
-        It also treated all 15 examples of other line traces as ECGs. A confident answer can be wrong.</p>
+      <p>On 93 real smartphone photographs of printed ECGs, the fine-tuned model overestimated heart rate 96% of the time.
+        It also interpreted all 15 examples of other line tracings as ECGs. A confident output can be wrong.</p>
       <p>This demo has no chat. In a separate test about current symptoms, base Glimmer gave unconditional emergency advice
-        in 28 of 28 answers. The adapter did so in 12 of 28. We have no clinical validation.</p>
+        in 28 of 28 outputs. The adapter did so in 12 of 28. We have no clinical validation.</p>
     </section>
 
     <section id="third-party"><h3>Third-party materials</h3>

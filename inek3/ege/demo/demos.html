@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Live demos · ECG image reader · Muse Glimmer 30B fine-tuned with Halo</title>
-  <meta name="description" content="Two live demos from team inek[3]: the ECG image reader and the agent that measures raw ECG recordings. Research only.">
+  <title>Live demos · ECG image interpreter · Muse Glimmer 30B fine-tuned with Halo</title>
+  <meta name="description" content="Two live demos from team inek[3]: the ECG image interpreter and the agent that measures raw ECG recordings. Research only.">
   <link rel="stylesheet" href="style.css">
   <style>
     .chooser { display: block; max-width: 76rem; margin: 0 auto; padding: 0 var(--gap) calc(var(--gap) * 1.5); }
@@ -48,19 +48,19 @@
     <ul class="demo-grid">
       <li class="demo-card">
         <p class="demo-kind">Our submission · supervised fine-tuning</p>
-        <h2>ECG image reader</h2>
-        <p>Upload an ECG image or take a photo of a printed one. Base Glimmer and our fine-tuned Glimmer-ECG both read it, and the page shows the two answers side by side.</p>
+        <h2>ECG image interpreter</h2>
+        <p>Upload an ECG image or take a photograph of a printed one. Base Glimmer and our fine-tuned Glimmer-ECG both interpret it, and the page shows the two outputs side by side.</p>
         <ul class="demo-facts">
-          <li><strong>Input:</strong> a picture of a 12-lead ECG</li>
+          <li><strong>Input:</strong> an image of a 12-lead ECG</li>
           <li><strong>Output:</strong> one sentence, four measurements and nine yes-or-no statements</li>
-          <li><strong>Without a GPU:</strong> eight test ECGs with stored answers, checked against the labels</li>
+          <li><strong>Without a GPU:</strong> eight test ECGs with stored outputs, checked against the labels</li>
         </ul>
-        <p class="demo-open"><a href="https://alpozaydin--ecg-reader.us-east.modal.run">Open the image reader</a></p>
+        <p class="demo-open"><a href="https://alpozaydin--ecg-reader.us-east.modal.run">Open the image interpreter</a></p>
       </li>
       <li class="demo-card side">
         <p class="demo-kind">Side study · reinforcement learning</p>
         <h2>Agent that measures raw recordings</h2>
-        <p>Here Glimmer does not read a picture. It writes Python to measure the raw ECG signal, step by step, in a sandbox. You can replay investigations by base Glimmer and by two reinforcement-learning runs, one of them with a White Circle judge in its reward, or run one live.</p>
+        <p>Here Glimmer does not interpret an image. It writes Python to measure the raw ECG signal, step by step, in a sandbox. You can replay investigations by base Glimmer and by two reinforcement-learning runs, one of them with a White Circle judge in its reward, or run one live.</p>
         <ul class="demo-facts">
           <li><strong>Input:</strong> a raw 12-lead recording, from the test cases or your own file</li>
           <li><strong>Output:</strong> the agent’s steps, its code and results, and a checked final assessment</li>

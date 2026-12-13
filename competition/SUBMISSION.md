@@ -17,11 +17,11 @@ update this file in the same commit as the manifest, and state no number here th
 
 ## What changed and why
 
-A rank-64 LoRA, trained with Halo's SFT, teaches Muse Glimmer 30B to read a 12-lead ECG image, which base Glimmer does near chance. It answers in a fixed report: heart rate and three other measurements, yes or no for four rhythms and five PTB-XL diagnosis groups, and it declines unreadable images. It trained on 19,020 rendered ECGs from PTB-XL folds 1 to 8, 571 examples of declining and 6,900 general prompts answered by base Glimmer. The one change to Halo is an opt-in label mask on the route token that opens each reply (`HALO_MASK_TURN_START_ROUTE`, `halo/data/completion_spans.py`): in our one-seed pilot the general prompts alone still lost tool use, and the mask removed that drop. Fold 9 chose checkpoint 1640. Fold 10, with no patient shared with training, is the test.
+A rank-64 LoRA, trained with Halo's SFT, teaches Muse Glimmer 30B to interpret a 12-lead ECG image, which base Glimmer does near chance. It answers in a fixed report: heart rate and three other measurements, yes or no for four rhythms and five PTB-XL diagnosis groups, and it abstains on unreadable images. It trained on 19,020 rendered ECGs from PTB-XL folds 1 to 8, 571 abstention examples and 6,900 general prompts answered by base Glimmer. The one change to Halo is an opt-in label mask on the route token that opens each reply (`HALO_MASK_TURN_START_ROUTE`, `halo/data/completion_spans.py`): in our one-seed pilot the general prompts alone still lost tool use, and the mask removed that drop. Fold 9 chose checkpoint 1640. Fold 10, with no patient shared with training, is the test.
 
 ## Result
 
-S is the mean of balanced accuracy over the five diagnosis groups and over the four rhythms, read from the written answers (0 to 1, chance 0.5). On the 1,000 fixed fold 10 records (the frozen half of `inek3/ecg/splits/fold10-v1.json`), clean images, low effort, temperature 0, one vLLM server on one B200, mean of eval seeds 0, 1 and 2:
+S is the mean of balanced accuracy over the five diagnosis groups and over the four rhythms, parsed from the generated outputs (0 to 1, chance 0.5). On the 1,000 fixed fold 10 records (the frozen half of `inek3/ecg/splits/fold10-v1.json`), clean images, low effort, temperature 0, one vLLM server on one B200, mean of eval seeds 0, 1 and 2:
 
 | Set | Base S | Adapter S | Ours minus base, points |
 |---|---:|---:|---:|
@@ -69,8 +69,8 @@ The submitted run took 535.7 minutes on one B200 and read the same rows from loc
 ## Limits
 
 - Research only, not a medical device, no clinical validation. One training run, one seed.
-- Sensitivity for myocardial infarction is 0.48, and the adapter reads all 15 other line traces among the controls as ECGs.
-- It learned our renderer. On real phone photos (93 fold 10 records) the rate reads too high on 96%, and diagnosis balanced accuracy changes by -5.78 points [-10.52, -1.49] against the digital page. On ECGBench's PTB-XL images the AUC is 68.5 out of 100 (base 54.6) after enlarging them to our size and 58.0 at native size.
+- Sensitivity for myocardial infarction is 0.48, and the adapter interprets all 15 other line tracings among the controls as ECGs.
+- It learned our renderer. On real smartphone photographs (93 fold 10 records) heart rate is overestimated on 96%, and diagnosis balanced accuracy changes by -5.78 points [-10.52, -1.49] against the digital image. On ECGBench's PTB-XL images the AUC is 68.5 out of 100 (base 54.6) after upscaling them to our size and 58.0 at native size.
 - General checks over two seeds found no clear drop at default effort. At low effort tool use changes by -3.6 points [-6.2, -1.1].
 - In chat the adapter gave unconditional emergency advice in 12 of 28 cases, base in 28 of 28.
 - The full list is in `limitations`.

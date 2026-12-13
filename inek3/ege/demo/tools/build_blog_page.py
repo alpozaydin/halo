@@ -53,7 +53,8 @@ RULES = [
     ("nav.toc ol", ["list-style: none", "margin: 0", "padding: 0"]),
     ("nav.toc a", ["display: block", "padding: 0.3rem 0 0.3rem 0.75rem", "border-left: 2px solid " + LINE,
                    "color: #3a3f4d", "text-decoration: none"]),
-    ("nav.toc a:hover", [f"color: {INK}"]),
+    ("nav.toc a", ["transition: background-color 0.15s, border-color 0.15s, color 0.15s"]),
+    ("nav.toc a:hover", ["color: #1f4fa8", "border-left-color: #1f4fa8", "background: #eef2fa"]),
     ("nav.toc a.on", [f"color: {INK}", "font-weight: 600", f"border-left-color: {ACCENT}"]),
     ("h1[id], h2[id]", ["scroll-margin-top: 1.2rem"]),
     ("h1", ["font-size: 2.4rem", "line-height: 1.15", "margin: 0.5rem 0 0.8rem", "letter-spacing: -0.01em"]),
@@ -61,10 +62,15 @@ RULES = [
     ("h1, h2, .stats, .links, .byline, figcaption, table, .tldr, .aside",
      ["font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"]),
     (".dek", ["font-size: 1.2rem", f"color: {INK}", "margin: 0 0 1rem"]),
-    (".byline", ["font-size: 15.5px", f"color: {INK}", "margin: 0 0 0.8rem"]),
+    (".byline", ["font-size: 15.5px", f"color: {INK}", "margin: 0 0 0.9rem", "line-height: 1.6"]),
     (".links", ["display: flex", "flex-wrap: wrap", "gap: 0.4rem", "margin: 0 0 1.6rem", "font-size: 15px"]),
-    (".links a", ["text-decoration: none", f"border: 1px solid {LINE}", "border-radius: 999px",
-                  "padding: 0.2rem 0.75rem", "background: #fff"]),
+    (".links a", ["text-decoration: none", "border: 1px solid #c4cfe6", "border-radius: 999px",
+                  "padding: 0.3rem 0.85rem", "background: #fff", "color: #1f4fa8", "font-weight: 500",
+                  "transition: background-color 0.15s, color 0.15s, border-color 0.15s"]),
+    # The first link (the live demo) is the main action, so it is filled. Every link fills dark blue on hover.
+    (".links a:first-child", ["background: #1f4fa8", "border-color: #1f4fa8", "color: #fff"]),
+    (".links a:hover, .links a:focus-visible", ["background: #173d82", "border-color: #173d82", "color: #fff"]),
+    (".links a:focus-visible, nav.toc a:focus-visible", ["outline: 2px solid #1f4fa8", "outline-offset: 2px"]),
     (".stats", ["display: grid", "grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr))", "gap: 0.6rem",
                 "margin: 0 0 1.6rem"]),
     (".stats div", ["background: #fff", f"border: 1px solid {LINE}", "border-radius: 8px", "padding: 0.7rem 0.8rem"]),
@@ -74,9 +80,10 @@ RULES = [
                "border-radius: 4px", "font-size: 16px", "margin: 0 0 1.8rem"]),
     (".aside", ["background: #fff", f"border: 1px solid {LINE}", "border-radius: 8px", "padding: 0.4rem 1.1rem",
                 "font-size: 16px", "margin: 1.4rem 0"]),
-    ("a", ["color: #1f4fa8"]),
-    # Figures grow the same amount on both sides, but never under the contents list.
-    ("figure", ["margin: 1.8rem 0", "--x: clamp(0px, calc((min(100vw, 91rem) - 32px - 50rem) / 2 - 10.5rem), 8rem)",
+    ("a", ["color: #1f4fa8", "text-underline-offset: 2px"]),
+    ("main a:hover", ["color: #173d82", "text-decoration-thickness: 2px"]),
+    # Figures keep to the text column, so the text inside them stays close to the body size.
+    ("figure", ["margin: 1.8rem 0", "--x: 0px",
                 "width: calc(100% + 2 * var(--x))", "margin-left: calc(-1 * var(--x))"]),
     ("figcaption", ["max-width: 44rem", "margin-left: var(--x)"]),
     ("figure img", ["width: 100%", "height: auto", f"border: 1px solid {LINE}", "background: #fff",
@@ -86,7 +93,7 @@ RULES = [
     ("table", ["border-collapse: collapse", "width: 100%", "font-size: 15px", "margin: 1rem 0", "display: block",
                "overflow-x: auto", "font-variant-numeric: tabular-nums"]),
     # Figure 1: the ECG and its answer table side by side, the table in page text so it stays readable.
-    (".fig-side", ["display: grid", "grid-template-columns: minmax(0, 1fr) max-content", "gap: 1rem",
+    (".fig-side", ["display: grid", "grid-template-columns: minmax(0, 1fr)", "gap: 1rem",
                    "align-items: center"]),
     (".fig-side table", ["display: table", "width: auto", "margin: 0", "font-size: 15.5px"]),
     (".fig-side td, .fig-side th", ["padding: 0.26rem 0.4rem", "white-space: nowrap"]),
@@ -104,7 +111,7 @@ RULES = [
     ("pre code", ["background: none", "padding: 0"]),
     # Benchmark tables: models as rows, booktabs rules, our row tinted, the best value in each column bold.
     ("figure.bench", ["overflow-x: auto"]),
-    ("table.bench", ["display: table", "width: 100%", "margin: 0", "font-size: 16px", f"border-top: 2px solid {INK}",
+    ("table.bench", ["display: table", "width: 100%", "margin: 0", "font-size: 15px", f"border-top: 2px solid {INK}",
                      f"border-bottom: 2px solid {INK}"]),
     ("table.bench th, table.bench td", ["background: none", "padding: 0.5rem 0.55rem", "text-align: right",
                                         "white-space: nowrap", "vertical-align: top"]),
@@ -122,7 +129,7 @@ RULES = [
 MID = [
     (".page", ["grid-template-columns: 12.5rem minmax(0, 44rem)", "column-gap: 3.5rem", "max-width: 62rem"]),
     ("main", ["grid-column: 2"]),
-    ("figure", ["width: calc(100% + min(14rem, max(0px, (100vw - 62rem) / 2 - 24px)))", "margin-left: 0"]),
+    ("figure", ["width: 100%", "margin-left: 0"]),
     ("figcaption", ["margin-left: 0"]),
 ]
 # Below 960px the contents list moves above the text and figures keep to the text width.

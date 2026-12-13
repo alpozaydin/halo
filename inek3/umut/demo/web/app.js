@@ -25,7 +25,7 @@
   const lower = (n) => (n === "NORM" ? "normal ECG" : n === "STTC" ? "ST/T change" : LABEL[n].toLowerCase());
   const STATUS_TEXT = {
     warm: "Model awake",
-    cold: `Model asleep. The first read wakes it (${COLD_HINT}).`,
+    cold: `Model asleep. The first interpretation wakes it (${COLD_HINT}).`,
     starting: "Model waking up…",
     resting: "Today's GPU budget is used. The test ECGs below still open.",
     down: "Model server unreachable. The test ECGs below still open.",
@@ -109,8 +109,8 @@
 
   async function takeFile(file) {
     if (!file) return;
-    if (!U.looksLikeImage(file.name, file.type)) return refuse("That file is not an image. Use a photo or a scan of the ECG.");
-    if (file.size > 25 * 1024 * 1024) return refuse("That image is over 25 MB. Take the photo again at a lower resolution.");
+    if (!U.looksLikeImage(file.name, file.type)) return refuse("That file is not an image. Use a photograph or a scan of the ECG.");
+    if (file.size > 25 * 1024 * 1024) return refuse("That image is over 25 MB. Take the photograph again at a lower resolution.");
     let canvas;
     try {
       const img = await decode(file);
@@ -119,7 +119,7 @@
       canvas = U.drawUpright(img, img.naturalWidth, img.naturalHeight, o, MAX_SIDE);
     } catch {
       return refuse(U.isHeic(file.name, file.type)
-        ? "This browser cannot open HEIC photos. Use Safari, or save the photo as JPEG and choose it again."
+        ? "This browser cannot open HEIC photographs. Use Safari, or save the photograph as JPEG and choose it again."
         : "That image could not be opened. Use a JPEG, PNG or WebP image.");
     }
     current = { kind: "upload", canvas, turns: 0, dataUrl: null };
@@ -186,8 +186,8 @@
     if (!current || current.kind !== "upload") return;
     const t0 = performance.now();
     const body = JSON.stringify({ image_b64: current.dataUrl });
-    const reading = () => working("Reading…", "Base Glimmer and Glimmer-ECG are both reading the image. This takes a few seconds.", t0);
-    const waking = () => working("Waking the model", `The GPU was asleep, and loading a 30-billion-parameter model takes ${COLD_HINT}. Your image is read as soon as it is up. You can leave this page open.`, t0);
+    const reading = () => working("Interpreting…", "Base Glimmer and Glimmer-ECG are both interpreting the image. This takes a few seconds.", t0);
+    const waking = () => working("Waking the model", `The GPU was asleep, and loading a 30-billion-parameter model takes ${COLD_HINT}. Your image is interpreted as soon as it is up. You can leave this page open.`, t0);
     status === "warm" ? reading() : waking();
     try {
       while (performance.now() - t0 < GIVE_UP_MS) {
@@ -197,7 +197,7 @@
         if (r.status === 429) {
           const j = await r.json().catch(() => ({}));
           if (j.status === "resting") { setStatus("resting"); throw new Error("The demo has used today's GPU budget. The test ECGs below still open. Try again tomorrow."); }
-          throw new Error("Too many readings from your connection. Wait a minute and try again.");
+          throw new Error("Too many interpretations from your connection. Wait a minute and try again.");
         }
         if (r.status === 422) throw new Error("The server could not open that image. Use a JPEG or PNG under 8 MB.");
         if (!r.ok) throw new Error("The model server failed on this image. Try again, or open a test ECG below.");
@@ -205,7 +205,7 @@
         setStatus("warm");
         clearInterval(timer);
         const secs = ((performance.now() - sent) / 1000).toFixed(1);
-        show(resp, null, `Read live in ${secs} s`);
+        show(resp, null, `Interpreted live in ${secs} s`);
         return;
       }
       throw new Error("The model did not start in time. Try again later. The test ECGs below still open.");
@@ -228,7 +228,7 @@
   const rate = (read) => (read.measurements && read.measurements.heart_rate_bpm != null ? read.measurements.heart_rate_bpm : read.heart_rate);
 
   function headline(read) {
-    if (read.abstained) return "The model declined to read this image.";
+    if (read.abstained) return "The model abstained from interpreting this image.";
     const rh = RHYTHMS.filter((n) => yes(read, n)).map((n) => LABEL[n]);
     const hr = rate(read);
     const head = rh.length ? rh.join(" and ").replace(/ and S/g, " and s") : "No rhythm named";
@@ -236,10 +236,10 @@
   }
 
   function subline(read) {
-    if (read.abstained) return read.abstain_line ? `Its answer: “${read.abstain_line}”` : "";
+    if (read.abstained) return read.abstain_line ? `Its output: “${read.abstain_line}”` : "";
     const dx = GROUPS.filter((n) => yes(read, n));
     if (!dx.length) return "No diagnosis group named.";
-    if (dx.length === 1 && dx[0] === "NORM") return "Reads as a normal ECG.";
+    if (dx.length === 1 && dx[0] === "NORM") return "Classified as a normal ECG.";
     return `Diagnosis groups: ${dx.map(lower).join(", ")}.`;
   }
 
@@ -297,18 +297,18 @@
     const who = model === "ecg" ? "Glimmer-ECG" : "base Glimmer";
     let score = "";
     if (truth && !read.abstained) score = `${matches(read, truth)} of 9 statements match the PTB-XL labels for ${who}.`;
-    else if (!truth && item) score = read.abstained ? "This is a control page with no ECG to read, so declining is the right answer." : "This is a control page. The right answer is to decline.";
-    else if (!item) score = "Your image has no labels, so nothing here says whether this reading is right.";
-    if (!read.complete && !read.abstained) score += " The answer was cut short, so some lines are missing.";
+    else if (!truth && item) score = read.abstained ? "This is a control image with no ECG to interpret, so abstaining is the correct output." : "This is a control image. The correct output is to abstain.";
+    else if (!item) score = "Your image has no labels, so nothing here says whether this interpretation is correct.";
+    if (!read.complete && !read.abstained) score += " The output was cut short, so some lines are missing.";
     $("score-note").textContent = score;
     let diff = "";
     if (!read.abstained && !other.abstained) {
       const d = [...RHYTHMS, ...GROUPS].filter((n) => read.statements[n].answer !== other.statements[n].answer).length;
       const otherName = model === "ecg" ? "Base Glimmer" : "Glimmer-ECG";
       const hr = rate(other);
-      diff = `${otherName} answers ${d === 0 ? "every statement the same way" : `${d} of 9 statements differently`}${hr != null ? ` and reads ${Math.round(hr)} bpm` : ""}.`;
+      diff = `${otherName} answers ${d === 0 ? "every statement the same way" : `${d} of 9 statements differently`}${hr != null ? ` and reports ${Math.round(hr)} bpm` : ""}.`;
     } else if (read.abstained !== other.abstained) {
-      diff = model === "ecg" ? "Base Glimmer did not decline this image." : "Glimmer-ECG declined this image.";
+      diff = model === "ecg" ? "Base Glimmer did not abstain on this image." : "Glimmer-ECG abstained on this image.";
     }
     $("diff-note").textContent = diff;
 
@@ -336,9 +336,9 @@
     $("preview").src = item.display;
     $("preview").alt = item.title;
     $("sheet-caption").textContent = item.response.reference
-      ? `Test ECG ${item.ecg_id} from PTB-XL, drawn as a clean page. Patient not seen in training.`
-      : "A control page from the test set.";
-    show(item.response, item, "Stored answer from our test run");
+      ? `Test ECG ${item.ecg_id} from PTB-XL, rendered as a clean image. Patient not seen in training.`
+      : "A control image from the test set.";
+    show(item.response, item, "Stored output from our test run");
   }
 
   async function loadExamples() {
@@ -354,8 +354,8 @@
       const read = item.response.models.ecg;
       const truth = truthOf(item.response.reference);
       let line, miss = false;
-      if (truth) { const k = matches(read, truth); miss = k < 9; line = `${k} of 9 statements right`; }
-      else { miss = !read.abstained; line = read.abstained ? "Declined, as it should" : "Read anyway"; }
+      if (truth) { const k = matches(read, truth); miss = k < 9; line = `${k} of 9 statements correct`; }
+      else { miss = !read.abstained; line = read.abstained ? "Abstained, as it should" : "Interpreted anyway"; }
       const b = el("button", { class: "example", type: "button", "aria-pressed": "false", "data-id": item.id },
         el("div", { class: "paper" }, el("img", { src: item.thumb || item.display, alt: "", loading: "lazy" })),
         el("b", { text: item.title }), el("span", { class: miss ? "miss" : "", text: line }));

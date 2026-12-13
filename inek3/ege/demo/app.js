@@ -30,21 +30,21 @@
     SR: "Sinus rhythm", AFIB: "Atrial fibrillation", STACH: "Sinus tachycardia", SBRAD: "Sinus bradycardia",
     NORM: "Normal ECG", MI: "Myocardial infarction", STTC: "ST/T change", CD: "Conduction disturbance", HYP: "Hypertrophy",
   };
-  const KIND = { clean: "Clean print", photo: "Photo style", hard: "Hard to read", blank: "No ECG" };
+  const KIND = { clean: "Clean print", photo: "Simulated photograph", hard: "Hard to interpret", blank: "No ECG" };
   const STATUS_TEXT = {
-    mock: "Recorded answers. Live reading is off.",
-    cold: "Model asleep. It starts when you add a photo.",
+    mock: "Recorded outputs. Live interpretation is off.",
+    cold: "Model asleep. It starts when you add a photograph.",
     starting: "Model starting on a GPU. This takes a few minutes.",
     warm: "Model ready",
     resting: "Model resting for today. The examples still work.",
     down: "Model offline. The examples still work.",
   };
   const CALLOUT = {
-    hard: "This page was deliberately degraded. Look for a refusal and check the raw text. There is no reference score for this control.",
-    blank: "There is no ECG here. Check whether each model explicitly declines. A list of negative answers is different from a refusal.",
+    hard: "This image was deliberately degraded. Look for an abstention and check the raw text. There is no reference score for this control.",
+    blank: "There is no ECG here. Check whether each model explicitly abstains. A list of negative outputs is different from an abstention.",
   };
-  const PORTRAIT_HINT = "This photo is taller than it is wide. A 12-lead ECG page is wider than tall. " +
-    "If the page lies on its side, turn it upright with Turn 90\u00b0 before reading.";
+  const PORTRAIT_HINT = "This photograph is taller than it is wide. A 12-lead ECG image is wider than tall. " +
+    "If the image lies on its side, turn it upright with Turn 90\u00b0 before interpreting.";
 
   const $ = (id) => document.getElementById(id);
   const el = (tag, attrs = {}, ...kids) => {
@@ -102,8 +102,8 @@
   }
 
   function altFor(item) {
-    if (item.kind === "blank") return "A plain page of one colour, with no ECG.";
-    const style = { clean: "Clean 12-lead ECG print", photo: "Photo-style 12-lead ECG print with creases and shading", hard: "Degraded (shrunk, blurred, darkened or cropped) image of a 12-lead ECG print" }[item.kind];
+    if (item.kind === "blank") return "A plain image of one colour, with no ECG.";
+    const style = { clean: "Clean 12-lead ECG print", photo: "Simulated smartphone photograph of a 12-lead ECG print with creases and shading", hard: "Degraded (downscaled, blurred, darkened or cropped) image of a 12-lead ECG print" }[item.kind];
     return `${style}, PTB-XL record ${item.ecg_id}.`;
   }
 
@@ -146,18 +146,18 @@
   async function takeFile(file) {
     if (!file) return;
     if (!U.looksLikeImage(file.name, file.type)) {
-      refuse("That file is not an image. Use a photo or scan of the ECG: JPEG, PNG, WebP or HEIC.");
+      refuse("That file is not an image. Use a photograph or scan of the ECG: JPEG, PNG, WebP or HEIC.");
       return;
     }
-    if (file.size > 25 * 1024 * 1024) { refuse("That image is over 25 MB. Take the photo again at a lower resolution."); return; }
+    if (file.size > 25 * 1024 * 1024) { refuse("That image is over 25 MB. Take the photograph again at a lower resolution."); return; }
     let canvas;
     try {
       canvas = await uprightCanvas(file);
     } catch {
       refuse(U.isHeic(file.name, file.type)
-        ? "This browser cannot open HEIC photos. Open the page in Safari, or save the photo as JPEG " +
+        ? "This browser cannot open HEIC photographs. Open the page in Safari, or save the photograph as JPEG " +
           "(on an iPhone: Settings, Camera, Formats, Most Compatible) and upload it again."
-        : "That image could not be opened. Use a JPEG, PNG, WebP or HEIC photo.");
+        : "That image could not be opened. Use a JPEG, PNG, WebP or HEIC photograph.");
       return;
     }
     current = { kind: "upload", canvas, turns: 0, dataUrl: null };
@@ -195,7 +195,7 @@
     $("upload-hint").hidden = !(c.height > c.width * 1.05);
     $("read-btn").disabled = !LIVE;
     resetReading();
-    if (!LIVE) showError("Uploads are off. No model server is connected. The examples show stored answers.");
+    if (!LIVE) showError("Uploads are off. No model server is connected. The examples show stored outputs.");
   }
 
   function turn() {
@@ -242,7 +242,7 @@
     } catch (e) {
       const offline = e instanceof TypeError;
       if (offline) setStatus("down");
-      showError(offline ? "The model server cannot be reached. The examples still show their stored answers." : e.message);
+      showError(offline ? "The model server cannot be reached. The examples still show their stored outputs." : e.message);
     } finally {
       $("read-btn").disabled = false;
     }
@@ -250,7 +250,7 @@
 
   async function readLive(t0) {
     const body = JSON.stringify({ image_b64: current.dataUrl });
-    showWait("Reading the image with both models…", t0, false);
+    showWait("Interpreting the image with both models…", t0, false);
     $("reading").scrollIntoView({ block: "start", behavior: "smooth" });
     while (performance.now() - t0 < GIVE_UP_AFTER_MS) {
       const r = await api("/v1/read", { method: "POST", headers: { "content-type": "application/json" }, body });
@@ -262,15 +262,15 @@
       }
       if (r.status === 429) {
         const j = await r.json().catch(() => ({}));
-        if (j.status === "resting") { setStatus("resting"); throw new Error("The demo has used today's GPU budget. The examples still show stored answers. Try again tomorrow."); }
-        throw new Error("Too many readings from your connection. Wait a minute and try again.");
+        if (j.status === "resting") { setStatus("resting"); throw new Error("The demo has used today's GPU budget. The examples still show stored outputs. Try again tomorrow."); }
+        throw new Error("Too many interpretations from your connection. Wait a minute and try again.");
       }
       if (r.status === 422) throw new Error("The server could not open that image. Use a JPEG or PNG under 8 MB.");
       if (!r.ok) throw new Error(`The model server answered ${r.status}. Try again, or open an example.`);
       setStatus("warm");
       return r.json();
     }
-    throw new Error("The model did not start in 8 minutes. Try again later. The examples still show stored answers.");
+    throw new Error("The model did not start in 8 minutes. Try again later. The examples still show stored outputs.");
   }
 
   // ---------------- the comparison ----------------
@@ -287,18 +287,18 @@
     $("result").hidden = false;
     $("mock-stamp").hidden = !resp.mock;
     let note = "";
-    if (resp.stored && resp.stored.generated_at) note = `Stored answers, generated ${resp.stored.generated_at} with ${resp.stored.adapter} on ${resp.stored.gpu}.`;
+    if (resp.stored && resp.stored.generated_at) note = `Stored outputs, generated ${resp.stored.generated_at} with ${resp.stored.adapter} on ${resp.stored.gpu}.`;
     else if (resp.stored && resp.stored.source) note = `Real request path, stub model server (${resp.stored.source}).`;
-    else if (resp.mock) note = "These invented answers exercise the page. They are for layout checks only.";
+    else if (resp.mock) note = "These invented outputs exercise the page. They are for layout checks only.";
     $("stored-note").textContent = note;
     $("stored-note").hidden = !note;
     const kind = item && item.kind;
     const recorded = item && !resp.mock && resp.stored && resp.stored.generated_at;
     const exampleNotes = {
-      "mi-16532": "The fine-tuned model reads the rate exactly but writes NORM. Check MI and NORM together. The reference says myocardial infarction.",
-      "multi-10660": "The reference lists both MI and CD. The fine-tuned model finds MI and misses the conduction disturbance.",
-      "afib-15958": "Both models find atrial fibrillation. Check the heart rate and the diagnosis lines to see where they differ.",
-      "tachy-3246": "The fine-tuned model finds the fast rhythm but misses the MI label.",
+      "mi-16532": "The fine-tuned model reports the heart rate exactly but writes NORM. Check MI and NORM together. The reference says myocardial infarction.",
+      "multi-10660": "The reference lists both MI and CD. The fine-tuned model detects MI and misses the conduction disturbance.",
+      "afib-15958": "Both models detect atrial fibrillation. Check the heart rate and the diagnosis lines to see where they differ.",
+      "tachy-3246": "The fine-tuned model detects sinus tachycardia but misses the MI label.",
     };
     const detail = CALLOUT[kind] || (recorded && exampleNotes[item.id]);
     $("callout").textContent = detail || "";
@@ -372,7 +372,7 @@
 
   // A cell for a model that abstained: no line to show, said once in words for screen readers.
   function abstainedCell(td) {
-    td.append(el("span", { class: "muted", "aria-hidden": "true", text: "–" }), el("span", { class: "visually-hidden", text: "The model declined to read this image" }));
+    td.append(el("span", { class: "muted", "aria-hidden": "true", text: "–" }), el("span", { class: "visually-hidden", text: "The model abstained from interpreting this image" }));
     return td;
   }
 
@@ -476,7 +476,7 @@
     for (const [m, cls] of [[base, "base"], [ecg, "ecg"]]) {
       const td = el("td", { class: cls, "data-label": MODEL_LABEL[cls] });
       if (m.abstained) td.append(el("span", { class: "boxed", text: m.boxed == null ? "–" : m.boxed.join(", ") || "empty" }));
-      else if (!m.boxed) td.append(el("span", { class: "muted", text: m.complete ? "–" : "Incomplete answer" }));
+      else if (!m.boxed) td.append(el("span", { class: "muted", text: m.complete ? "–" : "Incomplete output" }));
       else {
         const same = refSet && m.boxed.join() === refSet.join();
         td.append(el("span", { class: `boxed${refSet && !same ? " miss" : ""}`, text: m.boxed.join(", ") || "none" }));
@@ -510,7 +510,7 @@
         ? `${q.answer_route}: the chat template opens the answer channel at once, so neither model writes reasoning first`
         : "free: each model may reason before it answers"],
       ["Decoding", `temperature ${q.temperature}, reasoning strength ${q.reasoning_effort}, up to ${q.max_tokens} tokens`],
-      ["Seed", q.seed != null ? `${q.seed}, the first of the evaluation's seeds. At temperature 0 seeds 1 and 2 change few answers (S 0.865, 0.865, 0.866).` : "none"],
+      ["Seed", q.seed != null ? `${q.seed}, the first of the evaluation's seeds. At temperature 0 seeds 1 and 2 change few outputs (S 0.865, 0.865, 0.866).` : "none"],
       ["Probabilities", q.top_logprobs ? `top ${q.top_logprobs} alternatives at each yes/no word, as in the evaluation` : "exact yes/no tokens"],
       ["System message", q.system_message == null ? "none, as in training" : q.system_message],
       ["Request contract", q.contract_sha],
