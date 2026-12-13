@@ -113,17 +113,17 @@
 <p>The second problem is price. In our test of 1,000 ECG images, the APIs cost $39.12 with GPT-6.2 Astra and $28.56 with Claude Opus 5.5, while our open model read the same images in about 10 minutes on a single Modal GPU for about $1.25. Our goal is to test whether post-training with Halo can make an open 30B model read ECG images about as well as the frontier models without losing its general abilities (instruction following, math, tool use, etc.).</p>
 <h2 id="main-result">Main result</h2>
 <p>We built an end-to-end post-training recipe on Muse Glimmer 30B [<a href="#ref-1">1</a>, <a href="#ref-2">2</a>] with Halo [<a href="#ref-3">3</a>]. In the first stage, supervised fine-tuning produced Glimmer-ECG to interpret ECG images. It reports heart rate, rhythm and diagnoses. In the second stage, reinforcement learning with a White Circle [<a href="#ref-21">21</a>] judge in the reward trained a separate code-writing ECG agent, starting from base Glimmer, that measures raw recordings with Python, cutting unsupported reports on held-out test patients from 22.2% (task score alone) to 5.6%. All image results below are for Glimmer-ECG. On 1,000 clean images rendered from recordings of patients outside training, showing only tracings, lead names and scale, diagnosis balanced accuracy rose from 54.4 points for base Glimmer to <strong>76.8 for Glimmer-ECG</strong>, matching GPT-6.2 Astra [<a href="#ref-4">4</a>] and Gemini 4 Carbon [<a href="#ref-5">5</a>, <a href="#ref-6">6</a>] and beating Claude Opus 5.5 [<a href="#ref-7">7</a>, <a href="#ref-8">8</a>]. Astra had the lowest heart-rate error. Running Glimmer-ECG costs about $1.25 per 1,000 ECGs against $39.12 for Astra (about 1/30).</p>
-<figure><a href="writeup/fig0-cost-accuracy.png"><img src="writeup/fig0-cost-accuracy.png" alt="Diagnosis balanced accuracy plotted against cost per 1,000 ECGs on a log scale for Glimmer-ECG (76.8 at about $1.25), GPT-6.2 Astra (76.0 at $39.12), Gemini 4 Carbon (75.6 at $8.59), Claude Opus 5.5 (69.9 at $28.56) and base Glimmer (54.4 at about $1.02) on the 1,000-ECG test set"></a><figcaption><b>Figure 1.</b> <b>Glimmer-ECG matches frontier diagnosis accuracy at about 1/30 of GPT-6.2 Astra's cost</b> on the 1,000-ECG test set.</figcaption></figure>
+<figure><a href="writeup/fig0-cost-accuracy.png"><img src="writeup/fig0-cost-accuracy.png" alt="Diagnosis balanced accuracy plotted against cost per 1,000 ECGs on a log scale for Glimmer-ECG (76.8 at $1.25), GPT-6.2 Astra (76.0 at $39.12), Gemini 4 Carbon (75.6 at $8.59), Claude Opus 5.5 (69.9 at $28.56) and base Glimmer (54.4 at $1.02) on the 1,000-ECG test set"></a><figcaption><b>Figure 1.</b> <b>Glimmer-ECG matches frontier diagnosis accuracy at about 1/30 of GPT-6.2 Astra's cost</b> on the 1,000-ECG test set.</figcaption></figure>
 
 <figure class="bench">
 <table class="bench">
 <thead><tr><th class="model"></th><th>Diagnosis&nbsp;↑</th><th>Rhythm&nbsp;↑</th><th>HR&nbsp;error&nbsp;↓</th><th>Cost&nbsp;↓</th></tr></thead>
 <tbody>
-<tr class="ours"><th class="model">Glimmer-ECG (ours)</th><td class="best">76.8</td><td class="best">88.9</td><td>0.56</td><td class="best">about $1.25</td></tr>
+<tr class="ours"><th class="model">Glimmer-ECG (ours)</th><td class="best">76.8</td><td class="best">88.9</td><td>0.56</td><td class="best">$1.25</td></tr>
 <tr><th class="model">GPT-6.2 Astra</th><td>76.0</td><td>88.7</td><td class="best">0.20</td><td>$39.12</td></tr>
 <tr><th class="model">Gemini 4 Carbon</th><td>75.6</td><td>85.8</td><td>1.71</td><td>$8.59</td></tr>
 <tr><th class="model">Claude Opus 5.5</th><td>69.9</td><td>74.7</td><td>5.98</td><td>$28.56</td></tr>
-<tr><th class="model">Base Glimmer</th><td>54.4</td><td>55.2</td><td>22.3</td><td>about $1.02</td></tr>
+<tr><th class="model">Base Glimmer</th><td>54.4</td><td>55.2</td><td>22.3</td><td>$1.02</td></tr>
 </tbody>
 </table>
 <figcaption><b>Table 1.</b> Results on the 1,000-ECG test set. HR error is mean absolute error in bpm, and cost is per 1,000 ECGs. Rhythm uses PTB-XL's labels. Glimmer costs reflect B200 time at $7.49 an hour.</figcaption></figure>
@@ -201,11 +201,11 @@
 <table class="bench">
 <thead><tr><th class="model"></th><th>Diagnosis&nbsp;↑</th><th>Rhythm&nbsp;↑</th><th>HR&nbsp;error&nbsp;↓</th><th>Cost&nbsp;↓</th></tr></thead>
 <tbody>
-<tr class="ours"><th class="model">Glimmer-ECG (ours)</th><td class="best">78.5</td><td class="best">90.7</td><td>0.54</td><td class="best">about $1.25</td></tr>
+<tr class="ours"><th class="model">Glimmer-ECG (ours)</th><td class="best">78.5</td><td class="best">90.7</td><td>0.54</td><td class="best">$1.25</td></tr>
 <tr><th class="model">GPT-6.2 Astra</th><td>76.5</td><td>87.4</td><td class="best">0.14</td><td>$37.68</td></tr>
 <tr><th class="model">Gemini 4 Carbon</th><td>74.9</td><td>77.8</td><td>1.6</td><td>$7.99</td></tr>
 <tr><th class="model">Claude Opus 5.5</th><td>69.0</td><td>81.8</td><td>2.6</td><td>$30.52</td></tr>
-<tr><th class="model">Base Glimmer</th><td>57.0</td><td>57.3</td><td>21.6</td><td>about $1.02</td></tr>
+<tr><th class="model">Base Glimmer</th><td>57.0</td><td>57.3</td><td>21.6</td><td>$1.02</td></tr>
 </tbody>
 </table>
 <figcaption><b>Table 2.</b> Results on the 250-ECG validation set. HR error is mean absolute error in bpm, and cost is per 1,000 ECGs.</figcaption>
