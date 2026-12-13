@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Live demos · ECG image reader · Muse Glimmer 30B fine-tuned with Halo</title>
+  <meta name="description" content="Two live demos from team inek[3]: the ECG image reader and the agent that measures raw ECG recordings. Research only.">
+  <link rel="stylesheet" href="style.css">
+  <style>
+    .chooser { display: block; max-width: 76rem; margin: 0 auto; padding: 0 var(--gap) calc(var(--gap) * 1.5); }
+    .demo-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap); margin: 0; padding: 0; list-style: none; }
+    .demo-card { display: flex; flex-direction: column; background: var(--card); border: 1px solid var(--rule); border-top: 3px solid var(--pen); border-radius: 6px; padding: 1.3rem 1.4rem 1.4rem; }
+    .demo-card.side { border-top-color: var(--graphite); }
+    .demo-kind { margin: 0; font-size: var(--t-xs); font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink-soft); }
+    .demo-card h2 { margin: 0.35rem 0 0; font-size: var(--t-lg); line-height: 1.15; }
+    .demo-card p { margin: 0.7rem 0 0; }
+    .demo-facts { margin: 0.9rem 0 0; padding: 0; list-style: none; font-size: var(--t-sm); color: var(--ink-soft); }
+    .demo-facts li { padding: 0.35rem 0; border-top: 1px solid var(--rule); }
+    .demo-facts strong { color: var(--ink); font-weight: 600; }
+    .demo-open { margin-top: auto; padding-top: 1.2rem; }
+    .demo-open a { display: inline-block; padding: 0.6rem 1.1rem; border-radius: 6px; background: var(--pen); color: #fff; font-weight: 600; text-decoration: none; }
+    .demo-open a:hover, .demo-open a:focus-visible { background: var(--ink); }
+    .demo-note { margin: var(--gap) 0 0; max-width: var(--measure); font-size: var(--t-sm); color: var(--ink-soft); }
+    @media (max-width: 860px) { .demo-grid { grid-template-columns: minmax(0, 1fr); } }
+  </style>
+</head>
+<body>
+  <a class="skip" href="#demos">Skip to the demos</a>
+  <p class="notice" role="note">
+    <strong>Research only. This is not a medical device.</strong>
+    Both demos run research models that make mistakes. Never use them to decide anyone’s care.
+  </p>
+
+  <header class="masthead">
+    <div class="masthead-text">
+      <h1>Live demos</h1>
+      <p class="byline">Team inek[3] · White Circle Halo Competition · ft-meta</p>
+      <p class="lede">We have two live demos. The first is our submission. The second is a separate study and not part of the submission’s result.</p>
+      <p class="links-top">
+        <a href="index.html">Recorded examples</a>
+        <a href="writeup.html">Write-up</a>
+        <a href="report.html">Full report</a>
+      </p>
+    </div>
+  </header>
+
+  <main id="demos" class="chooser">
+    <ul class="demo-grid">
+      <li class="demo-card">
+        <p class="demo-kind">Our submission · supervised fine-tuning</p>
+        <h2>ECG image reader</h2>
+        <p>Upload an ECG image or take a photo of a printed one. Base Glimmer and our fine-tuned Glimmer-ECG both read it, and the page shows the two answers side by side.</p>
+        <ul class="demo-facts">
+          <li><strong>Input:</strong> a picture of a 12-lead ECG</li>
+          <li><strong>Output:</strong> one sentence, four measurements and nine yes-or-no statements</li>
+          <li><strong>Without a GPU:</strong> eight test ECGs with stored answers, checked against the labels</li>
+        </ul>
+        <p class="demo-open"><a href="https://alpozaydin--ecg-reader.us-east.modal.run">Open the image reader</a></p>
+      </li>
+      <li class="demo-card side">
+        <p class="demo-kind">Side study · reinforcement learning</p>
+        <h2>Agent that measures raw recordings</h2>
+        <p>Here Glimmer does not read a picture. It writes Python to measure the raw ECG signal, step by step, in a sandbox. You can replay investigations by base Glimmer and by two reinforcement-learning runs, one of them with a White Circle judge in its reward, or run one live.</p>
+        <ul class="demo-facts">
+          <li><strong>Input:</strong> a raw 12-lead recording, from the test cases or your own file</li>
+          <li><strong>Output:</strong> the agent’s steps, its code and results, and a checked final assessment</li>
+          <li><strong>Without a GPU:</strong> recorded investigations by all three models</li>
+        </ul>
+        <p class="demo-open"><a href="https://ahmeterdempmkk--cardiolab-agent.us-east.modal.run">Open the agent demo</a></p>
+      </li>
+    </ul>
+    <p class="demo-note">In both demos the GPU sleeps when idle, so the first live run has to wait a few minutes for the model to start. The recorded examples open at once.</p>
+  </main>
+
+  <footer class="foot">
+    <p>Team inek[3]: Alp Özaydın, Ege Mert Balçık, Hüseyin Umut Işık, Ahmet Erdem Pamuk · Halo competition, track ft-meta</p>
+  </footer>
+</body>
+</html>

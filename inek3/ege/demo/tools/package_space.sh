@@ -12,7 +12,7 @@ if [ ! -f "$HERE/contract/stored_outputs.json" ] && [ "$ALLOW_MOCK" != "--allow-
   exit 1
 fi
 mkdir -p "$OUT/contract" "$OUT/gallery"
-cp "$HERE/index.html" "$HERE/app.js" "$HERE/upload.js" "$HERE/style.css" "$OUT/"
+cp "$HERE/index.html" "$HERE/demos.html" "$HERE/app.js" "$HERE/upload.js" "$HERE/style.css" "$OUT/"
 cp "$HERE/space/README.md" "$OUT/README.md"
 cp -R "$HERE/gallery/display" "$HERE/gallery/thumb" "$OUT/gallery/"
 # The write-up (writeup.html, from tools/build_blog_page.py), the full report (report.html, from tools/build_writeup_page.py) and their figures.
