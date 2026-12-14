@@ -59,6 +59,9 @@ RULES = [
     ("nav.toc a", ["transition: background-color 0.15s, border-color 0.15s, color 0.15s"]),
     ("nav.toc a:hover", ["color: #1f4fa8", "border-left-color: #1f4fa8", "background: #eef2fa"]),
     ("nav.toc a.on", [f"color: {INK}", "font-weight: 600", f"border-left-color: {ACCENT}"]),
+    ("nav.toc ol.sub", ["display: none", "margin: 0 0 0.25rem", "padding: 0 0 0 0.75rem"]),
+    ("nav.toc li.has-sub:hover > ol.sub, nav.toc li.open > ol.sub", ["display: block"]),
+    ("nav.toc ol.sub a", ["font-size: 0.92em", "padding: 0.2rem 0 0.2rem 0.75rem"]),
     ("h1[id], h2[id]", ["scroll-margin-top: 1.2rem"]),
     ("h1", ["font-size: 2.4rem", "line-height: 1.15", "margin: 0.5rem 0 0.8rem", "letter-spacing: -0.01em"]),
     ("h2", ["font-size: 1.5rem", "line-height: 1.25", "margin: 2.8rem 0 0.7rem"]),
@@ -154,16 +157,25 @@ css += "\n    @media (max-width: 960px) {\n" + "\n".join(
     f"      {sel} {{ {SEP.join(decls)} }}" for sel, decls in NARROW) + "\n    }"
 
 md = markdown.Markdown(extensions=["tables", "fenced_code", "sane_lists", "md_in_html", "toc"],
-                       extension_configs={"toc": {"toc_depth": "1-2"}})
+                       extension_configs={"toc": {"toc_depth": "1-3"}})
 body = md.convert(text)
 title = re.search(r"^# (.+)$", text, re.M).group(1)
 
 
 def toc_items(tokens):
+    # Main sections only. A section's subsections sit in a nested list that opens on hover
+    # and for the section being read (see SCRIPT).
     for tok in tokens:
-        name = "Overview" if tok["level"] == 1 else tok["name"]
-        yield f'<li><a href="#{tok["id"]}">{name}</a></li>'
-        yield from toc_items(tok["children"])
+        if tok["level"] == 1:
+            yield f'<li><a href="#{tok["id"]}">Overview</a></li>'
+            yield from toc_items(tok["children"])
+            continue
+        kids = tok["children"]
+        if not kids:
+            yield f'<li><a href="#{tok["id"]}">{tok["name"]}</a></li>'
+            continue
+        sub = "".join(f'<li><a href="#{k["id"]}">{k["name"]}</a></li>' for k in kids)
+        yield f'<li class="has-sub"><a href="#{tok["id"]}">{tok["name"]}</a><ol class="sub">{sub}</ol></li>'
 
 
 toc = "\n".join(toc_items(md.toc_tokens))
@@ -173,15 +185,20 @@ FOOTER = '<a href="writeup.html">Short write-up</a>' if args.report else ''
 SCRIPT = """
     const links = Array.from(document.querySelectorAll('nav.toc a'))
     const byId = new Map(links.map(a => [a.getAttribute('href').slice(1), a]))
-    const heads = Array.from(document.querySelectorAll('main h1[id], main h2[id]'))
+    const heads = Array.from(document.querySelectorAll('main h1[id], main h2[id], main h3[id]'))
     function mark() {
       let current = heads[0]
       for (const h of heads) {
         if (h.getBoundingClientRect().top < 140) current = h
       }
       links.forEach(a => a.classList.remove('on'))
+      document.querySelectorAll('nav.toc li.open').forEach(li => li.classList.remove('open'))
       const link = current && byId.get(current.id)
-      if (link) link.classList.add('on')
+      if (link) {
+        link.classList.add('on')
+        const top = link.closest('li.has-sub')
+        if (top) top.classList.add('open')
+      }
     }
     document.addEventListener('scroll', mark, {passive: true})
     mark()

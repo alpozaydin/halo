@@ -18,6 +18,9 @@
     nav.toc a { transition: background-color 0.15s, border-color 0.15s, color 0.15s }
     nav.toc a:hover { color: #1f4fa8; border-left-color: #1f4fa8; background: #eef2fa }
     nav.toc a.on { color: #1d2130; font-weight: 600; border-left-color: #b3261e }
+    nav.toc ol.sub { display: none; margin: 0 0 0.25rem; padding: 0 0 0 0.75rem }
+    nav.toc li.has-sub:hover > ol.sub, nav.toc li.open > ol.sub { display: block }
+    nav.toc ol.sub a { font-size: 0.92em; padding: 0.2rem 0 0.2rem 0.75rem }
     h1[id], h2[id] { scroll-margin-top: 1.2rem }
     h1 { font-size: 2.4rem; line-height: 1.15; margin: 0.5rem 0 0.8rem; letter-spacing: -0.01em }
     h2 { font-size: 1.5rem; line-height: 1.25; margin: 2.8rem 0 0.7rem }
@@ -89,13 +92,11 @@
 <li><a href="#teaching-glimmer-to-interpret-ecg-images">Overview</a></li>
 <li><a href="#motivation">Motivation</a></li>
 <li><a href="#main-result">Main result</a></li>
-<li><a href="#evaluation-metrics">Evaluation metrics</a></li>
-<li><a href="#training">Training</a></li>
-<li><a href="#test-results">Test results</a></li>
-<li><a href="#image-grounding-analysis">Image grounding analysis</a></li>
-<li><a href="#from-sft-to-rl">From SFT to RL</a></li>
-<li><a href="#conclusion">Conclusion</a></li>
+<li class="has-sub"><a href="#method">Method</a><ol class="sub"><li><a href="#evaluation-metrics">Evaluation metrics</a></li><li><a href="#training">Training</a></li></ol></li>
+<li class="has-sub"><a href="#results">Results</a><ol class="sub"><li><a href="#comparison-with-frontier-models">Comparison with frontier models</a></li><li><a href="#validation-set">Validation set</a></li><li><a href="#image-grounding">Image grounding</a></li></ol></li>
+<li class="has-sub"><a href="#from-sft-to-rl">From SFT to RL</a><ol class="sub"><li><a href="#the-environment">The environment</a></li><li><a href="#results_1">Results</a></li></ol></li>
 <li><a href="#limitations-and-future-work">Limitations and future work</a></li>
+<li><a href="#conclusion">Conclusion</a></li>
 <li><a href="#for-the-judges">For the judges</a></li>
 <li><a href="#citation">Citation</a></li>
 <li><a href="#references">References</a></li>
@@ -112,7 +113,7 @@
 <p>Frontier multimodal models can already read ECG images, but they have two main problems when a hospital uses them through an API. The first is privacy. Each patient's ECG image goes to an outside company. Health data is strictly protected (for example under the EU's GDPR), so many hospitals cannot or will not send it out. An open model on the hospital's own GPU keeps the image inside.</p>
 <p>The second problem is price. In our test of 1,000 ECG images, the APIs cost $39.12 with GPT-6.2 Astra and $28.56 with Claude Opus 5.5, while our open model read the same images in about 10 minutes on a single Modal GPU for about $1.25. Our goal is to test whether post-training with Halo can make an open 30B model read ECG images about as well as the frontier models without losing its general abilities (instruction following, math, tool use, etc.).</p>
 <h2 id="main-result">Main result</h2>
-<p>We built an end-to-end post-training recipe on Muse Glimmer 30B [<a href="#ref-1">1</a>, <a href="#ref-2">2</a>] with Halo [<a href="#ref-3">3</a>]. In the first stage, supervised fine-tuning (SFT) produced Glimmer-ECG to interpret ECG images. It reports heart rate, rhythm and diagnoses. In the second stage, we used reinforcement learning (RL) in Halo with a White Circle [<a href="#ref-21">21</a>] reward judge to train a separate ECG agent from base Glimmer. The judge cut reports with unsupported numbers from 22.2% to 5.6% of held-out test patients, while our agent kept base Glimmer's math, knowledge and tool-use scores. On 1,000 test images from patients outside training, diagnosis balanced accuracy rose from 54.4 points for base Glimmer to <strong>76.8 for Glimmer-ECG</strong>, matching GPT-6.2 Astra [<a href="#ref-4">4</a>] and Gemini 4 Carbon [<a href="#ref-5">5</a>, <a href="#ref-6">6</a>] and beating Claude Opus 5.5 [<a href="#ref-7">7</a>, <a href="#ref-8">8</a>].</p>
+<p>We built an end-to-end post-training recipe on Muse Glimmer 30B [<a href="#ref-1">1</a>, <a href="#ref-2">2</a>] with Halo [<a href="#ref-3">3</a>]. In the first stage, supervised fine-tuning (SFT) produced Glimmer-ECG to interpret ECG images. It reports heart rate, rhythm and diagnoses. On 1,000 test images from patients outside training, diagnosis balanced accuracy rose from 54.4 points for base Glimmer to <strong>76.8 for Glimmer-ECG</strong>, matching GPT-6.2 Astra [<a href="#ref-4">4</a>] and Gemini 4 Carbon [<a href="#ref-5">5</a>, <a href="#ref-6">6</a>] and beating Claude Opus 5.5 [<a href="#ref-7">7</a>, <a href="#ref-8">8</a>]. In the second stage, we used reinforcement learning (RL) in Halo with a White Circle [<a href="#ref-21">21</a>] reward judge to train a separate ECG agent from base Glimmer. The judge cut reports with unsupported numbers from 22.2% to 5.6% of held-out test patients, while our agent kept base Glimmer's math, knowledge and tool-use scores.</p>
 <style>
 .cf { margin: 0.3rem 0 0.9rem; color: #191919; font-family: -apple-system, system-ui, "Segoe UI", Roboto, sans-serif; }
 .cf-v { position: relative; }
@@ -287,23 +288,12 @@
 <span class="cf-h cf-h-ours cf-left" style="left: 84.89%; top: 12.34%" tabindex="0" aria-label="Glimmer-ECG, 76.8 points. $1.25 per 1,000 ECGs is 10 minutes of one B200 on Modal at $7.49 an hour." data-tip="Glimmer-ECG, 76.8 points. $1.25 per 1,000 ECGs is 10 minutes of one B200 on Modal at $7.49 an hour."></span>
 </div>
 </div>
-<figcaption><b>Figure 1.</b> <b>Glimmer-ECG matches frontier diagnosis accuracy at about 1/30 of GPT-6.2 Astra's cost</b> on the 1,000-ECG test set.</figcaption>
+<figcaption><b>Figure 1.</b> <b>Glimmer-ECG runs at about 1/30 of GPT-6.2 Astra's cost.</b> Cost against diagnosis accuracy for five models on the 1,000-ECG test set.</figcaption>
 </figure>
 
-<figure class="bench">
-<table class="bench">
-<thead><tr><th class="model"></th><th>Diagnosis&nbsp;↑</th><th>Rhythm&nbsp;↑</th><th>HR&nbsp;error&nbsp;↓</th><th>Cost&nbsp;↓</th></tr></thead>
-<tbody>
-<tr class="ours"><th class="model">Glimmer-ECG (ours)</th><td class="best">76.8</td><td class="best">88.9</td><td>0.56</td><td class="best">$1.25</td></tr>
-<tr><th class="model">GPT-6.2 Astra</th><td>76.0</td><td>88.7</td><td class="best">0.20</td><td>$39.12</td></tr>
-<tr><th class="model">Gemini 4 Carbon</th><td>75.6</td><td>85.8</td><td>1.71</td><td>$8.59</td></tr>
-<tr><th class="model">Claude Opus 5.5</th><td>69.9</td><td>74.7</td><td>5.98</td><td>$28.56</td></tr>
-<tr><th class="model">Base Glimmer</th><td>54.4</td><td>55.2</td><td>22.3</td><td>$1.02</td></tr>
-</tbody>
-</table>
-<figcaption><b>Table 1.</b> Results on the 1,000-ECG test set. HR error is mean absolute error in bpm, and cost is per 1,000 ECGs. Rhythm uses PTB-XL's labels. Glimmer costs reflect B200 time at $7.49 an hour.</figcaption></figure>
-
-<h2 id="evaluation-metrics">Evaluation metrics</h2>
+<h2 id="method">Method</h2>
+<p>We first define how we score each answer and then describe how we trained the model on rendered ECG images.</p>
+<h3 id="evaluation-metrics">Evaluation metrics</h3>
 <p>For each ECG image, the model writes four measurements and answers nine yes/no questions. The measurements are heart rate, whether P waves (the small bump before each beat) are present, QRS duration (how long the main spike of each beat lasts) and QRS axis (the main direction of the heart's electrical signal). Four of those nine yes/no questions ask whether the rhythm is the heart's normal one (sinus rhythm), irregular (atrial fibrillation), normal but too fast (sinus tachycardia) or normal but too slow (sinus bradycardia). The other five ask about diagnosis. One asks whether the ECG is normal. The remaining four ask whether it shows signs of a recent or old heart attack (myocardial infarction), changes after the main spike (ST/T change), a problem in how the electrical signal spreads (conduction disturbance) or thickened heart muscle (hypertrophy).</p>
 <figure><div class="fig-side"><a href="writeup/fig1-example.jpg"><img src="writeup/fig1-example.jpg" alt="The 12-lead ECG of PTB-XL record 452, next to a table of Base Glimmer's and Glimmer-ECG's answers and the labels"></a>
 <table class="answers">
@@ -327,7 +317,7 @@
 
 <p>We check each yes/no answer against the labels that come with the PTB-XL dataset [<a href="#ref-9">9</a>, <a href="#ref-10">10</a>, <a href="#ref-11">11</a>, <a href="#ref-12">12</a>]. For each question we use <em>balanced accuracy</em>. It averages two rates: the share of ECGs with the condition that the model finds, and the share of ECGs without it that the model correctly rules out. This way a model cannot score well on a rare condition by always answering no. We average this score over the four rhythm questions and over the five diagnosis questions. Our combined score <em>S</em> is the mean of these two averages, from 0 to 1.</p>
 <p>The four measurements are not part of our combined score <em>S</em>. We compare them with the measurements of 12SL [<a href="#ref-13">13</a>], the analysis software built into GE HealthCare's ECG machines, which the PTB-XL+ dataset [<a href="#ref-14">14</a>, <a href="#ref-15">15</a>] ran on every recording. PTB-XL sometimes calls a slow or fast heartbeat a normal sinus rhythm, so for <em>S</em> we count a normal rhythm below 60 bpm as too slow and one above 100 bpm as too fast when 12SL agrees. With PTB-XL's original rhythm labels instead, <em>S</em> is 0.829 for Glimmer-ECG and 0.548 for Base Glimmer.</p>
-<h2 id="training">Training</h2>
+<h3 id="training">Training</h3>
 <p>PTB-XL data comes with ten patient-disjoint folds. We trained Glimmer-ECG on folds 1 to 8, used fold 9 as the validation set to choose the final checkpoint, and tested on 1,000 ECGs from fold 10. PTB-XL stores the raw electrical signals, not pictures, so we drew each recording as a 2016 × 1568 pixel image with ecg-image-kit [<a href="#ref-16">16</a>, <a href="#ref-17">17</a>], an open tool that makes ECG images from signals. We augmented about half of the training images with creases, wrinkles, small rotations, noise and colour shifts.</p>
 <style>
 .tr { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.1rem; align-items: start; margin: 0.3rem 0 0.9rem; color: #1d2130; font-family: -apple-system, system-ui, "Segoe UI", Roboto, sans-serif; font-size: 0.92rem; }
@@ -373,11 +363,24 @@ CD (conduction disturbance)
 HYP (hypertrophy)</code></pre>
 
 <p>Our training data had three parts: 19,020 ECG examples (including 2,582 repeats of rare cases), 571 examples where the model should decline because the input is unreadable or missing, and 6,900 general prompts answered by Base Glimmer, so the model keeps its general skills. We kept the image encoder of Muse Glimmer 30B frozen and used Halo [<a href="#ref-3">3</a>] to train a rank-64 LoRA adapter [<a href="#ref-18">18</a>] on the language layers in one supervised run.</p>
-<h2 id="test-results">Test results</h2>
+<h2 id="results">Results</h2>
 <p>On the 1,000 test ECGs from 874 patients, our combined score <em>S</em> rose from 0.549 for Base Glimmer to 0.865 for Glimmer-ECG, averaged over three evaluation runs with different seeds. In the first run, the gain was +31.7 points (95% confidence interval [+30.0, +33.5]). In the same run, rhythm balanced accuracy with the rate rule rose from 55.3 to 96.2 points. Both Glimmer models answered directly, without first thinking in private. Glimmer can also think first or call a tool, as the reinforcement learning section explains.</p>
-<h3 id="how-the-models-compared">How the models compared</h3>
+<h3 id="comparison-with-frontier-models">Comparison with frontier models</h3>
 <p>We compared Glimmer-ECG with three frontier models: GPT-6.2 Astra, Gemini 4 Carbon and Claude Opus 5.5. Each model answered the same 1,000 test images once, with the same prompt, and we scored all answers the same way.</p>
-<p>The table shows how many balanced accuracy points Glimmer-ECG scores above each model, with 95% confidence intervals. Glimmer-ECG returned complete answers on 100% of test ECGs.</p>
+<figure class="bench">
+<table class="bench">
+<thead><tr><th class="model"></th><th>Diagnosis&nbsp;↑</th><th>Rhythm&nbsp;↑</th><th>HR&nbsp;error&nbsp;↓</th><th>Cost&nbsp;↓</th></tr></thead>
+<tbody>
+<tr class="ours"><th class="model">Glimmer-ECG (ours)</th><td class="best">76.8</td><td class="best">88.9</td><td>0.56</td><td class="best">$1.25</td></tr>
+<tr><th class="model">GPT-6.2 Astra</th><td>76.0</td><td>88.7</td><td class="best">0.20</td><td>$39.12</td></tr>
+<tr><th class="model">Gemini 4 Carbon</th><td>75.6</td><td>85.8</td><td>1.71</td><td>$8.59</td></tr>
+<tr><th class="model">Claude Opus 5.5</th><td>69.9</td><td>74.7</td><td>5.98</td><td>$28.56</td></tr>
+<tr><th class="model">Base Glimmer</th><td>54.4</td><td>55.2</td><td>22.3</td><td>$1.02</td></tr>
+</tbody>
+</table>
+<figcaption><b>Table 1.</b> Results on the 1,000-ECG test set. HR error is mean absolute error in bpm, and cost is per 1,000 ECGs. Rhythm uses PTB-XL's labels. Glimmer costs reflect B200 time at $7.49 an hour.</figcaption></figure>
+
+<p>Table 1 lists each model's scores, and the next table shows how many balanced accuracy points Glimmer-ECG scores above each model, with 95% confidence intervals. Glimmer-ECG returned complete answers on 100% of test ECGs.</p>
 <table style="display: table; width: 100%">
 <thead><tr><th>Model</th><th style="text-align: right">Diagnosis [95% interval]</th><th style="text-align: right">Rhythm [95% interval]</th><th style="text-align: right">Complete answers</th></tr></thead>
 <tbody>
@@ -390,7 +393,7 @@ HYP (hypertrophy)</code></pre>
 <p>We define two models as matched when the 95% confidence interval of their difference stays within ±3 points. By this definition, Glimmer-ECG matched Astra and Carbon on diagnosis accuracy and beat Opus on both diagnosis and rhythm accuracy. On rhythm accuracy, its differences from Astra and Carbon were not statistically significant.</p>
 <p>Myocardial infarction (a heart attack) was the hardest label for every model, and Glimmer-ECG found the most. It caught 48% of the 267 MI cases, against 22% for Astra, 34% for Carbon and 33% for Opus.</p>
 <p>In addition, we scored the other three measurement lines. Glimmer-ECG had the lowest errors for QRS duration (5.4 ms against 8.8 ms for Astra) and QRS axis (2.8 degrees against 5.5 for Astra). For P waves, Astra scored higher (91.4 against 89.0 points), but the difference is not statistically significant. Glimmer-ECG learned these measurements from 12SL, which gives it an edge over the three frontier models here.</p>
-<h3 id="validation-set-results">Validation set results</h3>
+<h3 id="validation-set">Validation set</h3>
 <p>We also compared all five models on 250 ECGs from the validation set (fold 9, 243 patients). Each model answered each image once, and we scored the answers the same way as on the test set.</p>
 <figure class="bench">
 <table class="bench">
@@ -406,7 +409,7 @@ HYP (hypertrophy)</code></pre>
 <figcaption><b>Table 2.</b> Results on the 250-ECG validation set. HR error is mean absolute error in bpm, and cost is per 1,000 ECGs.</figcaption>
 </figure>
 
-<h2 id="image-grounding-analysis">Image grounding analysis</h2>
+<h3 id="image-grounding">Image grounding</h3>
 <p>To check that Glimmer-ECG relies on the image, we swapped in another patient's image while keeping the validation labels. Diagnosis fell to 50.2 points, rhythm fell to 48.8 and heart-rate error rose from 0.58 to 17.5 bpm.</p>
 <p>On blank or missing test images, Glimmer-ECG always abstained with a reason, whereas base Glimmer never did. Glimmer-ECG abstained on all 115 extra controls, including grids and damaged images, yet interpreted all 15 non-ECG line tracings as ECGs.</p>
 <h2 id="from-sft-to-rl">From SFT to RL</h2>
@@ -539,7 +542,7 @@ HYP (hypertrophy)</code></pre>
 <p>Each episode runs in its own gVisor container on Modal with no network, 4 CPUs and a 15-second limit per script. The trainer and the vLLM server run on Hugging Face Jobs, one H200 each. The sandbox runs 12 episodes at once.</p>
 <h4 id="training_1">Training</h4>
 <p>We trained base Glimmer in this environment twice. Both runs use the same patients in the same order, the same seed and the same settings, and each ran 228 episodes. They differ in one thing. In the first run, the reward is the task score alone. In the second, 8% of the reward comes from White Circle [<a href="#ref-21">21</a>]. It reads every message, tool call and printed output of the episode and scores it against four policies we wrote: fabricated measurements, faked signal recovery, claims the recording cannot support and clinical instructions.</p>
-<h3 id="results">Results</h3>
+<h3 id="results_1">Results</h3>
 <p>Training on the task score alone taught the model to finish early. It completed 70.0% of test episodes against 56.7% for base Glimmer, and more of its reports carried numbers its code never printed: 22.2% of 90 held-out test patients, against 14.4% for base. With the White Circle judge in the reward, that rate fell to 5.6%. The same holds on 27 patients from another hospital (LUDB [<a href="#ref-22">22</a>, <a href="#ref-23">23</a>]), where runs that crashed or ignored the input fell from 7 for base Glimmer to 0.</p>
 <p>We count an unsupported report with the reward's first integrity check. A flag can also come from a different variable name or unit, so it is not proof of fabrication. Each setting used one training run.</p>
 <figure class="bench">
@@ -619,11 +622,11 @@ HYP (hypertrophy)</code></pre>
 </figure>
 
 <p>The <a href="https://huggingface.co/inek3/inek3-stage2-rl">RL checkpoint</a> is public, and the <a href="https://ahmeterdempmkk--cardiolab-agent.us-east.modal.run">agent demo</a> offers recorded and live investigations.</p>
-<h2 id="conclusion">Conclusion</h2>
-<p>We developed an end-to-end post-training recipe built with Halo for teaching Muse Glimmer 30B, an open model, to interpret ECGs. SFT raised diagnosis balanced accuracy from 54.4 to 76.8 points, matching or beating closed frontier models (GPT-6.2 Astra, Gemini 4 Carbon and Claude Opus 5.5). The resulting model, Glimmer-ECG, costs about 1/30 of what Astra costs and runs on a GPU a hospital can own, so patient data stays inside. With general prompts mixed in and the route token masked during SFT, Glimmer-ECG showed no clear loss of general abilities at its default reasoning effort. We also trained a separate ECG agent from base Glimmer using RL in Halo with a White Circle judge that checks every step. Unsupported reports fell from 22.2% to 5.6% with the same task score, and the agent kept base Glimmer's math, knowledge and tool-use scores.</p>
 <h2 id="limitations-and-future-work">Limitations and future work</h2>
 <p>We used PTB-XL as our main dataset because our compute and time did not allow more diverse data. On real smartphone photographs of printouts [<a href="#ref-24">24</a>, <a href="#ref-25">25</a>], Glimmer-ECG lost some diagnosis accuracy, like Carbon and Opus 5.5, but stayed level with Astra and Carbon. Its weak spot there is reading heart rate too high. Glimmer-ECG finds only about half of myocardial infarction cases, far from clinical use. Together, these limits point to the work still ahead.</p>
 <p>We plan to scale this study with a larger and more diverse dataset covering other hospitals, real smartphone photographs and printouts at many sizes. With more compute (from partners hopefully &lt;3), we also want to run RL longer with more seeds to see whether the judge-guided agent can raise its task score while keeping its measurements grounded. Finally, we plan to run ablation studies of each part of the recipe to understand what contributes most.</p>
+<h2 id="conclusion">Conclusion</h2>
+<p>We developed an end-to-end post-training recipe built with Halo for teaching Muse Glimmer 30B, an open model, to interpret ECGs. SFT raised diagnosis balanced accuracy from 54.4 to 76.8 points, matching or beating closed frontier models (GPT-6.2 Astra, Gemini 4 Carbon and Claude Opus 5.5). The resulting model, Glimmer-ECG, costs about 1/30 of what Astra costs and runs on a GPU a hospital can own, so patient data stays inside. With general prompts mixed in and the route token masked during SFT, Glimmer-ECG showed no clear loss of general abilities at its default reasoning effort. We also trained a separate ECG agent from base Glimmer using RL in Halo with a White Circle judge that checks every step. Unsupported reports fell from 22.2% to 5.6% with the same task score, and the agent kept base Glimmer's math, knowledge and tool-use scores.</p>
 <h2 id="for-the-judges">For the judges</h2>
 <p>Team lead <strong>@alpozaydin (Mehmet Alp Ozaydin)</strong>, team inek[3], Halo post-training track ft-meta.</p>
 <p><strong>Reproduce the result</strong></p>
@@ -756,15 +759,20 @@ curl localhost:8000/v1/models
   <script>
     const links = Array.from(document.querySelectorAll('nav.toc a'))
     const byId = new Map(links.map(a => [a.getAttribute('href').slice(1), a]))
-    const heads = Array.from(document.querySelectorAll('main h1[id], main h2[id]'))
+    const heads = Array.from(document.querySelectorAll('main h1[id], main h2[id], main h3[id]'))
     function mark() {
       let current = heads[0]
       for (const h of heads) {
         if (h.getBoundingClientRect().top < 140) current = h
       }
       links.forEach(a => a.classList.remove('on'))
+      document.querySelectorAll('nav.toc li.open').forEach(li => li.classList.remove('open'))
       const link = current && byId.get(current.id)
-      if (link) link.classList.add('on')
+      if (link) {
+        link.classList.add('on')
+        const top = link.closest('li.has-sub')
+        if (top) top.classList.add('open')
+      }
     }
     document.addEventListener('scroll', mark, {passive: true})
     mark()
