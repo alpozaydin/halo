@@ -5,7 +5,7 @@
 - Track: ft-meta, best-use: modal, white-circle, openrouter. Lead: @alpozaydin.
 - Model: meta-models/Muse-Glimmer-30B. Public fork branch: work.
 - Write-up: https://inek3-ecg-image-reader.static.hf.space/writeup.html
-- Post on X: <!-- the address in finetune.post -->
+- Post on X: https://x.com/AlpOzaydin/status/2132366537465921721
 - Demo: https://inek3-ecg-image-reader.static.hf.space/glimmer-ecg-demo.mp4
 - Trajectories: none (our logs hold personal data and credentials).
 

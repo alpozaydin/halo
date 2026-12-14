@@ -111,7 +111,7 @@ finetune:
   generated_with: ["modal: meta-models/Muse-Glimmer-30B"]    # models that generated the data, each as "<service>: <model>"
   eval_command: "python3 -m inek3.ecg.run_eval --model ecg --seeds 0 --rows hf:inek3/inek3-ecg-eval@f42a2f5b4efd992cb5a6038188ad2b47acd5b8f4:test.jsonl --controls hf:inek3/inek3-ecg-eval@f42a2f5b4efd992cb5a6038188ad2b47acd5b8f4:test-controls.jsonl --prevalence inek3/ecg/prevalence-full-la-meas.json --part frozen --variant clean --answer-route user --reasoning-effort low --max-tokens 1536 --conditions image,blank,text_only --workers 32 --out /tmp/inek3-eval/ecg"      # ONE command that scores a model. We run it on the base model and on yours, 3 seeds.
   eval_data: "inek3/inek3-ecg-eval at revision f42a2f5b4efd992cb5a6038188ad2b47acd5b8f4: test.jsonl (fold-10 rows, clean and photo), test-controls.jsonl (abstention controls) and their images"         # where your eval data is. Scores for the base model and yours go in result.baseline/.value
-  post: ""              # FOR YOUR FINAL SUBMISSION: address of your post on X (https://x.com/<you>/status/<number>)
+  post: "https://x.com/AlpOzaydin/status/2132366537465921721"              # FOR YOUR FINAL SUBMISSION: address of your post on X (https://x.com/<you>/status/<number>)
                         # about what you fine-tuned with Halo, with a link to your writeup
 
 # ------------------------------------------------------------------------------------------------------------
