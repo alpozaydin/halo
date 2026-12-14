@@ -8,10 +8,11 @@ update this file in the same commit as the manifest, and state no number here th
 - Track: ft-meta
 - Model: meta-models/Muse-Glimmer-30B
 - Category (optimization tracks): not applicable, post-training track
-- Best-use tracks: modal, white-circle (what ran on each: `partner.used` in the manifest)
+- Best-use tracks: modal, white-circle, openrouter (what ran on each: `partner.used` in the manifest)
 - Team lead: @alpozaydin
 - Write-up: https://inek3-ecg-image-reader.static.hf.space/writeup.html
 - Post on X: <!-- the address in finetune.post -->
+- Demo video (partner.video): https://inek3-ecg-image-reader.static.hf.space/glimmer-ecg-demo.mp4
 - Trajectories: none. Our agents' session logs hold personal data and credentials, so we do not publish them
 - Branch of the public fork that holds the final code: work
 

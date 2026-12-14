@@ -74,6 +74,8 @@ RULES = [
                   "padding: 0.3rem 0.85rem", "background: #fff", "color: #1f4fa8", "font-weight: 500",
                   "transition: background-color 0.15s, color 0.15s, border-color 0.15s"]),
     # The first link (the live demo) is the main action, so it is filled. Every link fills dark blue on hover.
+    (".links a", ["display: inline-flex", "align-items: center", "gap: 0.45em"]),
+    (".links a svg.ico", ["width: 1.05em", "height: 1.05em", "fill: currentColor", "flex: none"]),
     (".links a:first-child", ["background: #1f4fa8", "border-color: #1f4fa8", "color: #fff"]),
     (".links a:hover, .links a:focus-visible", ["background: #173d82", "border-color: #173d82", "color: #fff"]),
     (".links a:focus-visible, nav.toc a:focus-visible", ["outline: 2px solid #1f4fa8", "outline-offset: 2px"]),
